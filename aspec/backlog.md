@@ -849,3 +849,10 @@ Método: 29 ítems de nivel plan/backlog; las sub-deudas `CH-09a–h` y `MEM-05c
 ## Refutados / NO-OP
 
 - **CH-13 (deriva del catálogo de modelos) — REFUTADO / NO-OP (2026-11-19):** no hay deriva. `src/core/tier-models.js` (`TIERS.normal.reviewer` = `opencode-go/qwen3.8-max`; tiers normal/mínimo/gratis resuelven) y `profiles/test/agents/reviewer.md:4` (`opencode-go/qwen3.8-max`) declaran IDs válidos; `MUSE_SPARK_MODEL` ya no existe en `src/`. Catálogo y guard ya existían: `src/core/model-catalog.json` (211 IDs), `src/core/model-catalog.js`, `scripts/refresh-model-catalog.mjs` y guard en `test/model-catalog.test.js:107-120`. `opencode models` (1.19.4) exit 0 con 255 IDs: los 6 IDs únicos declarados resuelven todos. Change archivado en `aspec/changes/archive/2026-11-04-ch-13-model-catalog-integrity/`. Sin bump/tag/publish.
+
+## Documentación externa — wiki del repositorio (2026-11-28, sin release)
+
+- **Hecho:** se inicializó la GitHub Wiki del repositorio (`https://github.com/damianarganaras/spec/wiki`), repo git separado `spec.wiki.git`. Páginas: `Home`, `Instalacion`, `Ciclo-SDD`, `Comandos-CLI`, `Memoria-Persistente`, `Descubrimiento-Tecnico`, `Agentes-y-Skills`, `Desarrollo`, más `_Sidebar` y `_Footer`. Contenido derivado de `README.md`, `PRODUCT.md`, `AGENTS.md` y el seed técnico; actualizado a 0.43.2 (incluye `ancleto judge`, `memory status`, `memory repair refs` y `--force-critical`).
+- **Descartado:** no se duplicó el seed completo en la wiki ni se movió documentación desde `docs/`; la wiki es una puerta de entrada y la fuente de verdad sigue en el repo.
+- **Queda:** mantener la wiki cuando cambien comandos, hosts, tiers o contratos; evaluar enlazarla desde `README.md` y agregar una página de FAQ si surge.
+

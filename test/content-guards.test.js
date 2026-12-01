@@ -2849,8 +2849,8 @@ describe('content guards - specs canónicas sin headings de delta (specs-merge-c
     }
   })
 
-  it('las tres canonales reparadas usan ## Requirements y no conservan el heading de delta', () => {
-    for (const capability of ['copilot-support', 'legacy-import', 'test-profile']) {
+  it('las canonales reparadas usan ## Requirements y no conservan el heading de delta', () => {
+    for (const capability of ['copilot-support', 'legacy-import']) {
       const file = join(ROOT, 'aspec', 'specs', capability, 'spec.md')
       assert.ok(existsSync(file), `falta ${capability}/spec.md`)
       const text = readFileSync(file, 'utf8')

@@ -2,7 +2,7 @@
 node: integrations
 kind: integrations
 read_when: "sistemas externos y dependencias privadas observables"
-generatedAt: 2026-12-01T00:20:45.402Z
+generatedAt: 2026-12-01T02:12:04.000Z
 pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
@@ -109,14 +109,16 @@ que el núcleo de la CLI funcione.
 - `.github/workflows/publish.yml` se dispara con tags `v*` (o manualmente).
 - Pasos: `npm ci`, `npm run lint`, `node --test test/*.test.js`, `npm publish --access public`
   (omite si la versión ya existe), creación del Release y canary no bloqueante del tarball.
-- Estado actual: la última release **publicada y verificada** es `0.43.2` — tag anotado `v0.43.2`
-  (objeto `7a2c5d9`) → `27a57cf`; npm `@ancleto/spec@0.43.2` `latest` con `gitHead` `27a57cf`;
-  tarball HTTP 200; ramas `development` y `main` niveladas en `ae17910`. Antes, `0.43.1` (matriz de
-  hosts), `0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run `44827344442` `success`) y `0.42.0`
-  (tag `v0.42.0` → `c6319c8`, run `44808502480`).
-- `0.44.0` está **preparada y sin publicar** (PR #34, rama `feat/test-automation-playwright` →
-  `main`): hasta que se mergee y se pushee `v0.44.0`, npm `latest` sigue sirviendo 0.43.2 y la
-  capacidad Playwright y la skill `cleto-test` no llegan a los proyectos usuarios.
+- Estado actual: `0.44.0` está **publicada** — tag anotado `v0.44.0` (tagger `Lubonch`,
+  2026-11-30 21:34 -0300) → `468e542`, con PRs #34 y #35 mergeados. El run de `publish.yml`
+  `46546319133` terminó `success` con `+ @ancleto/spec@0.44.0` y se creó el GitHub Release
+  `v0.44.0`. Al verificar, `npm view @ancleto/spec@0.44.0` todavía devolvía 404 por propagación del
+  CDN (el canary del workflow lo marca como normal).
+- La última release con tarball confirmado en una generación previa es `0.43.2` — tag anotado
+  `v0.43.2` (objeto `7a2c5d9`) → `27a57cf`; npm `@ancleto/spec@0.43.2` `latest` con `gitHead`
+  `27a57cf`; tarball HTTP 200; ramas `development` y `main` niveladas en `ae17910`. Antes, `0.43.1`
+  (matriz de hosts), `0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run `44827344442` `success`) y
+  `0.42.0` (tag `v0.42.0` → `c6319c8`, run `44808502480`).
 - Variables: `NODE_AUTH_TOKEN` y `GITHUB_TOKEN`/`GH_TOKEN`; valores omitidos.
 - Evidencia: `.github/workflows/publish.yml`, `package.json`, `CHANGELOG.md`, `aspec/backlog.md`.
 

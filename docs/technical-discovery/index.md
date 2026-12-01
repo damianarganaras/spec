@@ -2,7 +2,7 @@
 node: index
 kind: router
 read_when: "punto de entrada del seed: elegir qué documento leer según la pregunta"
-generatedAt: 2026-12-01T00:20:45.402Z
+generatedAt: 2026-12-01T02:12:04.000Z
 pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
@@ -18,10 +18,10 @@ recorrer todo el repositorio.
 | Dato | Valor | Evidencia |
 | --- | --- | --- |
 | Producto | Orquestador SDD liviano con subagentes optimizados para costo/tokens | `package.json` |
-| Versión en el árbol | `0.44.0` (rama `feat/test-automation-playwright`, HEAD `51c24e5`) | `package.json`, git log |
-| Última publicada | `0.43.2` — tag anotado `v0.43.2` (objeto `7a2c5d9`) → `27a57cf`; npm `latest`, `gitHead` `27a57cf`, tarball HTTP 200 | `aspec/backlog.md`, `.github/workflows/publish.yml` |
+| Versión en el árbol | `0.44.0` (rama `docs/seed-0.44.0-backlog`, HEAD `468e542`; tag anotado `v0.44.0` sobre el mismo commit) | `package.json`, git log, git tag |
+| Última publicada verificada | `0.43.2` — tag anotado `v0.43.2` (objeto `7a2c5d9`) → `27a57cf`; npm `latest`, `gitHead` `27a57cf`, tarball HTTP 200 (evidencia de una generación previa) | `aspec/backlog.md`, `.github/workflows/publish.yml` |
 | Novedad de 0.44.0 | **MINOR con cambio breaking de CLI**: capacidad Playwright opcional, skill tool-agnostic `cleto-test` y **eliminación del perfil `test`** (`--profile`, `profiles/`, `scaffoldTestspec`, overlay, comandos `cleto-test-*`) | `CHANGELOG.md` |
-| Estado de 0.44.0 | **Preparada, no publicada**: release en PR #34 (`feat/test-automation-playwright` → `main`); falta mergear y pushear `v0.44.0` | `aspec/backlog.md` |
+| Estado de 0.44.0 | **Publicada**: PRs #34 y #35 mergeados; tag `v0.44.0` → `468e542`; run `publish.yml` `46546319133` `success` (`+ @ancleto/spec@0.44.0`) y GitHub Release creada. `npm view` 404 al verificar por propagación del CDN | git log, GitHub Actions, `CHANGELOG.md` |
 | Changes activos | `ancleto-vscode-extension` (diferido) | `aspec/changes/` |
 | Changes archivados recientes | `2026-11-30-test-automation-skill`, `2026-11-30-remove-test-profile` | `aspec/changes/archive/` |
 | Runtime | Node.js ≥ 24, ESM, sin dependencias de runtime | `package.json` |
@@ -58,8 +58,8 @@ El seed se genera desde un único pack Repomix y se valida con
 `node src/cli/index.js discovery --check`. Toda corrida de CLI en este repositorio debe usar
 `node src/cli/index.js ...`: el binario global puede estar rezagado. La topología vive en
 `.discovery-map.json`; el estado de frescura en `docs/technical-discovery/.discovery-state.json`;
-`seed-map.json` acota la próxima regeneración. Esta generación regeneró **todo** el seed porque el
-check previo era `STALE` con `impact: material` (eliminación del área raíz `profiles/` y bump de
-`package.json`); partió del working tree sobre `51c24e5` (rama
-`feat/test-automation-playwright`), con el pack incluyendo 632 archivos (~1.235.838 tokens) y
-estampa `0.44.0` en los once documentos.
+`seed-map.json` acota la próxima regeneración. Esta generación regeneró **todo** el seed a pedido
+del usuario sobre un check `STALE` con `impact: minor` (cambios posteriores en `test/`,
+`aspec/backlog.md` y `README.md`); partió de `468e542` (rama `docs/seed-0.44.0-backlog`, tag
+`v0.44.0`), con el pack incluyendo 630 archivos (~1.238.303 tokens) y estampa `0.44.0` en los once
+documentos.

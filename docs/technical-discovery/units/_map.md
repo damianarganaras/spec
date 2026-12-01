@@ -2,7 +2,7 @@
 node: units/_map
 kind: inventory
 read_when: "qué unidades componen el repo, con propósito y entry point"
-generatedAt: 2026-12-01T00:20:45.402Z
+generatedAt: 2026-12-01T02:12:04.000Z
 pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
@@ -52,7 +52,8 @@ skillVersion: '2.3'
 - Para impacto de un cambio, cruzá esta tabla con `seed-map.json` y `decisions.md`.
 - Los changes de test automation están **archivados** (2026-11-30); el único change activo es
   `ancleto-vscode-extension` (diferido).
-- La release `0.44.0` que contiene estos changes está **preparada y sin publicar** (PR #34).
+- La release `0.44.0` que contiene estos changes está **publicada** (`v0.44.0` → `468e542`, PRs #34
+  y #35 mergeados; run de `publish.yml` `success` y GitHub Release creada; propagación de npm pendiente).
 - Los changes archivados no cambian runtime por sí mismos; sus carpetas son evidencia de la
   decisión.
 - `test/host-matrix.test.js` es la verificación ejecutable del ruteo de assets/MCP por host.

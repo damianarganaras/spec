@@ -2,7 +2,7 @@
 node: decisions
 kind: decisions
 read_when: "reglas, contratos, riesgos, deuda y acoplamiento que condicionan cambios"
-generatedAt: 2026-12-01T00:20:45.402Z
+generatedAt: 2026-12-01T02:12:04.000Z
 pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
@@ -190,7 +190,7 @@ skillVersion: '2.3'
 | MCP `@playwright/mcp@latest` sin pin | Deriva de versión del MCP | Consistente con el MCP de Azure; pin futuro anotado |
 | **Ruptura de CLI en 0.44.0** | Proyectos que invocaban `--profile test` fallan con exit 1 | Mensaje que apunta a `/cleto-test`; migración de `.ancletorc` no destructiva; documentado como breaking en `CHANGELOG.md` |
 | **Deriva spec ↔ código tras eliminar `profiles/`** | `agent-model-tiers` declaraba `profiles/*/agents/*.md` como fuente de IDs, pero el collector ya no lee `profiles/` | **Resuelto en 0.44.0**: la spec se alineó al collector (`agents/*.md` + `opencode.json`) |
-| 0.44.0 sin publicar | El paquete npm `latest` sigue siendo 0.43.2: la capacidad Playwright y la skill `cleto-test` no llegan a los usuarios hasta publicar `v0.44.0` | Release preparada en PR #34; pendiente mergear + tag + publish |
+| 0.44.0 publicada (workflow verificado) | El tarball puede tardar en propagar por el CDN de npm | PRs #34/#35 mergeados; tag `v0.44.0` → `468e542`; run `publish.yml` `46546319133` `success` (`+ @ancleto/spec@0.44.0`); GitHub Release creada; `npm view` 404 al verificar por propagación |
 | Matriz de hosts como verificación principal del ruteo | No prueba hosts reales, binarios de host ni red | Es una matriz de contrato de archivos/MCP; límites en `unknowns.md` |
 | Secretos en configuración | Fuga en docs o bundles | Nombrar variable/archivo y omitir valor; rechazo en memoria |
 | Dependencia de `version` en `package.json` | Un bump no debe invalidar el seed | Centinela byte-preserving en `hashSources` |
@@ -203,9 +203,11 @@ skillVersion: '2.3'
   normaliza a `general` con aviso; `--profile` falla con exit 1 y mensaje que apunta a
   `/cleto-test`; `--no-mcp` ya no habilita Playwright. Se elimina la spec `test-profile` y se
   retiran referencias al perfil de `agent-model-tiers`, `skill-frontmatter-adapters` y
-  `project-portability`. Decisión promovida: `remove-test-profile-complete`. Change archivado en
-  `aspec/changes/archive/2026-11-30-remove-test-profile/`. Release **preparada en PR #34, sin
-  publicar**.
+  `project-portability`; el guard de contenido (`test/content-guards.test.js`) dejó de exigir la
+  spec `test-profile` (PR #35). Decisión promovida: `remove-test-profile-complete`. Change
+  archivado en `aspec/changes/archive/2026-11-30-remove-test-profile/`. Release **publicada**:
+  `v0.44.0` → `468e542`, PRs #34 y #35 mergeados; run `publish.yml` `success`
+  (`+ @ancleto/spec@0.44.0`) y GitHub Release creada; el tarball de npm puede tardar en propagar.
 - **0.44.0 — capacidad Playwright + skill `cleto-test`**: la automatización se separa en tres
   capas: (1) capacidad Playwright opcional por proyecto (`playwright: {enabled,browser}` en
   `.ancletorc`, MCP por `npx`, binario fail-soft), (2) política tool-agnostic en
@@ -217,8 +219,9 @@ skillVersion: '2.3'
   `aspec/changes/archive/2026-11-30-test-automation-skill/`.
 - **0.43.2 — PATCH de cierre**: sin cambios de runtime, comandos ni flags. Cierra el backlog
   (CH-09c/CH-09d evaluados el 2026-11-21 y no disparados: drift=0; 957 refs / ~230 ms),
-  regenera el technical seed y hace housekeeping. Publicada: tag anotado `v0.43.2` → `27a57cf`,
-  npm `latest`, tarball HTTP 200; ramas niveladas en `ae17910`.
+  regenera el technical seed y hace housekeeping. Publicada y verificada: tag anotado `v0.43.2` →
+  `27a57cf`, npm `latest`, tarball HTTP 200; ramas niveladas en `ae17910`. Es la última release con
+  publicación comprobada; `0.44.0` publicada con workflow verificado (propagación de npm puede demorar).
 - **0.43.1 — matriz de hosts offline (CH-10)**: se agrega `test/host-matrix.test.js` con una
   matriz determinista de 8 hosts × `init`/`install`/`update`/`upgrade`/`import --repair` sin
   bundle, sin host real, sin binarios de host y sin red. Change archivado en

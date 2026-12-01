@@ -4,7 +4,7 @@ kind: dossier
 read_when: "cómo el CLI inicializa e instala el framework, rutas por host, adaptación de frontmatter, MCP, tiers, capacidad Playwright, skill cleto-test, matriz offline de hosts y diagnósticos"
 covers: [instalación, hosts, frontmatter, MCP, tiers, Playwright, cleto-test, templates, import-export, import de memoria, matriz de hosts, check, doctor, judge, publicación, working-context]
 sources: ["src/cli/index.js", "src/cli/ui.js", "src/core/adapters/frontmatter.js", "src/core/model-declarations.js", "src/core/model-catalog.js", "src/core/tier-models.js", "src/core/judge.js", "src/core/machine-env.js", "agents/**", "commands/**", "skills/**", "templates/**", "aspec/specs/playwright/spec.md", "aspec/specs/test-automation/spec.md", "aspec/changes/archive/2026-11-30-test-automation-skill/**", "aspec/changes/archive/2026-11-30-remove-test-profile/**", "opencode.json", "package.json", ".github/workflows/publish.yml", "test/host-matrix.test.js"]
-generatedAt: 2026-12-01T00:20:45.402Z
+generatedAt: 2026-12-01T02:12:04.000Z
 pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
@@ -132,11 +132,13 @@ exit 1 **sin abrir ni crear la base**; el mismo contrato lo aplica el dry-run. E
 ### Release
 
 Un tag `v*` dispara `.github/workflows/publish.yml` (lint, tests, publish idempotente, Release y
-canary no bloqueante). La última release **publicada y verificada** es `0.43.2`: tag anotado
-`v0.43.2` (objeto `7a2c5d9`) → `27a57cf`, npm `latest` con `gitHead` `27a57cf`, tarball HTTP 200;
-ramas niveladas en `ae17910`. Antes, `0.43.1` (matriz de hosts) y `0.43.0` (tag anotado `v0.43.0` →
-`9a7220c`, run `44827344442` `success`). `0.44.0` (Playwright + `cleto-test` + eliminación del
-perfil) está **preparada en PR #34 y sin publicar**.
+canary no bloqueante). `0.44.0` (Playwright + `cleto-test` + eliminación del perfil) está
+**publicada**: `v0.44.0` → `468e542`, con PRs #34 y #35 mergeados; run de `publish.yml`
+`46546319133` `success` (`+ @ancleto/spec@0.44.0`) y GitHub Release creada; el tarball de npm
+puede tardar en propagar. La última release con tarball confirmado en una generación previa es
+`0.43.2`: tag anotado `v0.43.2` (objeto `7a2c5d9`) → `27a57cf`, npm `latest` con `gitHead`
+`27a57cf`, tarball HTTP 200; ramas niveladas en `ae17910`. Antes, `0.43.1` (matriz de hosts) y
+`0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run `44827344442` `success`).
 
 ## Reglas, contratos y riesgos
 
@@ -165,9 +167,9 @@ perfil) está **preparada en PR #34 y sin publicar**.
   el oráculo `HOSTS` para “hacer pasar” una regresión rompe el contrato.
 - **Riesgo principal**: `src/cli/index.js` concentra demasiadas responsabilidades; los cambios
   deben aislarse por subcomando y apoyarse en los módulos de `src/core/**`.
-- **Riesgo de contrato**: la spec `agent-model-tiers` aún nombra `profiles/*/agents/*.md` como
-  fuente de IDs declarados, pero el collector ya no lee `profiles/`: alinear antes de tocar el
-  guard de integridad.
+- **Contrato alineado (resuelto en 0.44.0)**: la spec `agent-model-tiers` y
+  `src/core/model-declarations.js` coinciden en que las fuentes de IDs declarados son sólo
+  `agents/*.md` y `opencode.json`; ya no se nombra `profiles/` como fuente.
 
 ## Paths clave
 

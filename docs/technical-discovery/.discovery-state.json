@@ -1,12 +1,10 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-01T00:20:45.402Z",
+  "generatedAt": "2026-12-01T02:10:46.259Z",
   "sources": [
     ".ancleto-writer.json",
     ".ancleto/machine-env.md",
     ".ancleto/memory.db",
-    ".ancleto/memory.db-shm",
-    ".ancleto/memory.db-wal",
     ".ancleto/working-context.md",
     ".ancletorc",
     ".discovery-map.json",
@@ -638,12 +636,10 @@
   "fileHashes": {
     ".ancleto-writer.json": "713a38481616bd19",
     ".ancleto/machine-env.md": "4e63ae2a8d278bb5",
-    ".ancleto/memory.db": "1dcb35a5ddc69831",
-    ".ancleto/memory.db-shm": "7771970176557724",
-    ".ancleto/memory.db-wal": "651b0dd6a1cc4820",
+    ".ancleto/memory.db": "125fc6fec9c5f1ed",
     ".ancleto/working-context.md": "becf9ab545bca7c9",
     ".ancletorc": "eb4229f339663066",
-    ".discovery-map.json": "60e3ab2e19444315",
+    ".discovery-map.json": "f6f7d3d1e88aab4d",
     ".gitattributes": "d60f352d0db1404c",
     ".github/workflows/publish.yml": "afdbac4220001818",
     ".gitignore": "851805d264f984c2",
@@ -718,7 +714,7 @@
     "DESIGN-memory-engine-v0.2.0.md": "21b54d02afa8ab62",
     "LICENSE": "e220b0c2013be5c6",
     "PRODUCT.md": "53099af9977a36b6",
-    "README.md": "3bedda563f65db54",
+    "README.md": "9b5dc2c7fbb41af4",
     "agents/coder.md": "655fde2182bad841",
     "agents/context-resolver.md": "ec26dccce012f000",
     "agents/documenter.md": "5ad81ccd7dcf491e",
@@ -729,7 +725,7 @@
     "agents/technical-discovery.md": "ec2f9093746a06f8",
     "agents/technical-seed-writer.md": "380d8a62c93dc006",
     "agents/tester.md": "c1150077b75c2607",
-    "aspec/backlog.md": "0d6117f55f6bdb89",
+    "aspec/backlog.md": "21fc110d1dd86471",
     "aspec/changes/ancleto-vscode-extension/design.md": "7c9463bc7f436e1b",
     "aspec/changes/ancleto-vscode-extension/proposal.md": "2c1a5b4f34084482",
     "aspec/changes/ancleto-vscode-extension/specs/vscode-distribution/spec.md": "fb2c7bb3ed161e75",
@@ -1107,7 +1103,7 @@
     "aspec/changes/archive/2026-11-30-test-automation-skill/tasks.md": "7039dafdbec8fb4e",
     "aspec/config.yaml": "0a2e0c55070caeaa",
     "aspec/specs/agent-install-routing/spec.md": "3f326b4d9c63cb95",
-    "aspec/specs/agent-model-tiers/spec.md": "c1c626b823156701",
+    "aspec/specs/agent-model-tiers/spec.md": "fe3e047557b586af",
     "aspec/specs/antigravity-support/spec.md": "56a16c91af03e307",
     "aspec/specs/artifact-update/spec.md": "2a97b7300ceb37ad",
     "aspec/specs/aspec-bootstrap/spec.md": "78762a35308ea5cc",
@@ -1162,7 +1158,7 @@
     "optimizacion-de-tokens.md": "f07c22fb8e7261c0",
     "package-lock.json": "39ec79740ad0111c",
     "package.json": "715ee796dd8ddba9",
-    "scripts/refresh-model-catalog.mjs": "03a9989aaf49e773",
+    "scripts/refresh-model-catalog.mjs": "e49fc8ca9d4d95bf",
     "scripts/test-affected.mjs": "6c29ecccdb1050a2",
     "skills/ancleto-apply/SKILL.md": "9e101656dd546bc5",
     "skills/ancleto-archive/SKILL.md": "a1bb2f537c1c4504",
@@ -1232,7 +1228,7 @@
     "test/affected-tests.json": "c75c471cf867042a",
     "test/agent-model-coherence.test.js": "73d1a9cf4680cba1",
     "test/cli.test.js": "9d83e12069d32615",
-    "test/content-guards.test.js": "d60f46638394d403",
+    "test/content-guards.test.js": "5a0117d9ee27f875",
     "test/curation.test.js": "e34f9fc8c5f17494",
     "test/delta-spec-structure.test.js": "58af47976a4a08ed",
     "test/discovery-glob.test.js": "021f830952ec0b04",
@@ -1269,13 +1265,13 @@
     "test/tier-models.test.js": "aaa0771329d1b604",
     "test/working-context.test.js": "b53c460dd521199a"
   },
-  "hash": "5885f16cdb3c8928d64d9b48835a8b569c1ae8954ef40cc518a9273f5b8e9585",
+  "hash": "f3ff6984a07a745d1461c694e5e21a3c8c4334cf7c28eaa3dca0390f9fab4fac",
   "ruleVersion": 2,
   "semantic": {
-    "hash": "66fe8cf7108b1df5df69e43a9bb7de5c8677fb552c2f34ba91a01a7e46cf9d8c",
+    "hash": "8183c6f07af7ee99f1f827d942c46fa24eb2c486aad69990c4b0ca12753f5329",
     "fileHashes": {
       "package.json": "523a25099e878da7"
     }
   },
-  "packTokens": 1235838
+  "packTokens": 1238303
 }

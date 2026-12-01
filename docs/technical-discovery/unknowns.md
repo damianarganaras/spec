@@ -2,7 +2,7 @@
 node: unknowns
 kind: unknowns
 read_when: "qué no se pudo verificar y cómo afecta la confianza del seed"
-generatedAt: 2026-12-01T00:20:45.402Z
+generatedAt: 2026-12-01T02:12:04.000Z
 pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
@@ -11,10 +11,8 @@ skillVersion: '2.3'
 
 ## Cobertura del pack de esta generación
 
-- El pack comprimido de esta corrida incluyó **632 archivos** (~1.235.838 tokens): `aspec` 400
-  (incluye todo el histórico archivado), `test` 41, `skills` 36, `src` 25, `docs` 23, `commands`
-  17, `agents` 10, `templates` 2, `scripts` 2 y los archivos raíz. A diferencia de generaciones
-  previas, **sí incluyó tests y markdown**; lo excluido fue lo que `.gitignore` ignora
+- El pack comprimido de esta corrida incluyó **630 archivos** (~1.238.303 tokens). A diferencia de
+  generaciones previas, **sí incluyó tests y markdown**; lo excluido fue lo que `.gitignore` ignora
   (`.opencode/**`, `.ancleto/**`, `documentation/**`, `node_modules/**`).
 - El volumen del pack (~1,2M tokens) impide cargarlo completo en contexto: se navegó por
   secciones (`<file path="…">`), priorizando `package.json`, `CHANGELOG.md`, `aspec/backlog.md`,
@@ -23,15 +21,17 @@ skillVersion: '2.3'
   evidencia. `.ancletorc` no se parseó ni editó; `discovery --check` devolvió la configuración
   resuelta (`outputDir`, `exclude: []`, `tier: normal`).
 - El mapa topológico vigente (`.discovery-map.json`, regenerado por el propio pack) reporta **640
-  archivos**, 8 más que los 632 del pack: la diferencia son archivos ignorados por `.gitignore`
-  (`.opencode/**` 66, `documentation/**` 1) y binarios.
+  archivos**; su resumen por directorio incluye `.opencode` (66) y `documentation` (1), que no
+  entran al pack. La diferencia exacta entre el conteo del mapa (640) y el del pack (630) no se
+  reconcilió archivo por archivo.
 
 ## No verificado por ausencia de evidencia directa
 
-- **Publicación de 0.44.0**: la release está **preparada y sin publicar** (PR #34, rama
-  `feat/test-automation-playwright` → `main`). No se consultaron GitHub ni npm (sin red en este
-  protocolo): el tag `v0.44.0`, el run de `publish.yml` y el `dist-tag latest` **no** se verificaron.
-  Lo único verificado es lo declarado por `aspec/backlog.md` y `CHANGELOG.md`.
+- **Publicación de 0.44.0**: verificada a nivel workflow. El tag anotado `v0.44.0` apunta a
+  `468e542`; los PRs #34 y #35 están mergeados; el run de `publish.yml` `46546319133` terminó
+  `success` con `+ @ancleto/spec@0.44.0` y se creó el GitHub Release `v0.44.0`. Al verificar,
+  `npm view @ancleto/spec@0.44.0` todavía devolvía 404 por propagación del CDN, así que el tarball
+  puede tardar unos minutos en servirse.
 - **Capacidad Playwright**: se leyó el código (`resolvePlaywrightConfig`, `buildDefaultMcp`,
   `installPlaywrightBrowser`) y las specs, pero **no** se ejecutó `install`/`init` real con
   `--with-playwright`, ni se descargó un navegador, ni se midió el MCP `playwright`.
@@ -58,7 +58,7 @@ skillVersion: '2.3'
 - **`jev-spec`**: el adaptador no parsea su JSON; la semántica interna del reporte y el valor (AUC)
   siguen sin medirse.
 - **Métricas BM25**: nDCG@5/MRR@5 se transcriben del spike archivado; no se re-ejecutaron.
-- **Rendimiento**: no se midió el costo de `discovery --compress` (~1,2M tokens sobre 632
+- **Rendimiento**: no se midió el costo de `discovery --compress` (~1,2M tokens sobre 630
   archivos), del grafo de imports ni del motor FTS5 en repos grandes.
 - **Catálogo de modelos**: no se verificó que `src/core/model-catalog.json` refleje la oferta
   actual de los proveedores.
@@ -68,9 +68,11 @@ skillVersion: '2.3'
 - **Spec canónica alineada (resuelto en 0.44.0)**: `aspec/specs/agent-model-tiers/spec.md` ya no
   declara `profiles/*/agents/*.md` como fuente de IDs; quedó alineada con
   `src/core/model-declarations.js`, que lee sólo `agents/*.md` y `opencode.json`.
-- **Ancla de README desactualizada**: el índice de `README.md` enlaza
-  `#perfil-de-test-automation`, pero la sección se renombró a "Test automation: skill
-  `cleto-test` + Playwright"; el ancla ya no resuelve. Inconsistencia menor, sin efecto en runtime.
+- **Ancla de README (resuelta)**: el índice de `README.md` ahora enlaza
+  `#test-automation-skill-cleto-test--playwright`, que coincide con el heading "Test automation:
+  skill `cleto-test` + Playwright"; el enlace resuelve.
+- **Guard de contenido (`test/content-guards.test.js`)**: tras PR #35 ya no exige la spec
+  `test-profile` eliminada; el cambio es sólo de test, sin efecto en runtime.
 - **`sourcesSha` por dossier**: el CLI no expone un hash por glob de `sources`, sólo un hash global
   del estado; los dossiers declaran `sources` sin `sourcesSha`.
 
@@ -87,15 +89,11 @@ skillVersion: '2.3'
 
 ## Cómo reducir estos límites
 
-1. Mergear PR #34 y publicar `v0.44.0`; verificar después el tag, el run de `publish.yml` y el
-   `dist-tag latest` de npm.
+1. Confirmar en npm la propagación del tarball de `v0.44.0` (`npm view @ancleto/spec@0.44.0`).
 2. Ejecutar `npm run lint` y `npm test` en una corrida de validación separada.
 3. Verificar `install --with-playwright` en un proyecto de prueba (con
-   `ANCLETO_SKIP_PLAYWRIGHT_INSTALL=1` si no hay red) y la ruta `init --profile test` → error
-   esperado.
+   `ANCLETO_SKIP_PLAYWRIGHT_INSTALL=1` si no hay red) y la ruta `--profile test` → error esperado.
 4. Regenerar el mirror del proyecto (`ancleto upgrade`) para materializar `skills/cleto-test/` y
    `commands/cleto-test.md` en `.opencode/`.
-5. Abrir un delta de `agent-model-tiers` que alinee la fuente de IDs declarados con el collector
-   vigente.
-6. Ejecutar `node --test test/host-matrix.test.js` si la pregunta es sobre ruteo de assets/MCP.
-7. Consultar la documentación oficial de cada host antes de cambiar un layout o esquema MCP.
+5. Ejecutar `node --test test/host-matrix.test.js` si la pregunta es sobre ruteo de assets/MCP.
+6. Consultar la documentación oficial de cada host antes de cambiar un layout o esquema MCP.

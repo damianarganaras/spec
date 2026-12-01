@@ -4,7 +4,7 @@ kind: dossier
 read_when: "cómo se genera el mapa topológico, el pack Repomix, el impacto del seed, el affected-set, la selección de tests y la resolución de modelos"
 covers: [topología, empaquetado, tiers, estado del seed, impacted-set, selección de tests, catálogo de modelos, integridad de IDs]
 sources: ["src/core/discovery.js", "src/core/discovery-glob.js", "src/core/discovery-state.js", "src/core/repomix-tier.js", "src/core/affected-set.js", "src/core/test-selection.js", "src/core/model-catalog.js", "src/core/model-catalog.json", "src/core/model-declarations.js", "src/core/tier-models.js", "scripts/refresh-model-catalog.mjs", "scripts/test-affected.mjs", "src/cli/index.js", ".discovery-map.json", "test/affected-tests.json"]
-generatedAt: 2026-12-01T00:20:45.402Z
+generatedAt: 2026-12-01T02:12:04.000Z
 pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
@@ -37,14 +37,13 @@ modelos por tier. Es una unidad de soporte a decisiones, no de producto visible.
    obliga a regenerar todo el seed, no sólo los documentos afectados.
 3. `discovery --compress` construye **un** pack Repomix con `buildRepomixArgs(flags, tier,
    exclude)`; el presupuesto de tokens depende del tier. El pack va a un archivo temporal y el
-   estado se guarda con `packTokens` y hashes. En esta generación: **632 archivos, ≈1.235.838
+   estado se guarda con `packTokens` y hashes. En esta generación: **630 archivos, ≈1.238.303
    tokens**; el pack incluyó `test/**`, `docs/**` y `aspec/**` (archivados incluidos) y excluyó lo
    gitignored (`.opencode/**`, `.ancleto/**`, `documentation/**`, `node_modules/**`).
 4. `seed-map.json` mapea cada documento del seed a las áreas de las que sacó evidencia; el check lo
    usa para acotar la próxima regeneración (`affectedDocs`). Esta corrida fue una regeneración
-   **completa, pedida por el usuario**, sobre un estado `STALE`/`impact: material`; el pack se
-   tomó del working tree en `51c24e5` (rama `feat/test-automation-playwright`), por eso el seed
-   refleja código que todavía no está en `main` ni publicado en npm.
+   **completa, pedida por el usuario**, sobre un estado `STALE`/`impact: minor`; el pack se tomó del
+   working tree en `468e542` (rama `docs/seed-0.44.0-backlog`, tag `v0.44.0`).
 
 ### Globs
 
@@ -84,8 +83,8 @@ matriz lee esos assets como texto. Evidencia: `test/affected-tests.json`,
 - `src/core/model-declarations.js` es el collector único de IDs declarados en `agents/*.md` y
   `opencode.json` (quinta fuente desde 0.40.1). Desde 0.44.0 **ya no** lee `profiles/*/agents/*.md`:
   el área se eliminó y con ella esa fuente. Falla cerrado si una fuente no se puede leer; no usa red.
-  Ojo: la spec canónica `aspec/specs/agent-model-tiers/spec.md` todavía nombra
-  `profiles/*/agents/*.md` como fuente declarada — desalineación spec ↔ código pendiente de delta.
+  La spec canónica `aspec/specs/agent-model-tiers/spec.md` quedó **alineada** en 0.44.0: ya no
+  nombra `profiles/` como fuente declarada.
 - `tier-models.js` es dueño de `TIERS`, `TIER_CHAINS`, `resolveTierModels`, `gratisModel`,
   `freeTierOnPrimary` y `declaredModelIds`. `minimo` usa cadenas de preferencia; si ningún
   candidato está disponible, la resolución estricta falla.

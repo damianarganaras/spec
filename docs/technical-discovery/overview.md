@@ -2,7 +2,7 @@
 node: overview
 kind: overview
 read_when: "qué es el proyecto, cómo está armado, componentes y flujos principales"
-generatedAt: 2026-12-01T00:20:45.402Z
+generatedAt: 2026-12-01T02:12:04.000Z
 pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
@@ -141,17 +141,22 @@ Un tag `v*` dispara `.github/workflows/publish.yml`: `npm ci` → lint → tests
 
 ## Estado de release y del árbol
 
-`package.json` declara `0.44.0` en la rama `feat/test-automation-playwright` (HEAD `51c24e5`).
-Esa versión **aún no está publicada**: el backlog la describe como "release 0.44.0 preparada en
-PR #34" y deja pendiente "mergear PR #34 y publicar `v0.44.0`". La última release publicada y
-verificada sigue siendo `0.43.2` (tag anotado `v0.43.2` → `27a57cf`, npm `latest` con `gitHead`
-`27a57cf`, tarball HTTP 200; ramas `development` y `main` niveladas en `ae17910`). Antes,
-`0.43.1` (PATCH test + spec, matriz offline de hosts) y `0.43.0` (tag anotado `v0.43.0` →
-`9a7220c`, run `44827344442`).
+`package.json` declara `0.44.0`. Los PRs #34 (`feat/test-automation-playwright`) y #35
+(`fix/content-guard-test-profile-removed`) están mergeados y el tag anotado `v0.44.0` (tagger
+`Lubonch`, 2026-11-30 21:34 -0300) apunta a `468e542`, HEAD de la rama actual
+`docs/seed-0.44.0-backlog`. La publicación está **verificada**: el run de `publish.yml`
+`46546319133` terminó `success` con `+ @ancleto/spec@0.44.0` y se creó el GitHub Release `v0.44.0`.
+Al verificar, `npm view @ancleto/spec@0.44.0` todavía devolvía 404 por propagación del CDN (el
+canary del workflow lo marca como normal); la última release con tarball confirmado en una
+generación previa es `0.43.2` (tag anotado `v0.43.2` → `27a57cf`, npm `latest` con `gitHead`
+`27a57cf`, tarball HTTP 200; ramas niveladas en `ae17910`). Antes, `0.43.1` (PATCH test + spec, matriz offline de hosts) y `0.43.0` (tag anotado
+`v0.43.0` → `9a7220c`, run `44827344442`).
 
-El árbol ya no tiene working tree sucio de trabajo funcional: los dos changes de test automation
-están **archivados** (`2026-11-30-test-automation-skill`, `2026-11-30-remove-test-profile`) y el
-único change activo es `ancleto-vscode-extension` (diferido).
+El árbol no tiene working tree sucio de trabajo funcional: los dos changes de test automation están
+**archivados** (`2026-11-30-test-automation-skill`, `2026-11-30-remove-test-profile`) y el único
+change activo es `ancleto-vscode-extension` (diferido). La línea "Queda" de `aspec/backlog.md`
+todavía pide "mergear PR #34 y publicar `v0.44.0`": es texto **desactualizado** frente al git
+actual (PRs mergeados y tag creado) y se registra como conflicto en `unknowns.md`.
 
 ## Límites y decisiones de frontera
 

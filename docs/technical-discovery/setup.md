@@ -2,7 +2,7 @@
 node: setup
 kind: setup
 read_when: "preparar el entorno o ejecutar los comandos principales"
-generatedAt: 2026-12-01T00:20:45.402Z
+generatedAt: 2026-12-01T02:12:04.000Z
 pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
@@ -155,6 +155,8 @@ abrir (y crear) la base. Evidencia: `src/core/memory/engine.js` (`validateImport
   Commands`; lo no declarado se omite y se registra.
 - **Secretos**: nunca copiar valores de `.ancletorc`, `opencode.json`, CI o Azure; nombrar la
   variable o el archivo y omitir el valor.
-- **Release**: la última publicada es `0.43.2` (tag anotado `v0.43.2` → `27a57cf`, npm `latest`,
-  tarball HTTP 200). `0.44.0` está **preparada en PR #34 y sin publicar**: publicar exige
-  mergear a `main`, pushear el tag `v0.44.0` y dejar correr el workflow.
+- **Release**: `0.44.0` está **publicada** (`v0.44.0` → `468e542`, PRs #34 y #35 mergeados; run de
+  `publish.yml` `46546319133` `success` con `+ @ancleto/spec@0.44.0` y GitHub Release creada). Al
+  verificar, `npm view` todavía devolvía 404 por propagación del CDN; la última release con tarball
+  confirmado en una generación previa es `0.43.2` (tag anotado `v0.43.2` → `27a57cf`, npm `latest`,
+  tarball HTTP 200).

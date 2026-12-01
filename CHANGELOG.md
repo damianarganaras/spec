@@ -2,6 +2,24 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.44.0] - 2026-11-30
+
+### Added
+- **Capacidad Playwright opcional** (`--with-playwright` / `--no-playwright` / `--playwright-browser <chrome|firefox|webkit|msedge>`): `install`/`init` preguntan si habilitarla, persisten `playwright: { enabled, browser }` en `.ancletorc`, registran el MCP `playwright` (`npx -y @playwright/mcp@latest --browser <b>`) y descargan el binario del navegador con `npx playwright install <b>` (fail-soft). No agrega dependencias al `package.json` del proyecto; `--no-playwright` elimina la entrada MCP existente.
+- **Skill `cleto-test` tool-agnostic** (`/cleto-test`): detecta la herramienta de test declarada (Playwright, Selenium, Cypress…) y cubre plan / generate / heal / coverage; Playwright es un adapter soportado.
+- **Política `LOCKED: test-automation`** en `AGENTS.md`: `propose`/`spec-writer` agregan tareas de test E2E a `tasks.md` cuando hay herramienta, comportamiento web visible y app arrancable; si no, registran `E2E no viable: <motivo>`.
+
+### Changed
+- **Removido el perfil `test`** (`--profile`, `profiles/test/`, `scaffoldTestspec`, overlay de tester/reviewer y comandos `cleto-test-*`): `cleto-test` es el único camino. Un `.ancletorc` con `profile: "test"` se normaliza a `general` con aviso; `--profile` ahora falla con un mensaje que apunta a `/cleto-test`. **Cambio breaking.**
+- **`--no-mcp` no habilita Playwright**: sin MCP no se pregunta ni se habilita la capacidad; `--with-playwright --no-mcp` se ignora con aviso.
+
+### Specs
+- Nuevas capacidades `playwright` y `test-automation`; `test-profile` eliminada; referencias al perfil retiradas de `agent-model-tiers`, `skill-frontmatter-adapters` y `project-portability`.
+
+### Notes
+- Changes archivados: `aspec/changes/archive/2026-11-30-test-automation-skill/` y `aspec/changes/archive/2026-11-30-remove-test-profile/`.
+- Seed técnico pendiente de regenerar (quedó `STALE` tras la eliminación del perfil).
+
 ## [0.43.2] - 2026-11-21
 
 ### Notas

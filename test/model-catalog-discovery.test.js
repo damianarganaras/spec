@@ -874,7 +874,6 @@ describe('main --write y gate de IDs declarados', () => {
       const { catalogPath, candidatePath, base } = catalogFixture(dir)
       const rootDir = join(dir, 'root')
       mkdirSync(join(rootDir, 'agents'), { recursive: true })
-      mkdirSync(join(rootDir, 'profiles'), { recursive: true })
       writeFileSync(join(rootDir, 'agents', 'coder.md'), '---\nmodel: alpha/a\n---\n')
       writeFileSync(
         join(rootDir, 'opencode.json'),
@@ -897,10 +896,9 @@ describe('main --write y gate de IDs declarados', () => {
     await withDirAsync(async (dir) => {
       const { catalogPath, candidatePath, base } = catalogFixture(dir)
       const rootDir = join(dir, 'root')
-      // `agents/` y `profiles/` legibles pero `opencode.json` ausente: una fuente
+      // `agents/` legible pero `opencode.json` ausente: una fuente
       // requerida ilegible no puede degradar el gate a cero declaraciones.
       mkdirSync(join(rootDir, 'agents'), { recursive: true })
-      mkdirSync(join(rootDir, 'profiles'), { recursive: true })
 
       const { value, output } = await captureLogs(
         () => main(['--write'], { run: availableRun(), catalogPath, candidatePath, rootDir })

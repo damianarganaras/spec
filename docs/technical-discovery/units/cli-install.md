@@ -1,11 +1,11 @@
 ---
 node: units/cli-install
 kind: dossier
-read_when: "cómo el CLI inicializa e instala el framework, rutas por host, adaptación de frontmatter, MCP, tiers, matriz offline de hosts y diagnósticos"
-covers: [instalación, hosts, frontmatter, MCP, tiers, templates, import-export, import de memoria, matriz de hosts, check, doctor, judge, publicación, working-context]
-sources: ["src/cli/index.js", "src/cli/ui.js", "src/core/adapters/frontmatter.js", "src/core/model-declarations.js", "src/core/model-catalog.js", "src/core/tier-models.js", "src/core/judge.js", "src/core/machine-env.js", "agents/**", "commands/**", "skills/**", "templates/**", "profiles/**", "opencode.json", "package.json", ".github/workflows/publish.yml", "test/host-matrix.test.js"]
-generatedAt: 2026-11-21T05:55:56.128Z
-pluginVersion: 0.43.1
+read_when: "cómo el CLI inicializa e instala el framework, rutas por host, adaptación de frontmatter, MCP, tiers, capacidad Playwright, skill cleto-test, matriz offline de hosts y diagnósticos"
+covers: [instalación, hosts, frontmatter, MCP, tiers, Playwright, cleto-test, templates, import-export, import de memoria, matriz de hosts, check, doctor, judge, publicación, working-context]
+sources: ["src/cli/index.js", "src/cli/ui.js", "src/core/adapters/frontmatter.js", "src/core/model-declarations.js", "src/core/model-catalog.js", "src/core/tier-models.js", "src/core/judge.js", "src/core/machine-env.js", "agents/**", "commands/**", "skills/**", "templates/**", "profiles/**", "aspec/specs/playwright/spec.md", "aspec/specs/test-automation/spec.md", "aspec/changes/test-automation-skill/**", "opencode.json", "package.json", ".github/workflows/publish.yml", "test/host-matrix.test.js"]
+generatedAt: 2026-11-30T23:29:49.000Z
+pluginVersion: 0.43.2
 skillVersion: '2.3'
 ---
 
@@ -13,10 +13,10 @@ skillVersion: '2.3'
 
 ## Propósito
 
-`src/cli/index.js` es el entry point único del paquete y el dueño del ciclo de vida: inicializa
-un proyecto, instala o actualiza los assets en el layout nativo de cada host, configura el MCP,
-aplica el tier de modelos, importa/exporta proyectos y expone los diagnósticos. `src/cli/ui.js`
-aporta la UI de terminal.
+`src/cli/index.js` es el entry point único del paquete (6.032 líneas) y el dueño del ciclo de
+vida: inicializa un proyecto, instala o actualiza los assets en el layout nativo de cada host,
+configura el MCP, aplica el tier de modelos, resuelve la capacidad Playwright, importa/exporta
+proyectos y expone los diagnósticos. `src/cli/ui.js` aporta la UI de terminal.
 
 ## Recorrido relevante
 
@@ -28,24 +28,52 @@ aporta la UI de terminal.
 2. **Resolver tier antes de escribir**: `resolveTierMap` usa el catálogo y `tier-models.js`; si
    ningún candidato está disponible, aborta sin materializar un ID inventado. El tier solo se
    aplica a mirrors de opencode (los demás hosts eliminan `model:` o emiten `inherit`).
-3. **Materializar assets**: `installAgentAssets` copia `agents/`, `commands/`, `skills/` y
+3. **Resolver Playwright**: `resolvePlaywrightConfig` combina flag > respuesta del wizard >
+   manifiesto; `--playwright-browser` valida `chrome|firefox|webkit|msedge`.
+4. **Materializar assets**: `installAgentAssets` copia `agents/`, `commands/`, `skills/` y
    `templates/` al destino del host (`AGENT_TARGETS`/descriptor único). Antigravity empaqueta
    commands como skills (`<n>/SKILL.md`); copilot/vscode comparten `.github/prompts`.
-4. **Adaptar frontmatter**: `copyDirTransformed` usa `adaptFrontmatter(content, host, assetKind,
+5. **Adaptar frontmatter**: `copyDirTransformed` usa `adaptFrontmatter(content, host, assetKind,
    name)`; el adaptador es el único dueño de la transformación.
-5. **Mergear templates**: `copyTemplates` reconcilia bloques planos legados y luego mergea solo los
+6. **Mergear templates**: `copyTemplates` reconcilia bloques planos legados y luego mergea solo los
    bloques `LOCKED` de `AGENTS.md`/`PRODUCT.md`; el contenido local fuera de ellos se preserva.
-6. **Configurar MCP**: `setupHostMcp` resuelve el destino del host y hace merge no destructivo. El
-   servidor propio `ancleto-memory` se agrega junto con los servidores por defecto.
-7. **Persistir**: escribe `.ancletorc` (manifiesto + `installedPaths`), el estado de tier
-   (`.opencode/.ancleto-tier`) y refresca `machine-env.md` y `working-context.md` de forma
+7. **Configurar MCP**: `setupHostMcp` resuelve el destino del host y hace merge no destructivo. El
+   servidor propio `ancleto-memory` se agrega junto con los servidores por defecto (y `playwright`
+   si la capacidad está habilitada).
+8. **Persistir**: escribe `.ancletorc` (manifiesto + `installedPaths` + `playwright`), el estado de
+   tier (`.opencode/.ancleto-tier`) y refresca `machine-env.md` y `working-context.md` de forma
    best-effort. El refresh del working-context usa el presupuesto resuelto por
-   `working-context.js`; un fallo (p. ej. una `criticalKey` inválida) no aborta el lifecycle, pero
-   tampoco persiste un bloque degradado.
+   `working-context.js`; un fallo no aborta el lifecycle, pero tampoco persiste un bloque degradado.
 
 `init` agrega el scaffold de `aspec/`, la migración de `openspec/` legacy y el registro global del
 proyecto. `upgrade` materializa la canónica sin aplicar tier. `update` reintenta la instalación
 sobre el manifiesto existente.
+
+### Capacidad Playwright + skill `cleto-test` (change activo)
+
+Introducido por `test-automation-skill` (todas las tasks `[x]`, **sin commit ni archive**):
+
+- **Flags**: `--with-playwright`, `--no-playwright`, `--playwright-browser <b>` en `install` e
+  `init`; en TTY sin flag ni estado persistido se pregunta.
+- **Manifiesto**: persiste `playwright: { enabled, browser }` en `.ancletorc` (independiente de
+  `profile`). `export`/`import` propagan la clave y `flags.playwright`.
+- **MCP**: `buildDefaultMcp` agrega `playwright = { type: 'local', enabled: true, command:
+  ['npx','-y','@playwright/mcp@latest','--browser',<b>] }`. `refreshCopilotMcp`,
+  `refreshCommandCodeMcp`, `upgrade` e `import` lo reconstruyen a partir de `.ancletorc` o de la
+  entrada existente.
+- **Navegador**: `installPlaywrightBrowser` corre `npx playwright install <b>` (timeout 600s,
+  fail-soft); `ANCLETO_SKIP_PLAYWRIGHT_INSTALL=1` lo omite. Una reinstalación sin cambios no
+  re-descarga.
+- **Deshabilitar**: `--no-playwright` llama a `removeHostMcpEntry(..., 'playwright')` porque el
+  merge normal es no destructivo.
+- **Skill**: `skills/cleto-test/SKILL.md` + `commands/cleto-test.md` (fases `plan`/`generate`/
+  `heal`/`coverage`, detección de herramienta). La política transversal vive en
+  `templates/AGENTS.md` → `LOCKED: test-automation`.
+- **Perfil `test` deprecado**: sigue instalándose como alias retrocompatible; `init` emite un aviso.
+- **Specs**: `aspec/specs/playwright/spec.md` y `aspec/specs/test-automation/spec.md`.
+
+Evidencia: `src/cli/index.js` (`scanPlaywrightFlag`, `scanPlaywrightBrowserFlag`,
+`resolvePlaywrightConfig`, `mcpEntryBrowser`, `installPlaywrightBrowser`, `removeHostMcpEntry`).
 
 ### Matriz de hosts y ciclo de vida (0.43.1)
 
@@ -70,10 +98,11 @@ aplicación de tier sea observable. Change archivado:
 ### Import / export de proyecto
 
 - `export` produce un bundle portátil con allowlist: no copia `opencode.json` (rutas absolutas),
-  `.ancleto-tier`, `memory.db`, `service.json` ni la config global.
-- `import` restaura templates/assets/manifiesto, repara el MCP del host y aplica el tier solo en
-  opencode. Un fallo del catálogo se resuelve **antes** del primer write para no dejar el import a
-  medio aplicar.
+  `.ancleto-tier`, `memory.db`, `service.json` ni la config global. Incluye
+  `playwright: {enabled,browser}` si está habilitado.
+- `import` restaura templates/assets/manifiesto, repara el MCP del host (incluida la entrada
+  `playwright`) y aplica el tier solo en opencode. Un fallo del catálogo se resuelve **antes** del
+  primer write para no dejar el import a medio aplicar.
 
 ### `memory import` (0.43.0)
 
@@ -94,11 +123,10 @@ exit 1 **sin abrir ni crear la base**; el mismo contrato lo aplica el dry-run. E
 ### Release
 
 Un tag `v*` dispara `.github/workflows/publish.yml` (lint, tests, publish idempotente, Release y
-canary no bloqueante). `0.43.1` está **preparada, sin push**: `package.json` y `CHANGELOG.md`
-declaran la versión (commit `7758d46`) y existe el tag anotado local `v0.43.1` (objeto `fce834b`),
-pero el backlog no registra run. La última publicada y verificada es `0.43.0` (tag anotado
-`v0.43.0` → `9a7220c`, run `44827344442` `success`, npm `latest`). Antes, `0.42.0` (tag anotado
-`v0.42.0` → `c6319c8`, run `44808502480` `success`, npm `latest`).
+canary no bloqueante). `0.43.2` está **publicada y verificada**: tag anotado `v0.43.2` (objeto
+`7a2c5d9`) → `27a57cf`, npm `latest` con `gitHead` `27a57cf`, tarball HTTP 200; ramas niveladas en
+`ae17910`. Antes, `0.43.1` (matriz de hosts) y `0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run
+`44827344442` `success`).
 
 ## Reglas, contratos y riesgos
 
@@ -109,7 +137,7 @@ pero el backlog no registra run. La última publicada y verificada es `0.43.0` (
 - **Assets no soportados**: se omiten con aviso no bloqueante y no dejan rastro en
   `installedPaths`.
 - **MCP no destructivo**: se preservan servidores y claves existentes; un JSON inválido se avisa
-  sin sobrescribir. No se toca la config global si hay destino de proyecto.
+  sin sobrescribir. La única excepción es `removeHostMcpEntry` para deshabilitar Playwright.
 - **Tiers**: el estado de tier puede quedar “huérfano” si no hay agentes locales donde aplicarlo;
   `check` lo advierte. `gratis` tiene un único modelo conocido y normaliza un `gratisModel`
   desconocido.
@@ -119,6 +147,8 @@ pero el backlog no registra run. La última publicada y verificada es `0.43.0` (
   `memory context`; el lifecycle no debe persistir un bloque degradado.
 - **Pre-check de `memory import`**: la validación se hace antes de abrir la base para no crear
   `.ancleto/memory.db` ante un archivo inválido; no reimplementar el esquema en el CLI.
+- **Playwright**: opt-in, zero-deps, fail-soft, idempotente; el navegador inválido aborta con exit
+  1; `--no-playwright` remueve la entrada MCP.
 - **Matriz offline**: cualquier cambio de ruteo debe pasar `test/host-matrix.test.js`; actualizar
   el oráculo `HOSTS` para “hacer pasar” una regresión rompe el contrato.
 - **Riesgo principal**: `src/cli/index.js` concentra demasiadas responsabilidades; los cambios
@@ -128,7 +158,7 @@ pero el backlog no registra run. La última publicada y verificada es `0.43.0` (
 
 | Path | Rol |
 | --- | --- |
-| `src/cli/index.js` | Dispatch, instalación, MCP, tiers, import/export, `memory import` y diagnósticos |
+| `src/cli/index.js` | Dispatch, instalación, MCP, tiers, Playwright, import/export, `memory import` y diagnósticos |
 | `src/cli/ui.js` | Banner animado y menús TTY |
 | `src/core/adapters/frontmatter.js` | Transformación de frontmatter por host |
 | `src/core/tier-models.js` | Tabla de tiers, cadenas y resolución |
@@ -138,6 +168,7 @@ pero el backlog no registra run. La última publicada y verificada es `0.43.0` (
 | `src/core/machine-env.js` | Detección de shell/EOL/tools y exclusión git |
 | `src/core/memory/working-context.js` | Render y presupuesto del artefacto refrescado por el lifecycle |
 | `src/core/memory/engine.js` | `validateImportEntries`, usado como pre-check por el CLI |
+| `skills/cleto-test/SKILL.md`, `commands/cleto-test.md` | Skill y comando de test automation |
 | `test/host-matrix.test.js` | Matriz offline de 8 hosts × operaciones de ciclo de vida |
 | `agents/**`, `commands/**`, `skills/**`, `templates/**`, `profiles/**` | Superficie instalable |
 | `package.json` | Bins, versión, engines y scripts |

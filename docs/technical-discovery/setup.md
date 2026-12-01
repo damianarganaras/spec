@@ -2,8 +2,8 @@
 node: setup
 kind: setup
 read_when: "preparar el entorno o ejecutar los comandos principales"
-generatedAt: 2026-11-21T05:55:56.128Z
-pluginVersion: 0.43.1
+generatedAt: 2026-11-30T23:29:49.000Z
+pluginVersion: 0.43.2
 skillVersion: '2.3'
 ---
 
@@ -19,6 +19,7 @@ skillVersion: '2.3'
 | Git | Requerido por instalación, `machine-env.md` y publish | `src/core/machine-env.js` |
 | Repomix | Opcional y on-demand para `discovery --compress` | `src/cli/index.js` |
 | `opencode` | Opcional; solo para refrescar el catálogo y leer sesiones en `stats` | `scripts/refresh-model-catalog.mjs`, `src/cli/index.js` |
+| Playwright (opcional) | MCP por `npx` + binario del navegador solo si la capacidad está habilitada | `src/cli/index.js` |
 
 ## Comandos principales
 
@@ -45,6 +46,18 @@ PATH puede estar rezagado respecto del código local.
 `init`, `install`, `update`, `upgrade`, `discovery`, `mcp`, `memory`, `specs`, `stats`,
 `projects`, `check`, `doctor`, `judge`, `list` (`PRODUCT.md`, `src/cli/index.js`).
 
+### Flags de Playwright (change `test-automation-skill`, working tree)
+
+| Flag | Efecto |
+| --- | --- |
+| `--with-playwright` | Habilita la capacidad: persiste `playwright: {enabled:true, browser}` y registra el MCP `playwright` |
+| `--no-playwright` | Deshabilita la capacidad y **remueve** la entrada MCP `playwright` huérfana |
+| `--playwright-browser <b>` | `chrome` (default), `firefox`, `webkit` o `msedge`; un valor inválido aborta con exit 1 |
+
+En TTY sin flag ni `playwright` persistido, `install`/`init` preguntan si habilitar y el navegador.
+En re-instalación sin cambios no se re-descarga el binario. Evidencia: `src/cli/index.js`
+(`scanPlaywrightFlag`, `resolvePlaywrightConfig`, `installPlaywrightBrowser`).
+
 ### Superficies de memoria
 
 | Subcomando | Escritura | Nota |
@@ -70,6 +83,7 @@ Solo se nombran; **los valores se omiten**.
 | Variable | Uso | Evidencia |
 | --- | --- | --- |
 | `ANCLETO_WORKING_CONTEXT_TOKENS` | Override del presupuesto del working-context (entero, `0` o `"unlimited"`) | `src/core/memory/working-context.js` |
+| `ANCLETO_SKIP_PLAYWRIGHT_INSTALL` | `1` omite la descarga del binario del navegador (tests/entornos sin red) | `src/cli/index.js` |
 | `ANCLETO_MODEL_CATALOG` | Ruta alternativa al snapshot de catálogo (seam de test/manual) | `src/core/tier-models.js` |
 | `ANCLETO_PROJECTS_FILE` | Ruta alternativa al registro global de proyectos | `src/cli/index.js` |
 | `NODE_AUTH_TOKEN` | Token de publicación npm en CI | `.github/workflows/publish.yml` |
@@ -115,7 +129,8 @@ abrir (y crear) la base. Evidencia: `src/core/memory/engine.js` (`validateImport
 - **Tiers**: `normal`, `minimo`, `gratis`; se persisten en el manifiesto y se aplican solo a los
   mirrors de `opencode` (los demás hosts eliminan o heredan `model:`).
 - **Plantillas**: los bloques `LOCKED` de `AGENTS.md`/`PRODUCT.md` se mergean; el resto del
-  contenido local se preserva.
+  contenido local se preserva. El cambio `test-automation-skill` agrega el bloque
+  `LOCKED: test-automation`.
 - **Memoria**: reglas y decisiones del proyecto van a `.ancleto/memory.db`; notas de sesión del
   agente no se mezclan (ver `AGENTS.md`).
 - **Recall**: `searchMemory` ordena `required` → BM25 → anclaje → scope → `memory_key`; el
@@ -129,6 +144,5 @@ abrir (y crear) la base. Evidencia: `src/core/memory/engine.js` (`validateImport
   Commands`; lo no declarado se omite y se registra.
 - **Secretos**: nunca copiar valores de `.ancletorc`, `opencode.json`, CI o Azure; nombrar la
   variable o el archivo y omitir el valor.
-- **Release**: `0.43.1` está **preparada, sin push** (tag anotado local `v0.43.1` → `7758d46`, sin
-  run registrado); la última publicada y verificada es `0.43.0` (tag `v0.43.0` → `9a7220c`, run
-  `44827344442`, npm `latest`).
+- **Release**: `0.43.2` está publicada y verificada (tag anotado `v0.43.2` → `27a57cf`, npm
+  `latest`, tarball HTTP 200); ramas niveladas en `ae17910`.

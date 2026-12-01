@@ -4,8 +4,8 @@ kind: dossier
 read_when: "cómo se genera el mapa topológico, el pack Repomix, el impacto del seed, el affected-set, la selección de tests y la resolución de modelos"
 covers: [topología, empaquetado, tiers, estado del seed, impacted-set, selección de tests, catálogo de modelos, integridad de IDs]
 sources: ["src/core/discovery.js", "src/core/discovery-glob.js", "src/core/discovery-state.js", "src/core/repomix-tier.js", "src/core/affected-set.js", "src/core/test-selection.js", "src/core/model-catalog.js", "src/core/model-catalog.json", "src/core/model-declarations.js", "src/core/tier-models.js", "scripts/refresh-model-catalog.mjs", "scripts/test-affected.mjs", "src/cli/index.js", ".discovery-map.json", "test/affected-tests.json"]
-generatedAt: 2026-11-21T05:55:56.128Z
-pluginVersion: 0.43.1
+generatedAt: 2026-11-30T23:29:49.000Z
+pluginVersion: 0.43.2
 skillVersion: '2.3'
 ---
 
@@ -23,8 +23,9 @@ modelos por tier. Es una unidad de soporte a decisiones, no de producto visible.
 
 1. `buildTopologyMap` recorre el repositorio, aplica los ignores y resume archivos por directorio.
    `writeDiscoveryMap` persiste `.discovery-map.json` (`last_updated`, `total_files`,
-   `tree_summary`, `root_files`). El mapa vigente resume **984 archivos** (`aspec` 391,
-   `documentation` 340, `.opencode` 66, `test` 41, `docs` 23, `src` 25, `skills` 35).
+   `tree_summary`, `root_files`). El mapa vigente resume **646 archivos** (`aspec` 398,
+   `.opencode` 66, `test` 41, `skills` 36, `docs` 23, `src` 25, `commands` 17, `agents` 10,
+   `profiles` 8).
 2. `discovery --check` calcula hashes por archivo y por área, compara con el estado almacenado y
    deriva `state`/`impact`/`affectedDocs`. Los cambios efímeros (`.ancleto/**`,
    `.discovery-map.json`) no generan áreas; el `outputDir` del seed se excluye del walk. El bump de
@@ -34,12 +35,14 @@ modelos por tier. Es una unidad de soporte a decisiones, no de producto visible.
    como archivo raíz observable, aunque sea local/gitignored.
 3. `discovery --compress` construye **un** pack Repomix con `buildRepomixArgs(flags, tier,
    exclude)`; el presupuesto de tokens depende del tier. El pack va a un archivo temporal y el
-   estado se guarda con `packTokens` y hashes. En esta generación: **943 archivos, ≈85.629
-   tokens**; Repomix excluye `docs/**`, `**/*.md`, `test/**` y lockfiles por default.
+   estado se guarda con `packTokens` y hashes. En esta generación: **638 archivos, ≈1.237.332
+   tokens**; el pack incluyó `test/**`, `docs/**` y `aspec/**` (archivados incluidos) y excluyó lo
+   gitignored (`.opencode/**`, `.ancleto/**`, `documentation/**`, `node_modules/**`).
 4. `seed-map.json` mapea cada documento del seed a las áreas de las que sacó evidencia; el check lo
-   usa para acotar la próxima regeneración (`affectedDocs`). El reporte que motivó esta corrida
-   marcó `STALE/minor` (HEAD `c58a01b`) por las áreas `.ancletorc`, `CHANGELOG.md`, `aspec`, `docs`
-   y `test`, y listó **los once documentos** como afectados.
+   usa para acotar la próxima regeneración (`affectedDocs`). Esta corrida fue una regeneración
+   **pedida por el usuario** sobre un estado `READY`; el pack se tomó del working tree en `b74e084`
+   con el change `test-automation-skill` sin commitear, por eso el seed refleja código que aún no
+   está en `main`.
 
 ### Globs
 

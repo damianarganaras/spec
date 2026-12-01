@@ -69,14 +69,16 @@ Uso:
                                    (.agents/*) y mergea el MCP de workspace .agents/mcp_config.json.
                                    commandcode instala skills, agents adaptados y commands en
                                    .commandcode/* y mergea el MCP de proyecto .mcp.json.
-  ancleto install --profile <perfil>  general | test (perfil de test automation con Playwright; persiste en .ancletorc)
+  ancleto install --with-playwright  Habilita la capacidad Playwright (MCP + navegador; seed interactivo en TTY)
+  ancleto install --no-playwright    Deshabilita Playwright aunque estuviera habilitado
+  ancleto install --playwright-browser <b>  chrome | firefox | webkit | msedge (default chrome)
   ancleto update [--project <dir>]    Alias de install (re-instala sobre lo existente)
                                    Parado en un proyecto con .ancletorc opera sobre ese proyecto;
                                    usa --global para forzar el alcance global
   ancleto upgrade [--agent <nombre>]  Re-aplica templates (LOCKED) y skills sobre el proyecto actual
-  ancleto init [--with-azure] [--agent <nombre>] [--tier <nivel>] [--lang <codigo>] [--exclude <globs>] [--no-mcp] [--profile <perfil>]
+  ancleto init [--with-azure] [--with-playwright] [--agent <nombre>] [--tier <nivel>] [--lang <codigo>] [--exclude <globs>] [--no-mcp]
                                      Crea .ancletorc en el repositorio actual y configura el MCP del host
-                                     (interactivo en TTY: banner + menu; Azure desactivado por defecto)
+                                     (interactivo en TTY: banner + menu; Azure y Playwright desactivados por defecto)
   ancleto discovery --check           Estado del seed (READY/STALE/PARTIAL/MISSING)
   ancleto discovery [--compress] [--include G] [--ignore G] [--token-budget N]
                                    Empaca el repo con Repomix y guarda estado
@@ -163,7 +165,8 @@ const MEMORY_USAGE = [
 const INSTALL_USAGE = `ancleto install|update [--project <dir>] [--global]
   --global fuerza el alcance global aunque el cwd tenga .ancletorc
   --no-mcp / --with-engram / --tier <nivel> / --lang <codigo>
-  --exclude <globs> / --agent <nombre> / --profile <perfil>`
+  --with-playwright / --no-playwright / --playwright-browser <chrome|firefox|webkit|msedge>
+  --exclude <globs> / --agent <nombre>`
 
 const SPECS_USAGE = `ancleto specs check [--change <name>] [--json]
   Valida keywords canonicos (### Requirement:, WHEN, THEN) en aspec/specs
@@ -617,11 +620,16 @@ function resolveSelfCommand() {
   return [process.execPath, join(__dirname, 'index.js'), 'mcp']
 }
 
-function buildDefaultMcp({ withEngram = false } = {}) {
+function buildDefaultMcp({ withEngram = false, withPlaywright = false, playwrightBrowser = DEFAULT_PLAYWRIGHT_BROWSER } = {}) {
   const mcp = {}
 
   // Memoria propia del framework: SQLite (.ancleto/memory.db) expuesta como tools MCP
   mcp['ancleto-memory'] = { type: 'local', enabled: true, command: resolveSelfCommand() }
+
+  if (withPlaywright) {
+    const browser = PLAYWRIGHT_BROWSERS.includes(playwrightBrowser) ? playwrightBrowser : DEFAULT_PLAYWRIGHT_BROWSER
+    mcp.playwright = { type: 'local', enabled: true, command: ['npx', '-y', '@playwright/mcp@latest', '--browser', browser] }
+  }
 
   if (withEngram) {
     const engramFallbacks = [
@@ -727,41 +735,85 @@ function langLabel(code) {
   return { auto: 'automatico (idioma de la conversacion)', es: 'espanol', en: 'ingles', pt: 'portugues' }[code] || code
 }
 
-const SUPPORTED_PROFILES = ['general', 'test']
-const DEFAULT_PROFILE = 'general'
+// Capacidad Playwright: independiente de cualquier perfil. Se persiste en `.ancletorc`
+// como `playwright: { enabled, browser }` y se registra un MCP que corre por npx
+// (no agrega dependencias al proyecto).
+const PLAYWRIGHT_BROWSERS = ['chrome', 'firefox', 'webkit', 'msedge']
+const DEFAULT_PLAYWRIGHT_BROWSER = 'chrome'
 
-function scanProfileFlag(args) {
-  const p = flagValue(args, '--profile')
-  if (!p) return null
-  const norm = p.toLowerCase() === 'test:playwright' ? 'test' : p.toLowerCase()
-  if (!SUPPORTED_PROFILES.includes(norm)) {
-    console.error(`ancleto: perfil invalido: ${p} (general|test)`)
+function scanPlaywrightFlag(args) {
+  if (args.includes('--no-playwright')) return false
+  if (args.includes('--with-playwright')) return true
+  return null
+}
+
+function scanPlaywrightBrowserFlag(args) {
+  const b = flagValue(args, '--playwright-browser')
+  if (!b) return null
+  const norm = b.toLowerCase()
+  if (!PLAYWRIGHT_BROWSERS.includes(norm)) {
+    console.error(`ancleto: navegador invalido: ${b} (${PLAYWRIGHT_BROWSERS.join('|')})`)
     process.exit(1)
   }
   return norm
 }
 
-function validProfile(value) {
-  return SUPPORTED_PROFILES.includes(value) ? value : null
+function hasPlaywrightPersisted(existingRc) {
+  return Boolean(existingRc && Object.prototype.hasOwnProperty.call(existingRc, 'playwright'))
 }
 
-// Raiz de activos segun perfil: el general usa el repo; el perfil test usa
-// profiles/test/ como overlay (agents/commands/templates). skills/ es comun.
-function profileAssetsRoot(profile) {
-  return profile === 'test' ? join(ROOT, 'profiles', 'test') : ROOT
+// Resuelve la decision final combinando flag > respuesta del wizard > manifiesto.
+// `askedEnabled`/`askedBrowser` quedan `undefined` cuando no hubo wizard.
+// `installBrowser` evita descargar el binario en una re-instalacion sin cambios.
+function resolvePlaywrightConfig({ existing, flag, browserFlag, askedEnabled, askedBrowser }) {
+  const persisted = existing && typeof existing === 'object' ? existing : null
+  const enabled = flag === false
+    ? false
+    : flag === true
+      ? true
+      : askedEnabled !== undefined
+        ? Boolean(askedEnabled)
+        : Boolean(persisted?.enabled)
+  const browser = browserFlag
+    || askedBrowser
+    || (persisted && PLAYWRIGHT_BROWSERS.includes(persisted.browser) ? persisted.browser : DEFAULT_PLAYWRIGHT_BROWSER)
+  const sameAsBefore = Boolean(persisted?.enabled) && persisted?.browser === browser && flag === null && askedEnabled === undefined
+  return { enabled, browser, installBrowser: enabled && !sameAsBefore }
 }
 
-// Overlay del perfil test sobre los destinos nativos del host (misma ext y
-// mismo adapter que la instalacion base). El paquete base queda intacto.
-async function installProfileOverlay(projectDir, agent) {
-  const model = AGENT_TARGETS[agent] || AGENT_TARGETS[DEFAULT_AGENT]
-  for (const cat of ['agents', 'commands']) {
-    const spec = model[cat]
-    if (!spec) continue
-    const src = join(ROOT, 'profiles', 'test', cat)
-    if (!(await exists(src))) continue
-    await installAssetFiles(cat, projectDir, spec, agent, src)
+// Navegador declarado en una entrada MCP existente, para conservarlo al regenerar.
+function mcpEntryBrowser(def) {
+  const command = Array.isArray(def?.command)
+    ? def.command
+    : [def?.command, ...(Array.isArray(def?.args) ? def.args : [])]
+  const i = command.indexOf('--browser')
+  const raw = i >= 0 ? String(command[i + 1] || '').toLowerCase() : ''
+  return PLAYWRIGHT_BROWSERS.includes(raw) ? raw : DEFAULT_PLAYWRIGHT_BROWSER
+}
+
+// Instala el binario del navegador. Fail-soft: un fallo se advierte y no aborta
+// el install; el MCP queda configurado y el binario puede bajarse despues.
+function installPlaywrightBrowser(browser) {
+  const b = PLAYWRIGHT_BROWSERS.includes(browser) ? browser : DEFAULT_PLAYWRIGHT_BROWSER
+  if (process.env.ANCLETO_SKIP_PLAYWRIGHT_INSTALL === '1') return false
+  const r = spawnSync('npx', ['-y', 'playwright', 'install', b], {
+    encoding: 'utf8',
+    shell: process.platform === 'win32',
+    timeout: 600000
+  })
+  if (r.status === 0) {
+    console.log(`ancleto: navegador de Playwright instalado (${b})`)
+    return true
   }
+  console.warn(`ancleto: no se pudo instalar el navegador de Playwright (${b}); el MCP queda configurado y el binario puede instalarse luego con 'npx playwright install ${b}'`)
+  return false
+}
+
+async function askPlaywright() {
+  const enabled = (await selectOption('Habilitar Playwright', ['No', 'Si'], 0)) === 'Si'
+  if (!enabled) return { enabled: false, browser: DEFAULT_PLAYWRIGHT_BROWSER }
+  const browser = await selectOption('Navegador de Playwright', PLAYWRIGHT_BROWSERS, 0)
+  return { enabled: true, browser }
 }
 
 const EXCLUDE_PRESETS = [
@@ -1055,6 +1107,28 @@ async function setupHostMcp(mcpMap, { projectDir = null, agent = null } = {}) {
   return target.merge(projectDir, mcpMap)
 }
 
+// Quita una entrada MCP de un host cuando la capacidad se deshabilita. El merge
+// normal es no destructivo, asi que sin esto una entrada `playwright` quedaria
+// huerfana tras `--no-playwright`.
+async function removeHostMcpEntry(projectDir, agent, name) {
+  const host = agent || DEFAULT_AGENT
+  const destination = await resolveHostMcpDestination(projectDir, host)
+  if (!destination) return null
+  const file = destination.file
+  if (!(await exists(file))) return null
+  let cfg
+  try {
+    cfg = JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, ''))
+  } catch {
+    return null
+  }
+  const servers = cfg?.[destination.schema]
+  if (!servers || typeof servers !== 'object' || Array.isArray(servers) || !servers[name]) return null
+  delete servers[name]
+  await writeFile(file, JSON.stringify(cfg, null, 2) + '\n')
+  return file
+}
+
 // Regenera entradas rotas y agrega ausentes en copilot-mcp.json (para upgrade).
 async function refreshCopilotMcp(projectDir) {
   const file = hostMcpProjectFile(projectDir, 'copilot')
@@ -1067,7 +1141,11 @@ async function refreshCopilotMcp(projectDir) {
     }
   }
   cfg.mcp = cfg.mcp || {}
-  const fresh = buildDefaultMcp({ withEngram: Boolean(cfg.mcp.engram) })
+  const fresh = buildDefaultMcp({
+    withEngram: Boolean(cfg.mcp.engram),
+    withPlaywright: Boolean(cfg.mcp.playwright),
+    playwrightBrowser: mcpEntryBrowser(cfg.mcp.playwright)
+  })
   const fixed = []
   for (const [name, def] of Object.entries(cfg.mcp)) {
     if (mcpCommandBroken(def) && fresh[name]) {
@@ -1098,7 +1176,11 @@ async function refreshCommandCodeMcp(projectDir) {
     }
   }
   cfg.mcpServers = cfg.mcpServers || {}
-  const fresh = buildDefaultMcp({ withEngram: Boolean(cfg.mcpServers.engram) })
+  const fresh = buildDefaultMcp({
+    withEngram: Boolean(cfg.mcpServers.engram),
+    withPlaywright: Boolean(cfg.mcpServers.playwright),
+    playwrightBrowser: mcpEntryBrowser(cfg.mcpServers.playwright)
+  })
   const fixed = []
   for (const [name, def] of Object.entries(cfg.mcpServers)) {
     if (!fresh[name]) continue
@@ -1402,11 +1484,6 @@ async function scaffoldAspec(projectDir) {
   if (!(await exists(configPath))) {
     await writeFile(configPath, DEFAULT_ASPEC_CONFIG)
   }
-}
-
-async function scaffoldTestspec(projectDir) {
-  await mkdir(join(projectDir, 'testspec', 'specs'), { recursive: true })
-  await mkdir(join(projectDir, 'testspec', 'changes'), { recursive: true })
 }
 
 const LEGACY_OPENSPEC_DIR = 'openspec'
@@ -1834,11 +1911,10 @@ function mergeTemplateInto(source, local, filename) {
 // Solo mergea los templates raiz (AGENTS.md/PRODUCT.md). Los assets por host
 // los materializa installAgentAssets (dueno unico). Antes del merge LOCKED se
 // reconcilian los bloques planos legados (el merge solo entiende marcadores LOCKED).
-async function copyTemplates(projectDir, profile = DEFAULT_PROFILE) {
+async function copyTemplates(projectDir) {
   for (const t of TEMPLATES) {
     const target = join(projectDir, t)
-    const profileTemplate = join(profileAssetsRoot(profile), 'templates', t)
-    const source = await readFile(await exists(profileTemplate) ? profileTemplate : join(ROOT, 'templates', t), 'utf8')
+    const source = await readFile(join(ROOT, 'templates', t), 'utf8')
     if (!(await exists(target))) {
       await writeFile(target, source)
       continue
@@ -1852,13 +1928,16 @@ async function copyTemplates(projectDir, profile = DEFAULT_PROFILE) {
 }
 
 async function install(args) {
+  rejectProfileFlag(args)
   const pi = args.indexOf('--project')
   const explicitProject = pi >= 0 ? args[pi + 1] : null
   const withMcp = !args.includes('--no-mcp')
-  let mcpMap = withMcp ? buildDefaultMcp({ withEngram: args.includes('--with-engram') }) : {}
+  let mcpMap = {}
 
   const agentFlag = scanAgentFlag(args)
   let tier = scanTierFlag(args)
+  const playwrightFlag = scanPlaywrightFlag(args)
+  const playwrightBrowserFlag = scanPlaywrightBrowserFlag(args)
 
   let projectDir
   if (explicitProject) {
@@ -1883,12 +1962,16 @@ async function install(args) {
 
   let agent = agentFlag || (existingRc?.agent && SUPPORTED_AGENTS.includes(existingRc.agent) ? existingRc.agent : null)
   let language = scanLangFlag(args) || (existingRc?.language && SUPPORTED_LANGS.includes(existingRc.language) ? existingRc.language : null)
-  const profile = scanProfileFlag(args) || validProfile(existingRc?.profile) || DEFAULT_PROFILE
   const excludeFlag = scanExcludeFlag(args)
   const existingDiscovery = existingRc?.discovery || { outputDir: 'docs/technical-discovery', exclude: [] }
   let excludeChoice = excludeFlag
+  const playwrightPersisted = hasPlaywrightPersisted(existingRc)
+  let askedPlaywright
+  // `--no-mcp` no toca la config MCP, y el consumidor principal de Playwright es su
+  // MCP: sin MCP no tiene sentido preguntar ni habilitar la capacidad.
+  const playwrightAskAllowed = withMcp
 
-  const isInteractive = Boolean(process.stdout.isTTY) && ((projectDir && !agent) || !tier || !language || (projectDir && excludeChoice === null && (existingDiscovery.exclude || []).length === 0))
+  const isInteractive = Boolean(process.stdout.isTTY) && ((projectDir && !agent) || !tier || !language || (projectDir && excludeChoice === null && (existingDiscovery.exclude || []).length === 0) || (projectDir && playwrightAskAllowed && playwrightFlag === null && !playwrightPersisted))
   if (isInteractive) {
     await showBanner()
     if (projectDir && !agent) {
@@ -1905,9 +1988,32 @@ async function install(args) {
     if (projectDir && excludeChoice === null && (existingDiscovery.exclude || []).length === 0) {
       excludeChoice = await askExcludePresets(existingDiscovery.exclude || [])
     }
+    if (projectDir && playwrightAskAllowed && playwrightFlag === null && !playwrightPersisted) {
+      askedPlaywright = await askPlaywright()
+    }
     stopBanner()
   }
   if (!language) language = 'auto'
+
+  if (!withMcp && playwrightFlag === true) {
+    console.warn('ancleto: --with-playwright se ignora con --no-mcp (la capacidad depende de su MCP); usá install sin --no-mcp para habilitarla')
+  }
+  const pw = resolvePlaywrightConfig({
+    existing: existingRc?.playwright,
+    flag: !withMcp && playwrightFlag === true ? null : playwrightFlag,
+    browserFlag: playwrightBrowserFlag,
+    askedEnabled: askedPlaywright ? askedPlaywright.enabled : undefined,
+    askedBrowser: askedPlaywright ? askedPlaywright.browser : undefined
+  })
+  if (!withMcp) pw.installBrowser = false
+  const persistPlaywright = Boolean(projectDir) && (playwrightPersisted || playwrightFlag !== null || askedPlaywright !== undefined)
+  if (withMcp) {
+    mcpMap = buildDefaultMcp({
+      withEngram: args.includes('--with-engram'),
+      withPlaywright: pw.enabled,
+      playwrightBrowser: pw.browser
+    })
+  }
 
   if (projectDir && !agent) {
     if (existingRc?.agent && !SUPPORTED_AGENTS.includes(existingRc.agent)) {
@@ -1947,10 +2053,9 @@ async function install(args) {
   }
 
   if (projectDir) {
-    await copyTemplates(projectDir, profile)
+    await copyTemplates(projectDir)
     await maybeImportOpenspec(projectDir, args)
     await scaffoldAspec(projectDir)
-    if (profile === 'test') await scaffoldTestspec(projectDir)
     await refreshWorkingContext(projectDir)
     await refreshMachineEnv(projectDir)
     const written = await installAgentAssets(projectDir, agent, {
@@ -1958,13 +2063,13 @@ async function install(args) {
         writesCaveman: Boolean(mcpMap && mcpMap.caveman)
       })
     })
-    if (profile === 'test') await installProfileOverlay(projectDir, agent)
     await writeManifest(projectDir, {
       agent,
       language,
-      profile,
+      profile: 'general',
       ...(excludeChoice !== null ? { discovery: { ...existingDiscovery, exclude: excludeChoice } } : {}),
       ...(persistGratisModel ? { gratisModel: gratisModelChoice } : {}),
+      ...(persistPlaywright ? { playwright: { enabled: pw.enabled, browser: pw.browser } } : {}),
       installedPaths: unionInstalledPaths(existingRc?.installedPaths, {
         templates: ['AGENTS.md', 'PRODUCT.md'],
         ...written
@@ -1995,6 +2100,8 @@ async function install(args) {
   }
 
   const res = await setupHostMcp(mcpMap, { projectDir, agent })
+  if (projectDir && withMcp && !pw.enabled) await removeHostMcpEntry(projectDir, agent, 'playwright')
+  if (projectDir && withMcp && pw.enabled && pw.installBrowser) installPlaywrightBrowser(pw.browser)
   const loc = projectDir
     ? `${projectDir} (layout ${agent} + templates en la raiz)`
     : `${target} (disponible en todos tus proyectos)`
@@ -2008,6 +2115,7 @@ async function install(args) {
 }
 
 async function upgradeCmd(args) {
+  rejectProfileFlag(args)
   const projectDir = process.cwd()
   const rc = await readAncletorc(projectDir)
   if (!rc) {
@@ -2022,18 +2130,15 @@ async function upgradeCmd(args) {
   }
   await maybeImportOpenspec(projectDir, args)
   const agent = await resolveAgent(args, rc.agent)
-  const profile = scanProfileFlag(args) || validProfile(rc.profile) || DEFAULT_PROFILE
-  await copyTemplates(projectDir, profile)
-  if (profile === 'test') await scaffoldTestspec(projectDir)
+  await copyTemplates(projectDir)
   const written = await installAgentAssets(projectDir, agent, {
     compression: await hostConfigHasCompression(projectDir, agent)
   })
-  if (profile === 'test') await installProfileOverlay(projectDir, agent)
   const wentContext = await refreshWorkingContext(projectDir)
   const machineEnv = await refreshMachineEnv(projectDir)
   const manifest = await writeManifest(projectDir, {
     agent,
-    profile,
+    profile: 'general',
     installedPaths: unionInstalledPaths(rc.installedPaths, {
       templates: ['AGENTS.md', 'PRODUCT.md'],
       ...written
@@ -2071,24 +2176,32 @@ async function upgradeCmd(args) {
 }
 
 async function initProject(args) {
+  rejectProfileFlag(args)
   const projectDir = process.cwd()
   const withAzure = args.includes('--with-azure')
   const withMcp = !args.includes('--no-mcp')
   const agentFlag = scanAgentFlag(args)
   const tierFlag = scanTierFlag(args)
   const langFlag = scanLangFlag(args)
-  const profileFlag = scanProfileFlag(args)
   const existing = await readAncletorc(projectDir)
+  if (existing?.profile && existing.profile !== 'general') {
+    console.warn('ancleto: el perfil "test" ya no existe; se normaliza a general (la automatizacion vive en la skill cleto-test)')
+  }
   const azure = existing?.azure ?? { enabled: false }
   let discovery = existing?.discovery ?? { outputDir: 'docs/technical-discovery', exclude: [] }
   const tierFile = join(projectDir, '.opencode', '.ancleto-tier')
   const excludeFlag = scanExcludeFlag(args)
   let excludeChoice = excludeFlag
+  const playwrightFlag = scanPlaywrightFlag(args)
+  const playwrightBrowserFlag = scanPlaywrightBrowserFlag(args)
+  const playwrightPersisted = hasPlaywrightPersisted(existing)
+  let askedPlaywright
+  // `--no-mcp` no toca la config MCP; la capacidad Playwright depende de su MCP.
+  const playwrightAskAllowed = withMcp
 
   let agent, tier, language
   language = langFlag || (existing?.language && SUPPORTED_LANGS.includes(existing.language) ? existing.language : null)
-  const profile = profileFlag || validProfile(existing?.profile) || DEFAULT_PROFILE
-  const isInteractive = Boolean(process.stdout.isTTY) && (!agentFlag || !tierFlag || !language || (excludeChoice === null && (discovery.exclude || []).length === 0))
+  const isInteractive = Boolean(process.stdout.isTTY) && (!agentFlag || !tierFlag || !language || (excludeChoice === null && (discovery.exclude || []).length === 0) || (playwrightAskAllowed && playwrightFlag === null && !playwrightPersisted))
   if (isInteractive) {
     await showBanner()
     const agentIdx = Math.max(0, SUPPORTED_AGENTS.indexOf(existing?.agent))
@@ -2108,6 +2221,9 @@ async function initProject(args) {
     } else {
       azure.enabled = (await selectOption('Habilitar Azure DevOps', ['No', 'Si'], azure.enabled ? 1 : 0)) === 'Si'
     }
+    if (playwrightAskAllowed && playwrightFlag === null && !playwrightPersisted) {
+      askedPlaywright = await askPlaywright()
+    }
     stopBanner()
   } else {
     agent = await resolveAgent(args, existing?.agent, false)
@@ -2122,6 +2238,19 @@ async function initProject(args) {
     if (withAzure) azure.enabled = true
   }
   if (excludeChoice !== null) discovery = { ...discovery, exclude: excludeChoice }
+
+  if (!withMcp && playwrightFlag === true) {
+    console.warn('ancleto: --with-playwright se ignora con --no-mcp (la capacidad depende de su MCP); usá init sin --no-mcp para habilitarla')
+  }
+  const pw = resolvePlaywrightConfig({
+    existing: existing?.playwright,
+    flag: !withMcp && playwrightFlag === true ? null : playwrightFlag,
+    browserFlag: playwrightBrowserFlag,
+    askedEnabled: askedPlaywright ? askedPlaywright.enabled : undefined,
+    askedBrowser: askedPlaywright ? askedPlaywright.browser : undefined
+  })
+  if (!withMcp) pw.installBrowser = false
+  const persistPlaywright = playwrightPersisted || playwrightFlag !== null || askedPlaywright !== undefined
 
   // Paridad con install: el tier elegido tambien reescribe los modelos de los
   // agentes locales. Antes quedaba huerfano (tier declarado, modelos de otro tier).
@@ -2157,28 +2286,29 @@ async function initProject(args) {
   // D7: init configura el MCP del host igual que install (mismo dueno, sin rama
   // especial por host); --no-mcp conserva el escape. Se resuelve antes de escribir
   // los agents para materializar la directiva host-scoped solo donde hay la tool.
-  const mcpMap = withMcp ? buildDefaultMcp({}) : {}
+  const mcpMap = withMcp
+    ? buildDefaultMcp({ withPlaywright: pw.enabled, playwrightBrowser: pw.browser })
+    : {}
   const written = await installAgentAssets(projectDir, agent, {
     compression: await resolvesHostCompression(projectDir, agent, {
       writesCaveman: Boolean(mcpMap && mcpMap.caveman)
     })
   })
-  if (profile === 'test') await installProfileOverlay(projectDir, agent)
   const manifest = await writeManifest(projectDir, {
     azure,
     discovery,
     agent,
     language,
-    profile,
+    profile: 'general',
     ...(persistGratisModel ? { gratisModel: gratisModelChoice } : {}),
+    ...(persistPlaywright ? { playwright: { enabled: pw.enabled, browser: pw.browser } } : {}),
     installedPaths: unionInstalledPaths(existing?.installedPaths, {
       templates: ['AGENTS.md', 'PRODUCT.md'],
       ...written
     })
   })
   await maybeImportOpenspec(projectDir, args)
-  await copyTemplates(projectDir, profile)
-  if (profile === 'test') await scaffoldTestspec(projectDir)
+  await copyTemplates(projectDir)
   if (tierModelMap) {
     await applyTier(join(projectDir, '.opencode', 'agents'), tier, tierModelMap)
   }
@@ -2189,6 +2319,8 @@ async function initProject(args) {
   // D7: init configura el MCP del host igual que install (mismo dueno, sin rama
   // especial por host); --no-mcp conserva el escape.
   const mcpRes = await setupHostMcp(mcpMap, { projectDir, agent })
+  if (withMcp && !pw.enabled) await removeHostMcpEntry(projectDir, agent, 'playwright')
+  if (withMcp && pw.enabled && pw.installBrowser) installPlaywrightBrowser(pw.browser)
   if (azure.enabled) console.log(AZURE_MCP_NOTICE)
   if (mcpRes.added.length) console.log(`ancleto: MCP configurados: ${mcpRes.added.join(', ')} en ${mcpRes.file}`)
   console.log(`ancleto: .ancletorc actualizado en ${projectDir} (v${manifest.version})${azure.enabled ? ' (Azure habilitado)' : ' (Azure desactivado)'} (Agente: ${agent})${tier ? ` (Tier: ${tier})` : ''} (Idioma: ${language})`)
@@ -2510,6 +2642,13 @@ async function presentDocs(outputDir) {
 function flagValue(args, flag) {
   const i = args.indexOf(flag)
   return i >= 0 && args[i + 1] ? args[i + 1] : null
+}
+
+// El perfil `test` fue eliminado: `cleto-test` es el unico camino de automatizacion.
+function rejectProfileFlag(args) {
+  if (!args.includes('--profile')) return
+  console.error('ancleto: --profile ya no existe; la automatizacion de tests vive en la skill cleto-test (usá /cleto-test)')
+  process.exit(1)
 }
 
 async function checkDiscovery() {
@@ -3678,8 +3817,8 @@ async function memoryCmd(args) {
   process.exit(1)
 }
 
-// Declaraciones `model:` de las fuentes versionadas del paquete (`agents/*.md` y
-// `profiles/*/agents/*.md`). Sólo lectura local: no ejecuta procesos ni usa red.
+// Declaraciones `model:` de las fuentes versionadas del paquete (`agents/*.md`).
+// Sólo lectura local: no ejecuta procesos ni usa red.
 async function declaredAgentModels(rootDir) {
   const declarations = []
   const collect = async (dirRel) => {
@@ -3703,15 +3842,6 @@ async function declaredAgentModels(rootDir) {
     }
   }
   await collect('agents')
-  let profiles = []
-  try {
-    profiles = (await readdir(join(rootDir, 'profiles'), { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-  } catch {
-    profiles = []
-  }
-  for (const profile of profiles) await collect(`profiles/${profile}/agents`)
   return declarations
 }
 
@@ -3873,13 +4003,6 @@ async function checkAgentsFrontmatter(cwd, dirRel, actual, expected, fileExt, mo
   const host = hostForDir('agents', dirRel)
   if (!host) return advisories
   const rc = await readAncletorc(cwd)
-  const profile = validProfile(rc?.profile) || DEFAULT_PROFILE
-  // Overlay del perfil: para `test`, installProfileOverlay reemplaza tester/reviewer
-  // desde `profiles/test/agents/<n>.md` despues de instalar los agentes base, asi que
-  // esa fuente es la esperada para el cuerpo (y para el modelo tras `upgrade`). El
-  // resto sigue comparandose contra `agents/`. El estado del tier se calcula sobre la
-  // fuente que corresponda a cada agente.
-  const profileAgentsDir = join(profileAssetsRoot(profile), 'agents')
   // Estados de tier aplicados por install en opencode (model: <x> -> tier). Para
   // `minimo` el conjunto de aceptacion son TODOS los candidatos estaticos de la
   // cadena, con el resuelto-ahora en primer lugar: un mirror escrito cuando el
@@ -3949,9 +4072,7 @@ async function checkAgentsFrontmatter(cwd, dirRel, actual, expected, fileExt, mo
     if (!expected.includes(f)) continue
     const name = nameFromFile(f)
     const canonicalPath = join(ROOT, 'agents', `${name}.md`)
-    const profilePath = join(profileAgentsDir, `${name}.md`)
-    const desdePerfil = profilePath !== canonicalPath && (await exists(profilePath))
-    const srcPath = desdePerfil ? profilePath : canonicalPath
+    const srcPath = canonicalPath
     if (!(await exists(srcPath))) continue
     const source = await readFile(srcPath, 'utf8')
     // Estado esperado: el adaptador aplicado a la fuente que corresponde (canónica u
@@ -5247,9 +5368,13 @@ async function exportCmd(args) {
     agent: rc.agent || null,
     tier,
     language: rc.language || 'auto',
-    profile: rc.profile || 'general',
+    profile: 'general',
     ...(rc.gratisModel ? { gratisModel: rc.gratisModel } : {}),
-    flags: { azure: Boolean(rc.azure?.enabled), engram: mcpIntent.some((m) => m.name === 'engram') },
+    flags: {
+      azure: Boolean(rc.azure?.enabled),
+      engram: mcpIntent.some((m) => m.name === 'engram'),
+      playwright: Boolean(rc.playwright?.enabled)
+    },
     mcp: mcpIntent
   }
   const serialized = JSON.stringify(manifest)
@@ -5362,7 +5487,6 @@ async function importCmd(args) {
     const rcAgent = bundleRc?.agent ? bundleRc.agent : existingRc?.agent
     const agent = (rcAgent && SUPPORTED_AGENTS.includes(rcAgent)) ? rcAgent : DEFAULT_AGENT
     importAgent = agent
-    const importProfile = validProfile(bundleRc?.profile ? bundleRc.profile : existingRc?.profile) || DEFAULT_PROFILE
     // Un `gratisModel` legacy/desconocido se normaliza al unico gratis conocido. La
     // clave se persiste solo si el bundle la declaraba: una clave ausente no se agrega.
     const hasBundleGratisModel = bundleRc !== null && bundleRc !== undefined
@@ -5408,7 +5532,11 @@ async function importCmd(args) {
         copiedAssets[d].push(`.opencode/${d}`)
       }
     }
-    freshProjectMcp = buildDefaultMcp({ withEngram: manifest?.flags?.engram === true })
+    freshProjectMcp = buildDefaultMcp({
+      withEngram: manifest?.flags?.engram === true,
+      withPlaywright: bundleRc?.playwright?.enabled === true,
+      playwrightBrowser: bundleRc?.playwright?.browser
+    })
     intendedMcpNames = (manifest.mcp ?? []).map((m) => m.name)
     const written = await installAgentAssets(projectDir, agent, {
       // La config final es la de disco (hostConfigHasCompression) mas el MCP que el
@@ -5418,7 +5546,6 @@ async function importCmd(args) {
         intendedNames: intendedMcpNames
       })
     })
-    if (importProfile === 'test') await installProfileOverlay(projectDir, agent)
     if (tierModelMap) {
       await applyTier(join(projectDir, '.opencode', 'agents'), manifest.tier, tierModelMap)
       // Paridad con init: `.opencode/.ancleto-tier` es lo que `check` lee para el
@@ -5435,10 +5562,11 @@ async function importCmd(args) {
       await writeManifest(projectDir, {
         ...(bundleRc.agent ? { agent: bundleRc.agent } : {}),
         ...(bundleRc.language ? { language: bundleRc.language } : {}),
-        ...(bundleRc.profile ? { profile: bundleRc.profile } : {}),
+        profile: 'general',
         ...(hasBundleGratisModel ? { gratisModel: bundleGratisModel } : {}),
         ...(bundleRc.azure ? { azure: bundleRc.azure } : {}),
         ...(bundleRc.discovery ? { discovery: bundleRc.discovery } : {}),
+        ...(bundleRc.playwright ? { playwright: bundleRc.playwright } : {}),
         // inner = installedPaths del destino ∪ lo escrito por este import (templates + assets);
         // outer = eso ∪ los dirs del bundle copiados. `copiedAssets` no trae `templates`: la unión los conserva.
         installedPaths: unionInstalledPaths(
@@ -5459,16 +5587,21 @@ async function importCmd(args) {
     || (rc?.agent && SUPPORTED_AGENTS.includes(rc.agent) ? rc.agent : DEFAULT_AGENT)
   const destination = await resolveHostMcpDestination(projectDir, activeHost)
   let withEngram = manifest ? manifest.flags?.engram === true : false
+  let withPlaywright = Boolean(rc?.playwright?.enabled)
+  let playwrightBrowser = rc?.playwright?.browser
   if (!manifest && destination) {
     try {
       const onDisk = JSON.parse((await readFile(destination.file, 'utf8')).replace(/^\uFEFF/, ''))
       const servers = onDisk?.[destination.schema]
       withEngram = Boolean(servers && typeof servers === 'object' && !Array.isArray(servers) && servers.engram)
+      const pwEntry = servers && typeof servers === 'object' && !Array.isArray(servers) ? servers.playwright : null
+      withPlaywright = Boolean(pwEntry)
+      if (pwEntry) playwrightBrowser = mcpEntryBrowser(pwEntry)
     } catch {
       // sin archivo o JSON invalido: el repair lo reemplaza sin engram
     }
   }
-  const fresh = freshProjectMcp ?? buildDefaultMcp({ withEngram })
+  const fresh = freshProjectMcp ?? buildDefaultMcp({ withEngram, withPlaywright, playwrightBrowser })
   if (manifest?.flags?.azure) {
     fresh['azure-devops'] = { type: 'local', enabled: true, command: ['npx', '-y', '@davstack/mcp-azure-devops'] }
   }
@@ -5755,7 +5888,7 @@ const SUBCOMMAND_HELP = {
   install: INSTALL_USAGE,
   update: INSTALL_USAGE,
   upgrade: 'ancleto upgrade [--agent <nombre>]   Re-aplica templates (LOCKED) y skills sobre el proyecto actual',
-  init: `ancleto init [--with-azure] [--agent <nombre>] [--tier <nivel>] [--lang <codigo>] [--exclude <globs>] [--no-mcp] [--profile <perfil>]
+  init: `ancleto init [--with-azure] [--with-playwright] [--agent <nombre>] [--tier <nivel>] [--lang <codigo>] [--exclude <globs>] [--no-mcp]
   Crea .ancletorc en el repositorio actual y configura el MCP del host`,
   memory: ['ancleto memory <subcomando> [opciones]', ...MEMORY_USAGE].join('\n'),
   import: `ancleto import <bundle> [--repair]    Restaura el bundle regenerando el MCP local

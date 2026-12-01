@@ -79,7 +79,7 @@ describe('snapshot de catálogo', () => {
     }
   })
 
-  it('todos los IDs de TIERS, TIER_CHAINS, agents/*.md, profiles/*/agents/*.md y opencode.json están en el snapshot', () => {
+  it('todos los IDs de TIERS, TIER_CHAINS, agents/*.md y opencode.json están en el snapshot', () => {
     const catalog = loadModelCatalog()
     const tierIds = declaredModelIds()
     const fileIds = declaredModelIds({ tiers: {}, chains: {}, agentModels: ENTRIES })
@@ -87,7 +87,6 @@ describe('snapshot de catálogo', () => {
     assert.ok([...tierIds.values()].some((source) => source.startsWith('TIERS.')), 'TIERS aporta declaraciones')
     assert.ok([...tierIds.values()].some((source) => source.startsWith('TIER_CHAINS.')), 'TIER_CHAINS aporta declaraciones')
     assert.ok([...fileIds.values()].some((source) => source.startsWith('agents/')), 'agents/ aporta declaraciones')
-    assert.ok([...fileIds.values()].some((source) => source.startsWith('profiles/')), 'profiles/ aporta declaraciones')
     assert.ok(opencodeIds.size > 0, 'opencode.json aporta al menos una declaración')
     assert.ok(
       [...opencodeIds.values()].every((source) => source.startsWith('opencode.json#agent.')),
@@ -123,7 +122,7 @@ describe('snapshot de catálogo', () => {
     assert.deepEqual(missingModelIds(loadModelCatalog(), [target]), [])
   })
 
-  it('un ID declarado en TIERS, TIER_CHAINS, agents/, profiles/ u opencode.json ausente del snapshot rompe el guard', () => {
+  it('un ID declarado en TIERS, TIER_CHAINS, agents/ u opencode.json ausente del snapshot rompe el guard', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ancleto-catalog-guard-'))
     try {
       const tierIds = declaredModelIds()
@@ -133,7 +132,6 @@ describe('snapshot de catálogo', () => {
         ['TIERS.', tierIds],
         ['TIER_CHAINS.', tierIds],
         ['agents/', fileIds],
-        ['profiles/', fileIds],
         ['opencode.json#agent.', opencodeIds]
       ]
       groups.forEach(([prefix, declared], index) => {
@@ -154,7 +152,7 @@ describe('snapshot de catálogo', () => {
       // Las declaraciones siguen cubiertas por el snapshot commiteado.
       for (const [label, declared] of [
         ['TIERS/TIER_CHAINS', tierIds],
-        ['agents/profiles/opencode.json', fileIds],
+        ['agents/opencode.json', fileIds],
         ['opencode.json', opencodeIds]
       ]) {
         const missing = missingModelIdsInCatalog(loadModelCatalog(), declared)
@@ -172,7 +170,7 @@ describe('snapshot de catálogo', () => {
       const fallback = chain[chain.length - 1]
       assert.notEqual(fallback, chain[0], 'el candidato elegido no es la cabeza de la cadena')
       const declared = declaredModelIds()
-      // Este ID no lo declaran TIERS, agents/ ni profiles/: sin la cobertura de las
+      // Este ID no lo declaran TIERS ni agents/: sin la cobertura de las
       // cadenas, el guard quedaría ciego a su ausencia.
       assert.ok(declared.has(fallback))
       assert.match(declared.get(fallback), /^TIER_CHAINS\./)

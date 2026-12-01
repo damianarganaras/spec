@@ -2,8 +2,8 @@
 node: overview
 kind: overview
 read_when: "qué es el proyecto, cómo está armado, componentes y flujos principales"
-generatedAt: 2026-11-21T05:55:56.128Z
-pluginVersion: 0.43.1
+generatedAt: 2026-11-30T23:29:49.000Z
+pluginVersion: 0.43.2
 skillVersion: '2.3'
 ---
 
@@ -45,8 +45,8 @@ src/cli/index.js  ── dispatch de subcomandos y toda la instalación
 ```
 
 El paquete publica además una **superficie instalable** (`package.json` → `files`): `agents/`
-(10 subagentes), `commands/` (16 comandos `/cleto-*`), `skills/` (35 skills), `templates/`
-(`AGENTS.md`, `PRODUCT.md`), `profiles/` (overlay de test) y `src/`.
+(10 subagentes), `commands/` (17 comandos `/cleto-*`), `skills/` (22 skills, 36 archivos),
+`templates/` (`AGENTS.md`, `PRODUCT.md`), `profiles/` (overlay de test deprecado) y `src/`.
 
 ## Componentes
 
@@ -54,6 +54,8 @@ El paquete publica además una **superficie instalable** (`package.json` → `fi
 | --- | --- | --- |
 | CLI y ciclo de vida | `init`, `install`, `update`, `upgrade`, `import`, `export`, `check`, `doctor`, `projects` | `src/cli/index.js` |
 | Instalador multi-host | Materializa assets, adapta frontmatter, escribe MCP y aplica tiers | `src/cli/index.js`, `src/core/adapters/frontmatter.js` |
+| Capacidad Playwright | Flags, wizard, `playwright: {enabled,browser}` en `.ancletorc`, MCP y binario del navegador | `src/cli/index.js` |
+| Skill de test automation | `cleto-test` tool-agnostic: detecta framework y corre plan/generate/heal/coverage | `skills/cleto-test/SKILL.md`, `commands/cleto-test.md` |
 | Matriz de hosts (verificación) | Prueba offline de 8 hosts × `init`/`install`/`update`/`upgrade`/`import --repair` | `test/host-matrix.test.js` |
 | Discovery | Mapa topológico, estado, impacto y pack Repomix | `src/core/discovery.js`, `src/core/discovery-state.js`, `src/core/repomix-tier.js` |
 | Memoria | Motor SQLite/FTS5, supersesión, refs, recall BM25-first, MCP y operaciones | `src/core/memory/**` |
@@ -73,7 +75,8 @@ nativo, adaptan el frontmatter, mergean los bloques `LOCKED` de los templates, c
 del host, aplican el tier de modelos y escriben el manifiesto `.ancletorc`. `upgrade` no aplica
 tier: materializa la fuente canónica. Desde 0.43.1 este contrato se verifica con
 `test/host-matrix.test.js`, una matriz offline de 8 hosts × cinco operaciones de proyecto que no
-invoca hosts reales, binarios de host ni red. Evidencia: `src/cli/index.js`,
+invoca hosts reales, binarios de host ni red. El change activo `test-automation-skill` suma la
+capacidad Playwright (ver flujo 5). Evidencia: `src/cli/index.js`,
 `src/core/adapters/frontmatter.js`, `test/host-matrix.test.js`.
 
 ### 2. Descubrir el repositorio
@@ -90,9 +93,10 @@ Las tools MCP (`searchMemory`, `recordRule`, `recordDecision`) leen y escriben
 escrituras pasan por validación de refs y rechazo de secretos. Desde 0.41.0 el recall ordena por
 **BM25 ascendente** después de las `required`; desde 0.42.0 el bloque `<ProjectMemoryRules>` de
 `.ancleto/working-context.md` usa un presupuesto **configurable** (default 4000 tokens) resuelto en
-`working-context.js`; desde 0.43.0 el import exige `scope` string no vacío. 0.43.1 no cambia la
-memoria. Evidencia: `src/core/memory/engine.js`, `src/core/memory/working-context.js`,
-`src/core/memory/tools.js`, `src/core/memory/mcp-server.js`, `src/cli/index.js`.
+`working-context.js`; desde 0.43.0 el import exige `scope` string no vacío. 0.43.1 y 0.43.2 no
+cambian la memoria. Evidencia: `src/core/memory/engine.js`,
+`src/core/memory/working-context.js`, `src/core/memory/tools.js`,
+`src/core/memory/mcp-server.js`, `src/cli/index.js`.
 
 ### 4. Ciclo de cambio SDD
 
@@ -100,28 +104,43 @@ memoria. Evidencia: `src/core/memory/engine.js`, `src/core/memory/working-contex
 `ADDED/MODIFIED/REMOVED/RENAMED` sobre las specs canónicas; el archive promueve decisiones a la
 memoria. Evidencia: `src/core/specs-merge.js`, `skills/ancleto-archive/SKILL.md`.
 
-### 5. Elegir modelos por costo
+### 5. Automatizar tests (capacidad Playwright + skill `cleto-test`)
+
+Habilitar Playwright (`--with-playwright`, o el wizard en TTY) persiste
+`playwright: { enabled, browser }` en `.ancletorc`, registra el MCP `playwright`
+(`npx -y @playwright/mcp@latest --browser <b>`), descarga el binario del navegador
+(`npx playwright install <b>`, fail-soft) y **no** agrega dependencias al proyecto. La skill
+`cleto-test` (comando `/cleto-test`) detecta la herramienta de test declarada
+(`.ancletorc.playwright.enabled`, `PRODUCT.md ## Project Commands`, `package.json`/configs) y
+ejecuta `plan`/`generate`/`heal`/`coverage`; Playwright es un adapter soportado, no un requisito.
+El bloque `LOCKED: test-automation` de `templates/AGENTS.md` hace que `propose` agregue tareas E2E
+solo si hay herramienta, comportamiento web visible y app arrancable; si no, registra
+`E2E no viable: <motivo>`. El perfil `test` queda deprecado como alias. Evidencia:
+`src/cli/index.js` (`buildDefaultMcp`, `resolvePlaywrightConfig`), `skills/cleto-test/SKILL.md`,
+`templates/AGENTS.md`, `aspec/specs/playwright/spec.md`, `aspec/specs/test-automation/spec.md`.
+
+### 6. Elegir modelos por costo
 
 El tier configurado se resuelve contra `src/core/model-catalog.json`; `minimo` usa cadenas de
 preferencia por agente y falla explícitamente si ningún candidato está disponible. Evidencia:
 `src/core/tier-models.js`, `src/core/model-catalog.js`.
 
-### 6. Publicar una release
+### 7. Publicar una release
 
 Un tag `v*` dispara `.github/workflows/publish.yml`: `npm ci` → lint → tests → `npm publish`
 (omite si la versión ya existe) → Release de GitHub → canary no bloqueante del tarball. Evidencia:
 `.github/workflows/publish.yml`, `aspec/backlog.md`.
 
-## Estado de release
+## Estado de release y del árbol
 
-`package.json` declara `0.43.1` (commit `7758d46`, `chore(release): 0.43.1`). La release está
-**preparada, sin push**: existe el tag anotado local `v0.43.1` (objeto `fce834b` → commit
-`7758d46`) y `CHANGELOG.md` tiene su sección, pero `aspec/backlog.md` la declara "preparada, sin
-push" y no registra run de publicación ni verificación en npm. La última release **publicada y
-verificada** sigue siendo `0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run `44827344442`
-`success`, npm `latest` con gitHead `9a7220c`). Antes, `0.42.0` (tag `v0.42.0` → `c6319c8`, run
-`44808502480`). El HEAD de `development` es `c58a01b` (`docs(backlog): evaluar CH-09c/CH-09d sin
-disparador`).
+`package.json` declara `0.43.2`, publicado y verificado: tag anotado `v0.43.2` (objeto `7a2c5d9`)
+→ `27a57cf`, npm `@ancleto/spec@0.43.2` `latest` con `gitHead` `27a57cf` y tarball HTTP 200;
+`aspec/backlog.md` registra las ramas `development` y `main` niveladas en `ae17910`. Antes,
+`0.43.1` (PATCH test + spec, matriz de hosts) y `0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run
+`44827344442`). El HEAD de `main` es `b74e084` (`docs(backlog): registrar cierre de sesión de la
+wiki del repositorio`). Encima de ese HEAD hay cambios **sin commitear** del change
+`test-automation-skill` (Playwright + `cleto-test` + deprecación del perfil `test`), implementado
+pero no archivado.
 
 ## Límites y decisiones de frontera
 
@@ -129,21 +148,22 @@ disparador`).
 - El CLI es dueño del ciclo de vida; los módulos `src/core/**` son dueños de sus invariantes.
 - La memoria es **cwd-scoped**: `<cwd>/.ancleto/memory.db`.
 - El presupuesto del working-context es configuración de proyecto/entorno, no estado persistido.
-- 0.43.1 es **solo test + spec**: no hay cambios de runtime, comandos ni flags.
+- La automatización de tests es una **skill** tool-agnostic; Playwright es una **capacidad**
+  opcional independiente del perfil.
 - El seed técnico es un mapa, no un inventario: ver `inventory.md` y `unknowns.md`.
 
 ## Riesgos de cambio de alto nivel
 
-- `src/cli/index.js` concentra instalación, MCP, tiers, discovery y superficies de memoria: es el
-  punto de mayor acoplamiento.
+- `src/cli/index.js` concentra instalación, MCP, tiers, discovery, Playwright y superficies de
+  memoria: es el punto de mayor acoplamiento (6.032 líneas).
 - `agents/`, `commands/`, `skills/` y `templates/` son producto instalable: un cambio altera a
   todos los proyectos usuarios.
 - El contrato de persistencia de `src/core/memory/**` es sensible a migraciones y concurrencia.
 - El modo `unlimited` puede volcar todo el corpus de reglas en cada sesión: es una decisión de
   costo explícita del usuario.
 - El endurecimiento de `memory import` (0.43.0) es un **cambio de contrato**: archivos con `scope`
-  no-string dejan de importar; ya está publicado en npm `0.43.0`.
-- `0.43.1` **no está publicada**: el tag es local y el backlog no registra push ni run; no asumir
-  que npm la expone.
+  no-string dejan de importar; ya está publicado.
+- El change `test-automation-skill` **no está commiteado ni archivado**: sus specs canónicas
+  (`playwright`, `test-automation`) y deltas existen en el working tree, pero no hay release.
 - Detalle: `decisions.md`; recorridos: `units/cli-install.md`, `units/discovery-engine.md`,
   `units/memory-engine.md`.

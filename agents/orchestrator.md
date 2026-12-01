@@ -273,13 +273,14 @@ Delegate directly to `@tester` when the request is limited to testing work such 
 
 Do not use this category if the request is likely to require product-code changes, behavior changes, or broader requirement clarification.
 
-### Test profile routing (only when `.ancletorc` declares `profile: test`)
+### Test automation routing
 
-When the project uses the test automation profile, refine the classification above:
+Test automation is owned by the `cleto-test` skill, tool-agnostic. Use it for test-only work and for the testing stage of a mixed/proposal change:
 
-- Change is test-only (new/fixed coverage, no product-code change) → run the profile workflow: planning (`cleto-test-proposal`), generation (`cleto-test-apply`), healing (`cleto-test-heal`), coverage (`cleto-test-coverage`); delegate to the amplified `@tester`.
-- Change is mixed (product code + tests) → follow the general SDD paths above, with the amplified `@tester` owning the testing stages.
-- Testing changes live under `testspec/changes/` (or `aspec/changes/` when the project reuses aspec).
+- Change is test-only (new/fixed coverage, no product-code change) → invoke the `cleto-test` skill (planning, generation, healing, coverage) with the project's detected test tool; delegate to `@tester` when a subagent is needed.
+- Change is mixed (product code + tests) → follow the general SDD paths above and use the `cleto-test` skill for the testing stage when viable.
+- The detected tool comes from `.ancletorc` (`playwright.enabled`), `PRODUCT.md ## Project Commands`, or the project's test dependency/config. Playwright is a supported adapter, not a requirement.
+- Testing changes live in the project's declared test layout (or `aspec/changes/` when the project reuses aspec).
 
 ### 3. `direct-implementation`
 

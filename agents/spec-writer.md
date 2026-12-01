@@ -78,6 +78,7 @@ Follow the project conventions from `AGENTS.md`, especially tech stack, naming c
 - Keep tasks small, ordered, and verifiable
 - When a change includes both implementation and testing work, write tasks so the responsibilities are separable
 - Prefer standalone implementation tasks and standalone testing or validation tasks instead of mixing both concerns in one checklist item
+- Apply the `LOCKED: test-automation` block from `AGENTS.md`: add E2E test tasks only when a test tool is declared, the change affects user-visible web behavior, and the app is runnable; otherwise record `E2E no viable: <motivo>`. Delegate the testing methodology to the `cleto-test` skill and the detected tool (Playwright when enabled).
 - Explicitly document assumptions, risks, and non-goals when relevant
 
 ## Brownfield Requirement

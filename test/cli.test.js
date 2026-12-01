@@ -1102,154 +1102,22 @@ describe('CLI install', () => {
 })
 
 
-describe('CLI test profile (test-automation-profile)', () => {
-  it('install --project --profile test instala overlay, testspec y persiste el perfil', () => {
+describe('CLI test profile removed', () => {
+  it('install rechaza --profile con error explicativo', () => {
     withDir((dir) => {
       const r = run(['install', '--project', dir, '--profile', 'test', '--no-mcp', '--tier', 'minimo'], dir)
-      assert.equal(r.status, 0)
-      assert.equal(readRc(dir).profile, 'test')
-      assert.ok(existsSync(join(dir, 'testspec', 'specs')))
-      assert.ok(existsSync(join(dir, 'testspec', 'changes')))
-      const tester = readFileSync(join(dir, '.opencode', 'agents', 'tester.md'), 'utf8')
-      assert.match(tester, /healing/, 'tester ampliado con workflows')
-      assert.ok(existsSync(join(dir, '.opencode', 'commands', 'cleto-test-heal.md')))
-      assert.ok(existsSync(join(dir, '.opencode', 'commands', 'cleto-test-coverage.md')))
-      const rootAgents = readFileSync(join(dir, 'AGENTS.md'), 'utf8')
-      assert.match(rootAgents, /Test automation profile/, 'bloque LOCKED del perfil en AGENTS.md')
-    })
-  })
-
-  it('perfil general no cambia nada (no-regresion)', () => {
-    withDir((dir) => {
-      const r = run(['install', '--project', dir, '--no-mcp', '--tier', 'minimo'], dir)
-      assert.equal(r.status, 0)
-      assert.equal(readRc(dir).profile, 'general')
-      assert.equal(existsSync(join(dir, 'testspec')), false, 'sin testspec/')
-      assert.equal(existsSync(join(dir, '.opencode', 'commands', 'cleto-test-heal.md')), false, 'sin comandos del perfil')
-      const tester = readFileSync(join(dir, '.opencode', 'agents', 'tester.md'), 'utf8')
-      assert.doesNotMatch(tester, /healing/, 'tester base intacto')
-    })
-  })
-
-  it('perfil invalido falla con exit 1', () => {
-    withDir((dir) => {
-      const r = run(['install', '--project', dir, '--profile', 'noexiste', '--no-mcp', '--tier', 'minimo'], dir)
       assert.equal(r.status, 1)
-      assert.match(r.stderr, /perfil invalido/)
+      assert.match(r.stderr, /--profile ya no existe/)
     })
   })
 
-  it('upgrade preserva el perfil guardado', () => {
+  it('init normaliza .ancletorc con profile test a general', () => {
     withDir((dir) => {
-      run(['install', '--project', dir, '--profile', 'test', '--no-mcp', '--tier', 'minimo'], dir)
-      const r = run(['upgrade'], dir)
-      assert.equal(r.status, 0)
-      assert.equal(readRc(dir).profile, 'test')
-      assert.ok(existsSync(join(dir, '.opencode', 'commands', 'cleto-test-heal.md')), 'overlay sobrevive upgrade')
-    })
-  })
-
-  it('upgrade materializa la canónica base y reemplaza tester/reviewer por el overlay', () => {
-    withDir((dir) => {
-      run(['install', '--project', dir, '--profile', 'test', '--no-mcp', '--tier', 'minimo'], dir)
-      const r = run(['upgrade'], dir)
-      assert.equal(r.status, 0)
-      const overlayDir = join(TEST_DIR, '..', 'profiles', 'test', 'agents')
-      for (const name of ['tester', 'reviewer']) {
-        const installed = readFileSync(join(dir, '.opencode', 'agents', `${name}.md`))
-        assert.ok(
-          installed.equals(readFileSync(join(overlayDir, `${name}.md`))),
-          `${name} coincide byte a byte con el overlay del perfil`
-        )
-      }
-      for (const f of readdirSync(join(TEST_DIR, '..', 'agents'))) {
-        const name = f.replace(/\.md$/, '')
-        if (name === 'tester' || name === 'reviewer') continue
-        const installed = readFileSync(join(dir, '.opencode', 'agents', f))
-        assert.ok(
-          installed.equals(readFileSync(join(TEST_DIR, '..', 'agents', f))),
-          `${f} coincide byte a byte con la canónica`
-        )
-      }
-    })
-  })
-
-  it('check con profile test: tester/reviewer no divergen del adaptador y solo reviewer difiere del tier', () => {
-    withDir((dir) => {
-      run(['install', '--project', dir, '--profile', 'test', '--no-mcp', '--tier', 'minimo'], dir)
-      assert.equal(run(['upgrade'], dir).status, 0)
-      const r = run(['check'], dir)
-      assert.equal(r.status, 0)
-      assert.match(r.stdout, /0 faltantes/)
-      assert.doesNotMatch(r.stdout, /\.opencode\/agents\/(tester|reviewer)\.md \(frontmatter diverge del adaptador/)
-      // Tras upgrade el overlay conserva el modelo del perfil; install/update lo
-      // reescribiria con el tier. `tester` ya coincide con la cabeza del tier `minimo`,
-      // asi que el aviso cuenta un solo agente: `reviewer`.
-      const installedModel = (name) => readFileSync(join(dir, '.opencode', 'agents', `${name}.md`), 'utf8')
-        .match(/^model: (.+)$/m)[1].trim()
-      assert.equal(installedModel('tester'), TIER_CHAINS.minimo.tester[0], 'tester coincide con la cabeza del tier')
-      assert.notEqual(installedModel('reviewer'), TIER_CHAINS.minimo.reviewer[0], 'reviewer es el unico que difiere')
-      assert.match(
-        r.stdout,
-        /⚠ \.opencode\/agents \(tier 'minimo' aplica un modelo distinto al de su fuente en 1 agente; install\/update reescribirá model:\)/
-      )
-    })
-  })
-
-  it('check sin upgrade: profile test + gratis no diverge y anuncia los 10 agentes del tier', () => {
-    withDir((dir) => {
-      assert.equal(run(['init', '--profile', 'test', '--tier', 'gratis'], dir).status, 0)
-      const r = run(['check'], dir)
-      assert.equal(r.status, 0)
-      assert.match(r.stdout, /0 faltantes/)
-      // Un install sano aplica el tier tambien al overlay: no hay falso positivo.
-      assert.doesNotMatch(r.stdout, /frontmatter diverge del adaptador/)
-      assert.match(
-        r.stdout,
-        /⚠ \.opencode\/agents \(tier 'gratis' aplica un modelo distinto al de su fuente en 10 agentes; install\/update reescribirá model:\)/
-      )
-    })
-  })
-
-  it('check sin upgrade: profile test + minimo solo reescribiria el modelo del overlay (1 agente: reviewer)', () => {
-    withDir((dir) => {
-      assert.equal(run(['init', '--profile', 'test', '--tier', 'minimo'], dir).status, 0)
-      const r = run(['check'], dir)
-      assert.equal(r.status, 0)
-      assert.match(r.stdout, /0 faltantes/)
-      assert.doesNotMatch(r.stdout, /frontmatter diverge del adaptador/)
-      // `minimo` coincide con la canónica: solo el overlay del perfil difiere. En el
-      // profile `test`, `tester` ya publica la cabeza del tier; el unico divergente es
-      // `reviewer`.
-      const overlayModel = (name) => readFileSync(join(TEST_DIR, '..', 'profiles', 'test', 'agents', `${name}.md`), 'utf8')
-        .match(/^model: (.+)$/m)[1].trim()
-      assert.equal(overlayModel('tester'), TIER_CHAINS.minimo.tester[0], 'tester coincide con la cabeza del tier')
-      assert.notEqual(overlayModel('reviewer'), TIER_CHAINS.minimo.reviewer[0], 'reviewer es el unico que difiere')
-      assert.match(
-        r.stdout,
-        /⚠ \.opencode\/agents \(tier 'minimo' aplica un modelo distinto al de su fuente en 1 agente; install\/update reescribirá model:\)/
-      )
-    })
-  })
-
-  it('init --profile test persiste el perfil y crea testspec', () => {
-    withDir((dir) => {
-      const r = run(['init', '--profile', 'test'], dir)
-      assert.equal(r.status, 0)
-      assert.equal(readRc(dir).profile, 'test')
-      assert.ok(existsSync(join(dir, 'testspec', 'changes')))
-    })
-  })
-
-  it('perfil y agente son ortogonales (assets del agente + overlay del perfil)', () => {
-    withDir((dir) => {
-      const r = run(['install', '--project', dir, '--profile', 'test', '--agent', 'claude', '--no-mcp', '--tier', 'minimo'], dir)
-      assert.equal(r.status, 0)
-      const rc = readRc(dir)
-      assert.equal(rc.profile, 'test')
-      assert.equal(rc.agent, 'claude')
-      assert.ok(existsSync(join(dir, '.claude', 'skills', 'ancleto-new', 'SKILL.md')), 'skills del agente')
-      assert.ok(existsSync(join(dir, '.claude', 'commands', 'cleto-test-heal.md')), 'overlay del perfil en el layout del host')
+      writeFileSync(join(dir, '.ancletorc'), JSON.stringify({ agent: 'opencode', language: 'auto', profile: 'test' }, null, 2))
+      const r = run(['init', '--tier', 'minimo', '--no-mcp'], dir)
+      assert.equal(r.status, 0, r.stderr)
+      assert.equal(readRc(dir).profile, 'general')
+      assert.match(r.stderr, /el perfil "test" ya no existe/)
     })
   })
 })
@@ -1936,7 +1804,7 @@ describe('CLI export host-neutral MCP intent (host-neutral-bundle)', () => {
   it('conserva el guard de rutas absolutas del manifiesto', () => {
     withDir((dir) => {
       // Un campo del manifiesto con la ruta del proyecto dispara el guard previo.
-      writeFileSync(join(dir, '.ancletorc'), JSON.stringify({ agent: 'opencode', profile: dir }, null, 2))
+      writeFileSync(join(dir, '.ancletorc'), JSON.stringify({ agent: 'opencode', language: dir }, null, 2))
       const r = run(['export'], dir)
       assert.equal(r.status, 1)
       assert.match(r.stderr, /rutas absolutas; export abortado/)
@@ -2105,15 +1973,6 @@ describe('CLI copilot support (add-copilot-support)', () => {
       const r = run(['init', '--agent', 'copilot', '--tier', 'minimo'], dir)
       assert.equal(r.status, 0)
       assert.equal(readRc(dir).agent, 'copilot')
-    })
-  })
-
-  it('--profile test --agent copilot combina overlay del perfil en prompts', () => {
-    withDir((dir) => {
-      const r = run(['install', '--project', dir, '--profile', 'test', '--agent', 'copilot', '--no-mcp', '--tier', 'minimo'], dir)
-      assert.equal(r.status, 0)
-      assert.ok(existsSync(join(dir, '.github', 'prompts', 'cleto-test-heal.prompt.md')), 'comando del perfil como prompt')
-      assert.match(readFileSync(join(dir, '.github', 'prompts', 'tester.prompt.md'), 'utf8'), /healing/, 'tester ampliado en prompts')
     })
   })
 
@@ -5797,7 +5656,7 @@ describe('CLI merge y reconciliacion (parche de bordes)', () => {
 
   it('sin run legado y con EOL mixto, el archivo se devuelve byte a byte', () => {
     withDir((dir) => {
-      run(['install', '--project', dir, '--profile', 'test', '--no-mcp', '--tier', 'minimo'], dir)
+      run(['install', '--project', dir, '--no-mcp', '--tier', 'minimo'], dir)
       const path = join(dir, 'AGENTS.md')
       const before = readFileSync(path, 'utf8') + '\n## Seccion del usuario\r\n\r\nlinea CRLF\r\nlinea LF\n'
       writeFileSync(path, before)
@@ -10122,4 +9981,89 @@ describe('pin offline del estado de discovery', () => {
     assert.equal(rendered.endsWith('\n\n'), false)
     assert.equal(rendered.startsWith('\uFEFF'), false)
   })
+})
+
+describe('CLI Playwright capability', () => {
+  const pwEnv = (dir) => ({ ANCLETO_PROJECTS_FILE: join(dir, 'registry.json'), ANCLETO_SKIP_PLAYWRIGHT_INSTALL: '1' })
+
+  it('init --with-playwright persiste la config y registra el MCP', () => withDir((dir) => {
+    const r = run(['init', '--with-playwright', '--playwright-browser', 'firefox', '--tier', 'minimo'], dir, pwEnv(dir))
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(readRc(dir).playwright, { enabled: true, browser: 'firefox' })
+    const cfg = JSON.parse(readFileSync(join(dir, '.opencode', 'opencode.json'), 'utf8'))
+    assert.deepEqual(cfg.mcp.playwright.command, ['npx', '-y', '@playwright/mcp@latest', '--browser', 'firefox'])
+  }))
+
+  it('install --no-playwright deja enabled false y sin entrada MCP', () => withDir((dir) => {
+    const r = run(['install', '--project', dir, '--no-playwright', '--tier', 'minimo'], dir, pwEnv(dir))
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(readRc(dir).playwright, { enabled: false, browser: 'chrome' })
+    const file = join(dir, '.opencode', 'opencode.json')
+    if (existsSync(file)) {
+      const cfg = JSON.parse(readFileSync(file, 'utf8'))
+      assert.equal(Boolean(cfg.mcp && cfg.mcp.playwright), false)
+    }
+  }))
+
+  it('re-install sin flags conserva la capacidad y el navegador', () => withDir((dir) => {
+    assert.equal(run(['install', '--project', dir, '--with-playwright', '--playwright-browser', 'webkit', '--tier', 'minimo'], dir, pwEnv(dir)).status, 0)
+    assert.equal(run(['install', '--project', dir, '--tier', 'minimo'], dir, pwEnv(dir)).status, 0)
+    assert.deepEqual(readRc(dir).playwright, { enabled: true, browser: 'webkit' })
+  }))
+
+  it('--no-playwright elimina la entrada MCP existente', () => withDir((dir) => {
+    assert.equal(run(['install', '--project', dir, '--with-playwright', '--tier', 'minimo'], dir, pwEnv(dir)).status, 0)
+    const file = join(dir, '.opencode', 'opencode.json')
+    assert.ok(JSON.parse(readFileSync(file, 'utf8')).mcp.playwright)
+    assert.equal(run(['install', '--project', dir, '--no-playwright', '--tier', 'minimo'], dir, pwEnv(dir)).status, 0)
+    assert.equal(Boolean(JSON.parse(readFileSync(file, 'utf8')).mcp.playwright), false)
+    assert.equal(readRc(dir).playwright.enabled, false)
+  }))
+
+  it('un navegador invalido aborta con error', () => withDir((dir) => {
+    const r = run(['install', '--project', dir, '--with-playwright', '--playwright-browser', 'opera', '--tier', 'minimo'], dir, pwEnv(dir))
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /navegador invalido/)
+  }))
+
+  it('--no-mcp ignora --with-playwright con aviso y no habilita la capacidad', () => withDir((dir) => {
+    const r = run(['install', '--project', dir, '--no-mcp', '--with-playwright', '--tier', 'minimo'], dir, pwEnv(dir))
+    assert.equal(r.status, 0, r.stderr)
+    assert.match(r.stderr, /--with-playwright se ignora con --no-mcp/)
+    assert.equal(readRc(dir).playwright.enabled, false)
+    assert.equal(existsSync(join(dir, '.opencode', 'opencode.json')), false)
+  }))
+
+  it('--no-mcp sin flag no persiste la capacidad Playwright', () => withDir((dir) => {
+    const r = run(['install', '--project', dir, '--no-mcp', '--tier', 'minimo'], dir, pwEnv(dir))
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal('playwright' in readRc(dir), false)
+  }))
+
+  it('propaga el MCP a commandcode', () => withDir((dir) => {
+    const r = run(['install', '--project', dir, '--agent', 'commandcode', '--with-playwright', '--playwright-browser', 'chrome', '--tier', 'minimo'], dir, pwEnv(dir))
+    assert.equal(r.status, 0, r.stderr)
+    const cfg = JSON.parse(readFileSync(join(dir, '.mcp.json'), 'utf8'))
+    const flat = JSON.stringify(cfg.mcpServers.playwright)
+    assert.match(flat, /@playwright\/mcp/)
+    assert.match(flat, /chrome/)
+  }))
+
+  it('instala la skill cleto-test y su comando wrapper', () => withDir((dir) => {
+    const r = run(['install', '--project', dir, '--no-mcp', '--tier', 'minimo'], dir, pwEnv(dir))
+    assert.equal(r.status, 0, r.stderr)
+    assert.ok(existsSync(join(dir, '.opencode', 'skills', 'cleto-test', 'SKILL.md')))
+    assert.ok(existsSync(join(dir, '.opencode', 'commands', 'cleto-test.md')))
+  }))
+
+  it('init inserta el bloque LOCKED: test-automation en un AGENTS.md existente', () => withDir((dir) => {
+    writeFileSync(join(dir, 'AGENTS.md'), '# local\n\n<!-- LOCKED: artifacts-language -->\nOLD\n<!-- /LOCKED: artifacts-language -->\n\nMI_CONTENIDO_PROPIO\n')
+    const r = run(['init', '--no-mcp', '--tier', 'minimo'], dir, pwEnv(dir))
+    assert.equal(r.status, 0, r.stderr)
+    const t = readFileSync(join(dir, 'AGENTS.md'), 'utf8')
+    assert.match(t, /<!-- LOCKED: test-automation -->/)
+    assert.match(t, /E2E no viable/)
+    assert.match(t, /MI_CONTENIDO_PROPIO/)
+    assert.doesNotMatch(t, /OLD/)
+  }))
 })

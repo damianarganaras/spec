@@ -34,27 +34,22 @@ function writeOpencode(root, config) {
   writeFile(root, 'opencode.json', JSON.stringify(config))
 }
 
-// Estructura mínima legible: `agents/`, `profiles/` y `opencode.json` vacío.
+// Estructura mínima legible: `agents/` y `opencode.json` vacío.
 function baseFixture(root) {
   mkdirSync(join(root, 'agents'), { recursive: true })
-  mkdirSync(join(root, 'profiles'), { recursive: true })
   writeOpencode(root, { agent: {} })
 }
 
 describe('readModelDeclarations', () => {
-  it('recolecta agents/*.md y profiles/*/agents/*.md con su origen relativo', () => {
+  it('recolecta agents/*.md con su origen relativo', () => {
     withDir((root) => {
       baseFixture(root)
       writeAgent(root, 'agents/tester.md', 'x/tester')
       writeAgent(root, 'agents/coder.md', 'x/coder')
-      writeAgent(root, 'profiles/beta/agents/tester.md', 'x/beta')
-      writeAgent(root, 'profiles/alpha/agents/reviewer.md', 'x/alpha')
 
       assert.deepEqual(readModelDeclarations({ rootDir: root }), [
         { id: 'x/coder', source: 'agents/coder.md' },
-        { id: 'x/tester', source: 'agents/tester.md' },
-        { id: 'x/alpha', source: 'profiles/alpha/agents/reviewer.md' },
-        { id: 'x/beta', source: 'profiles/beta/agents/tester.md' }
+        { id: 'x/tester', source: 'agents/tester.md' }
       ])
     })
   })
@@ -125,15 +120,11 @@ describe('readModelDeclarations', () => {
       baseFixture(root)
       writeAgent(root, 'agents/zeta.md', 'x/z')
       writeAgent(root, 'agents/alfa.md', 'x/a')
-      writeAgent(root, 'profiles/zeta/agents/uno.md', 'x/pz')
-      writeAgent(root, 'profiles/alfa/agents/uno.md', 'x/pa')
       writeOpencode(root, { agent: { zeta: { model: 'x/oz' }, alfa: { model: 'x/oa' } } })
 
       const expected = [
         { id: 'x/a', source: 'agents/alfa.md' },
         { id: 'x/z', source: 'agents/zeta.md' },
-        { id: 'x/pa', source: 'profiles/alfa/agents/uno.md' },
-        { id: 'x/pz', source: 'profiles/zeta/agents/uno.md' },
         { id: 'x/oa', source: 'opencode.json#agent.alfa.model' },
         { id: 'x/oz', source: 'opencode.json#agent.zeta.model' }
       ]
@@ -144,7 +135,6 @@ describe('readModelDeclarations', () => {
 
   it('falla cerrado si agents/ no se puede leer', () => {
     withDir((root) => {
-      mkdirSync(join(root, 'profiles'), { recursive: true })
       writeOpencode(root, { agent: {} })
       assert.throws(
         () => readModelDeclarations({ rootDir: root }),
@@ -155,26 +145,9 @@ describe('readModelDeclarations', () => {
     })
   })
 
-  it('falla cerrado si profiles/ o el agents/ de un perfil no se pueden leer', () => {
-    withDir((root) => {
-      mkdirSync(join(root, 'agents'), { recursive: true })
-      writeOpencode(root, { agent: {} })
-      assert.throws(() => readModelDeclarations({ rootDir: root }), /no se pudo leer profiles\//)
-    })
-    withDir((root) => {
-      baseFixture(root)
-      mkdirSync(join(root, 'profiles', 'sin-agentes'), { recursive: true })
-      assert.throws(
-        () => readModelDeclarations({ rootDir: root }),
-        /no se pudo leer profiles\/sin-agentes\/agents\//
-      )
-    })
-  })
-
   it('falla cerrado si opencode.json falta o no es JSON válido, nombrando la fuente', () => {
     withDir((root) => {
       mkdirSync(join(root, 'agents'), { recursive: true })
-      mkdirSync(join(root, 'profiles'), { recursive: true })
       assert.throws(() => readModelDeclarations({ rootDir: root }), /no se pudo leer opencode\.json/)
     })
     withDir((root) => {

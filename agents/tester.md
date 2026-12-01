@@ -37,6 +37,10 @@ Create or update tests only where they add meaningful verification value.
 
 In `spec-required` work, you are the default owner of unit-test creation and updates after `@coder` completes the implementation stage.
 
+## Test Automation
+
+For test automation work (test-only changes, or the testing stage of a mixed change), use the `cleto-test` skill, which detects the project's declared test tool. Do not assume a framework: detect it from `.ancletorc` (`playwright.enabled`), `PRODUCT.md ## Project Commands`, `package.json`, and test config files. Playwright is a supported adapter (driven through its MCP when enabled) but Selenium, Cypress, or any other declared tool is equally valid. If no tool is declared, plan and report coverage only, and state that generation/execution is not viable instead of inventing commands.
+
 ## Bash Usage Rules
 
 Use `bash` only for local verification inside this repository.

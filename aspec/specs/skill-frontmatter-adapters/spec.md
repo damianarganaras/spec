@@ -368,7 +368,7 @@ primer lugar. Los candidatos SHALL tomarse de la cadena estática, no del catál
 cuando el catálogo tenía otro candidato sigue siendo un estado aceptado. Un instalado igual a
 `esperado` o a cualquier estado del conjunto NO SHALL reportarse como divergencia. Sólo un instalado
 que difiera de todos SHALL reportarse como warning (⚠), no como faltante (✖). Una instalación sana con
-`profile: test` y cualquier tier NO SHALL reportarse como divergencia.
+cualquier tier NO SHALL reportarse como divergencia.
 
 El conjunto de estados de tier y el aviso de tier SHALL calcularse sólo para un directorio cuyo host
 sea `opencode`. Para un directorio de un host cuyo adaptador elimina `model:` (`commandcode`, `claude`,
@@ -376,10 +376,7 @@ sea `opencode`. Para un directorio de un host cuyo adaptador elimina `model:` (`
 resolver el catálogo, NO SHALL construir estados de tier y NO SHALL emitir el aviso de tier: compara
 sólo contra `esperado`, que ya refleja el `model:` del adaptador.
 
-El contenido esperado (`esperado`) de cada agente SHALL derivarse de `profiles/test/agents/<n>.md`
-(la fuente del overlay del perfil) cuando el perfil activo sea `test` y ese archivo exista, y de
-`agents/<n>.md` en caso contrario. El perfil es dueño del contenido y del `model:` sólo en `upgrade`;
-en `install`/`update` el tier se aplica también a los dos agentes del overlay.
+El contenido esperado (`esperado`) de cada agente SHALL derivarse de `agents/<n>.md`.
 
 Cuando el mirror de un agente difiera del estado resuelto-ahora del tier, o el estado resuelto-ahora
 difiera de su fuente esperada —la canónica para los agentes base, el perfil para los agentes que el
@@ -490,30 +487,6 @@ presencia del aviso de tier junto con la ausencia de divergencia._
 - **THEN** el check NO SHALL emitir el aviso de tier
 - **AND** SHALL aceptar el frontmatter adaptado con `model: inherit` como estado esperado
 - **AND** el check NO SHALL resolver el catálogo
-
-#### Scenario: Un `profile: test` sano no se reporta como divergencia
-
-- **WHEN** se ejecuta `ancleto check` en un proyecto con `profile: test` cuyos agents se instalaron
-  correctamente y cuyo tier no difiere de la fuente esperada de cada agente
-- **THEN** el check NO SHALL reportar `frontmatter diverge del adaptador` para `tester` ni `reviewer`
-- **AND** SHALL comparar esos dos archivos contra `profiles/test/agents/<n>.md` y los otros ocho
-  contra `agents/<n>.md`
-- **AND** el comando completa con exit 0
-
-#### Scenario: `profile: test` con `minimo` no reporta divergencia y avisa por el overlay
-
-- **WHEN** se instala con `profile: test` y `--tier minimo` y luego se ejecuta `ancleto check`
-- **THEN** el check NO SHALL reportar `frontmatter diverge del adaptador`
-- **AND** SHALL emitir el aviso de tier con `n = 2` (los dos agentes del overlay, `tester` y
-  `reviewer`, difieren de su fuente de perfil)
-- **AND** el comando completa con exit 0
-
-#### Scenario: `profile: test` con `gratis` no reporta divergencia y avisa por los diez agentes
-
-- **WHEN** se instala con `profile: test` y `--tier gratis` y luego se ejecuta `ancleto check`
-- **THEN** el check NO SHALL reportar `frontmatter diverge del adaptador`
-- **AND** SHALL emitir el aviso de tier con `n = 10`, incluyendo a los dos agentes del overlay
-- **AND** el comando completa con exit 0
 
 #### Scenario: `minimo` sin overlay no emite aviso de tier
 

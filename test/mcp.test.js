@@ -455,3 +455,37 @@ describe('MCP de memoria propia — procedencia (memory-actor-provenance)', () =
     })
   })
 })
+
+describe('MCP de Playwright (capacidad)', () => {
+  it('--with-playwright registra la entrada y --no-playwright no', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ancleto-pw-'))
+    try {
+      const baseEnv = {
+        ...process.env,
+        ANCLETO_PROJECTS_FILE: join(dir, 'registry.json'),
+        ANCLETO_SKIP_PLAYWRIGHT_INSTALL: '1'
+      }
+      const on = spawnSync(process.execPath, [CLI, 'install', '--project', dir, '--with-playwright', '--playwright-browser', 'firefox', '--tier', 'minimo'], { cwd: dir, encoding: 'utf8', env: baseEnv })
+      assert.equal(on.status, 0, on.stderr)
+      const cfg = JSON.parse(readFileSync(join(dir, '.opencode', 'opencode.json'), 'utf8'))
+      const flat = JSON.stringify(cfg.mcp.playwright)
+      assert.match(flat, /@playwright\/mcp/)
+      assert.match(flat, /firefox/)
+
+      const offDir = join(dir, 'off')
+      mkdirSync(offDir)
+      const off = spawnSync(process.execPath, [CLI, 'install', '--project', offDir, '--no-playwright', '--tier', 'minimo'], {
+        cwd: offDir,
+        encoding: 'utf8',
+        env: { ...baseEnv, ANCLETO_PROJECTS_FILE: join(offDir, 'registry.json') }
+      })
+      assert.equal(off.status, 0, off.stderr)
+      const offCfgPath = join(offDir, '.opencode', 'opencode.json')
+      if (existsSync(offCfgPath)) {
+        assert.equal(Boolean(JSON.parse(readFileSync(offCfgPath, 'utf8')).mcp?.playwright), false)
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+    }
+  })
+})

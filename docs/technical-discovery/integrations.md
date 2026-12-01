@@ -2,8 +2,8 @@
 node: integrations
 kind: integrations
 read_when: "sistemas externos y dependencias privadas observables"
-generatedAt: 2026-11-21T05:55:56.128Z
-pluginVersion: 0.43.1
+generatedAt: 2026-12-01T00:20:45.402Z
+pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
 
@@ -20,6 +20,7 @@ que el núcleo de la CLI funcione.
 | Repomix | Proceso local / `npx` | Solo para `discovery --compress` | `src/cli/index.js` |
 | `opencode` | Proceso local + archivos | Opcional (catálogo, sesiones) | `src/cli/index.js`, `scripts/refresh-model-catalog.mjs` |
 | `jev-spec` | Proceso local | Opcional y advisory | `src/core/judge.js` |
+| Playwright (MCP + navegador) | Proceso local / `npx` | Opcional, solo si la capacidad está habilitada | `src/cli/index.js` |
 | Git | Proceso local | Instalación / `machine-env.md` | `src/core/machine-env.js` |
 | `node:sqlite` + FTS5 | Módulo nativo | Sí para memoria | `src/core/memory/database.js` |
 | npm registry + GitHub | Servicios de CI | Solo publicación | `.github/workflows/publish.yml` |
@@ -28,10 +29,10 @@ que el núcleo de la CLI funcione.
 ## Repomix
 
 - Se invoca on-demand con `discovery --compress`; se resuelve por `PATH` o vía `npx`.
-- El pack se escribe en el directorio temporal del sistema (`%TEMP%`), nunca en el repo ni en
-  `.ancleto`. En esta generación: `C:\Users\…\Temp\ancleto-pack-*.txt`.
-- El CLI pasa `--ignore` con los globs resueltos de `discovery.exclude`; Repomix agrega sus
-  propios defaults (excluye `docs/**`, `**/*.md`, `test/**` y lockfiles).
+- El pack se escribe en el directorio temporal del sistema, nunca en el repo ni en `.ancleto`.
+- El CLI pasa `--ignore` con los globs resueltos de `discovery.exclude`; Repomix respeta además
+  `.gitignore` (por eso excluye `.opencode/`, `.ancleto/`, `documentation/` y `node_modules`). En
+  esta generación el pack incluyó `test/**`, `docs/**` y `aspec/**` (incluidos los archivados).
 - El estado persistido registra `packTokens` y los hashes por archivo.
 - Evidencia: `src/cli/index.js`, `src/core/repomix-tier.js`, `src/core/discovery-state.js`.
 
@@ -60,6 +61,29 @@ que el núcleo de la CLI funcione.
   exitosa. `judge.enabled` es `false` por defecto.
 - Evidencia: `src/core/judge.js`, `src/cli/index.js`.
 
+## Playwright (capacidad opcional, 0.44.0)
+
+- Solo se activa con `--with-playwright` o el wizard TTY; persiste
+  `playwright: { enabled, browser }` en `.ancletorc`. Es una capacidad **independiente**: no
+  existe el perfil `test` y no hay ningún otro eje de configuración del installer.
+- **MCP**: `buildDefaultMcp` registra `playwright` como
+  `{ type: 'local', enabled: true, command: ['npx', '-y', '@playwright/mcp@latest', '--browser', <b>] }`;
+  no agrega dependencias al `package.json` del proyecto.
+- **Navegador**: `installPlaywrightBrowser` ejecuta `npx playwright install <b>` con timeout y
+  **fail-soft** (avisa y sigue). `ANCLETO_SKIP_PLAYWRIGHT_INSTALL=1` la omite.
+- **Navegadores**: `chrome` (default), `firefox`, `webkit`, `msedge`.
+- **Deshabilitar**: `--no-playwright` quita la entrada MCP huérfana (`removeHostMcpEntry`).
+- **`--no-mcp`**: la capacidad no se pregunta, `installBrowser` queda en `false` y
+  `--with-playwright` se ignora con aviso; el MCP es el consumidor de la capacidad.
+- **Propagación**: `upgrade`, `export`/`import`, `refreshCopilotMcp` y `refreshCommandCodeMcp`
+  reconstruyen el MCP con Playwright a partir de `.ancletorc` o de la entrada existente.
+- **Consumo desde la skill**: `skills/cleto-test/SKILL.md` usa las tools del MCP de Playwright
+  para confirmar selectores y flujos antes de generar o reparar tests, cuando la capacidad está
+  habilitada; el MCP informa, no reemplaza al runner del proyecto.
+- Evidencia: `src/cli/index.js` (`buildDefaultMcp`, `resolvePlaywrightConfig`,
+  `installPlaywrightBrowser`, `removeHostMcpEntry`), `src/core/memory/mcp-server.js` (servidor
+  propio), `aspec/specs/playwright/spec.md`, `aspec/specs/test-automation/spec.md`.
+
 ## Git
 
 - `machine-env.md` detecta shell, fin de línea y herramientas; escribe `.ancleto/machine-env.md`
@@ -75,9 +99,8 @@ que el núcleo de la CLI funcione.
   read-only.
 - El score BM25 de FTS5 es la señal primaria del recall desde 0.41.0 (sin cambiar el esquema).
 - Desde 0.42.0 el presupuesto del working-context es configuración (env/`.ancletorc`), no estado
-  persistido: no agrega columnas, índices ni PRAGMAs.
-- Desde 0.43.0 el import valida `scope` como string antes del bind, evitando que la afinidad TEXT
-  de SQLite persista un valor coercido que el dry-run no predijo.
+  persistido. Desde 0.43.0 el import valida `scope` como string antes del bind. 0.44.0 no toca
+  esta integración.
 - Evidencia: `src/core/memory/database.js`, `src/core/memory/snapshot.js`,
   `src/core/memory/engine.js`, `src/core/memory/working-context.js`.
 
@@ -86,14 +109,14 @@ que el núcleo de la CLI funcione.
 - `.github/workflows/publish.yml` se dispara con tags `v*` (o manualmente).
 - Pasos: `npm ci`, `npm run lint`, `node --test test/*.test.js`, `npm publish --access public`
   (omite si la versión ya existe), creación del Release y canary no bloqueante del tarball.
-- Estado actual: `0.43.1` está **preparada, sin push**. `package.json` y `CHANGELOG.md` declaran
-  la versión (commit `7758d46`); existe el tag anotado local `v0.43.1` (objeto `fce834b`) →
-  `7758d46`, pero `aspec/backlog.md` no registra push ni run, así que **no hay publicación
-  verificada**.
-- Última publicada y verificada: `0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run `44827344442`
-  `success`, npm `@ancleto/spec@0.43.0` `latest` con gitHead `9a7220c`). Antes, `0.42.0` (tag
-  anotado `v0.42.0` → `c6319c8`, run `44808502480` `success`, npm `latest`) y `0.41.0` (tag
-  `v0.41.0` sobre `5c171bc`, run `44781865327`).
+- Estado actual: la última release **publicada y verificada** es `0.43.2` — tag anotado `v0.43.2`
+  (objeto `7a2c5d9`) → `27a57cf`; npm `@ancleto/spec@0.43.2` `latest` con `gitHead` `27a57cf`;
+  tarball HTTP 200; ramas `development` y `main` niveladas en `ae17910`. Antes, `0.43.1` (matriz de
+  hosts), `0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run `44827344442` `success`) y `0.42.0`
+  (tag `v0.42.0` → `c6319c8`, run `44808502480`).
+- `0.44.0` está **preparada y sin publicar** (PR #34, rama `feat/test-automation-playwright` →
+  `main`): hasta que se mergee y se pushee `v0.44.0`, npm `latest` sigue sirviendo 0.43.2 y la
+  capacidad Playwright y la skill `cleto-test` no llegan a los proyectos usuarios.
 - Variables: `NODE_AUTH_TOKEN` y `GITHUB_TOKEN`/`GH_TOKEN`; valores omitidos.
 - Evidencia: `.github/workflows/publish.yml`, `package.json`, `CHANGELOG.md`, `aspec/backlog.md`.
 

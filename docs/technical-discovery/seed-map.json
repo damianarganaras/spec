@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-21T05:55:56.128Z",
+  "generatedAt": "2026-12-01T00:20:45.402Z",
   "docs": {
     "index.md": ["package.json", "src", "aspec", "docs", "test", ".discovery-map.json", "CHANGELOG.md"],
-    "overview.md": ["package.json", "src", "agents", "commands", "skills", "templates", "profiles", "aspec", "docs", "test", ".discovery-map.json", "CHANGELOG.md"],
-    "setup.md": ["package.json", "scripts", "src", "templates", "aspec", ".github", "eslint.config.js", ".gitattributes", ".gitignore", "test", ".ancletorc"],
-    "decisions.md": ["src", "agents", "skills", "profiles", "aspec", "scripts", "package.json", "templates", "commands", "opencode.json", ".github", "CHANGELOG.md", "test", ".ancletorc"],
-    "integrations.md": ["package.json", "src", "scripts", "agents", "skills", ".github", "profiles", "opencode.json", "aspec", "CHANGELOG.md", "test"],
-    "units/_map.md": ["src", "agents", "commands", "skills", "templates", "aspec", "profiles", "scripts", "package.json", "opencode.json", "test", "docs"],
-    "units/cli-install.md": ["src", "agents", "commands", "skills", "templates", "profiles", "scripts", "package.json", "opencode.json", ".github", ".gitattributes", ".gitignore", "aspec", "test", ".ancletorc"],
+    "overview.md": ["package.json", "src", "agents", "commands", "skills", "templates", "aspec", "docs", "test", ".discovery-map.json", "CHANGELOG.md", "README.md"],
+    "setup.md": ["package.json", "scripts", "src", "templates", "aspec", ".github", "eslint.config.js", ".gitattributes", ".gitignore", "test", ".ancletorc", "README.md"],
+    "decisions.md": ["src", "agents", "skills", "aspec", "scripts", "package.json", "templates", "commands", "opencode.json", ".github", "CHANGELOG.md", "test", ".ancletorc", "README.md"],
+    "integrations.md": ["package.json", "src", "scripts", "agents", "skills", ".github", "opencode.json", "aspec", "CHANGELOG.md", "test", "README.md"],
+    "units/_map.md": ["src", "agents", "commands", "skills", "templates", "aspec", "scripts", "package.json", "opencode.json", "test", "docs"],
+    "units/cli-install.md": ["src", "agents", "commands", "skills", "templates", "scripts", "package.json", "opencode.json", ".github", ".gitattributes", ".gitignore", "aspec", "test", ".ancletorc", "README.md"],
     "units/discovery-engine.md": ["src", "scripts", "package.json", "aspec", ".discovery-map.json", "test"],
     "units/memory-engine.md": ["src", "aspec", "package.json", "docs", "CHANGELOG.md", ".ancletorc"],
-    "unknowns.md": ["package.json", "src", "scripts", "aspec", "profiles", "docs", "agents", "skills", ".gitattributes", ".gitignore", ".discovery-map.json", "CHANGELOG.md", "test", ".ancletorc"],
-    "inventory.md": ["package.json", ".discovery-map.json", ".github", "aspec", "profiles", "scripts", "src", "agents", "commands", "skills", "templates", "docs", "test", "CHANGELOG.md"]
+    "unknowns.md": ["package.json", "src", "scripts", "aspec", "docs", "agents", "skills", ".gitattributes", ".gitignore", ".discovery-map.json", "CHANGELOG.md", "test", ".ancletorc", "README.md"],
+    "inventory.md": ["package.json", ".discovery-map.json", ".github", "aspec", "scripts", "src", "agents", "commands", "skills", "templates", "docs", "test", "CHANGELOG.md", "README.md"]
   }
 }

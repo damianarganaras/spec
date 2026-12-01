@@ -146,29 +146,27 @@ Al completar la configuración, deberías tener:
 - Requisito de Node >= 24: es vinculante para quien consuma el paquete (decidido en el
   diseño congelado v0.2.0).
 
-## 9. Perfil test vs general (test automation con Playwright)
+## 9. Test automation: skill `cleto-test` + Playwright
 
-Por defecto instalás el perfil **general** (flujo SDD completo). Si el proyecto es de
-test automation con Playwright, usá el perfil **test**:
+La automatización de tests es una capacidad independiente del perfil. La skill `cleto-test`
+(`/cleto-test`) detecta la herramienta declarada por el proyecto —`.ancletorc` → `playwright.enabled`,
+`PRODUCT.md` → `## Project Commands`, o la dependencia/config del framework— y corre las fases
+planning / generation / healing / coverage. Playwright es un adapter soportado; Selenium, Cypress u
+otra herramienta declarada son igual de válidos.
 
 ```bash
-ancleto init --profile test     # o: ancleto install --project . --profile test
+ancleto init --with-playwright --playwright-browser chrome   # habilita MCP + navegador
+ancleto install --with-playwright --playwright-browser firefox
+ancleto install --no-playwright                              # deshabilita
 ```
 
-Qué cambia con `profile: test` (persistido en `.ancletorc`):
+Habilitar Playwright persiste `playwright: { enabled, browser }` en `.ancletorc`, registra el MCP
+`playwright` (`npx -y @playwright/mcp@latest --browser <b>`) y descarga el binario del navegador
+(`npx playwright install <b>`, fail-soft). No agrega dependencias al `package.json` del proyecto.
 
-- El `tester`/`reviewer` instalados traen los 4 workflows: planning (`cleto-test-proposal`),
-  generation (`cleto-test-apply`), healing (`cleto-test-heal`), coverage (`cleto-test-coverage`),
-  más `cleto-test-archive`. El `tester`/`reviewer` base del paquete queda intacto.
-- Se crea `testspec/specs/` + `testspec/changes/` para los deltas de testing
-  (o se reusa `aspec/` si el proyecto ya lo usa).
-- `AGENTS.md` suma el bloque de convenciones Playwright.
-- El orchestrator rutea: cambio test-only → tester ampliado; cambio mixto → SDD general.
-- Sin Playwright instalado, los workflows degradan a análisis sin ejecución y lo reportan.
-
-Cuándo usar cada uno: **general** para desarrollo de producto con SDD; **test** cuando el
-trabajo del proyecto es automatizar pruebas (el tier y el agente aplican igual en ambos).
-Combinable con cualquier agente (`--profile test --agent cursor`, etc.).
+Con herramienta y app arrancable, `propose` agrega tareas de test E2E a `tasks.md` cuando el change
+toca comportamiento web visible; si no, registra `E2E no viable: <motivo>` (bloque `LOCKED: test-automation`
+de `AGENTS.md`).
 
 ## 10. GitHub Copilot (VS Code y Visual Studio)
 
@@ -187,5 +185,4 @@ Limitación real a tener en cuenta: **en Copilot el modelo lo elegís vos en el 
 `--tier` no cambia modelos (no existe `model:` por agente como en opencode). El tier se
 traduce a nivel de esfuerzo: `normal` = flujo completo, `minimo` = pasos agrupados y
 económicos, `gratis` = modelo gratis de tu cuenta. El prompt del orchestrator te lo
-recuerda al empezar. Combinable con el perfil test
-(`--profile test --agent copilot`).
+recuerda al empezar. Combinable con cualquier agente (por ejemplo `--agent copilot`).

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TIERS, TIER_CHAINS } from '../src/core/tier-models.js'
@@ -105,35 +105,6 @@ describe('coherencia de modelos entre canónica y tiers', () => {
     const cliSource = readFileSync(join(ROOT, 'src', 'cli', 'index.js'), 'utf8')
     assert.match(cliSource, /import\s*\{[^}]*\bTIERS\b[^}]*\}\s*from\s*'\.\.\/core\/tier-models\.js'/)
     assert.match(cliSource, /import\s*\{[^}]*\bTIER_CHAINS\b[^}]*\}\s*from\s*'\.\.\/core\/tier-models\.js'/)
-  })
-
-  it('el overlay del perfil test existe y queda fuera del conjunto canónico', () => {
-    // Carve-out deliberado: con `profile: test`, installProfileOverlay reemplaza
-    // tester/reviewer desde profiles/test/agents/ despues de instalar los agentes
-    // base. La canónica no es duena de su `model:`, asi que el guard no los incluye
-    // en el conjunto que deriva de agents/ ni compara su modelo.
-    const overlayDir = join(ROOT, 'profiles', 'test', 'agents')
-    for (const name of ['reviewer', 'tester']) {
-      assert.ok(existsSync(join(overlayDir, `${name}.md`)), `overlay ${name}.md existe`)
-    }
-    // El conjunto canonico se deriva exclusivamente de agents/: ninguna fuente
-    // canonica vive bajo profiles/.
-    const canonicalDirs = new Set(agentFiles().map(() => join(ROOT, 'agents')))
-    assert.deepEqual([...canonicalDirs], [join(ROOT, 'agents')])
-    assert.notEqual(overlayDir, join(ROOT, 'agents'))
-  })
-
-  it('cada overlay de profiles/test/agents declara una línea model:', () => {
-    // Precondición del no-op `o === c` de applyTier: si el overlay no declarara
-    // `model:`, la sustitución del tier no sería un no-op y el contrato de
-    // coherencia de modelos quedaría sin cubrir por este guard.
-    const overlayDir = join(ROOT, 'profiles', 'test', 'agents')
-    const files = readdirSync(overlayDir).filter((f) => f.endsWith('.md')).sort()
-    assert.ok(files.length > 0, 'el overlay no está vacío')
-    for (const file of files) {
-      const content = readFileSync(join(overlayDir, file), 'utf8')
-      assert.match(content, /^model: .+$/m, `${file} declara una línea model:`)
-    }
   })
 
   it('el guard no codifica identificadores de proveedor ni lee el mirror local', () => {

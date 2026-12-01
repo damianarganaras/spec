@@ -1,8 +1,8 @@
 // Collector único de declaraciones versionadas de modelo.
 //
 // Es el borde de E/S que comparten el guard de tests y la pre-validación de
-// `scripts/refresh-model-catalog.mjs`: lee `agents/*.md`, `profiles/*/agents/*.md`
-// (línea `model:`) y `opencode.json` (`agent.<nombre>.model`) bajo `rootDir`.
+// `scripts/refresh-model-catalog.mjs`: lee `agents/*.md` (línea `model:`) y
+// `opencode.json` (`agent.<nombre>.model`) bajo `rootDir`.
 //
 // Sólo lectura local: NO ejecuta procesos, NO hace red y NO lee `.opencode/**` ni
 // `.ancletorc` (son mirrors/estado local, no fuentes versionadas). El cálculo del
@@ -62,25 +62,11 @@ function collectOpencode(rootDir, entries) {
   }
 }
 
-// Devuelve `[{ id, source }]` en orden determinista: agentes, perfiles (por nombre) y
-// `opencode.json` (por nombre de agente). Conserva `inherit`: lo excluye
-// `declaredModelIds`.
+// Devuelve `[{ id, source }]` en orden determinista: agentes y `opencode.json`
+// (por nombre de agente). Conserva `inherit`: lo excluye `declaredModelIds`.
 export function readModelDeclarations({ rootDir = ROOT } = {}) {
   const entries = []
   collectAgentDir(rootDir, 'agents', entries)
-  let profileEntries
-  try {
-    profileEntries = readdirSync(join(rootDir, 'profiles'), { withFileTypes: true })
-  } catch (error) {
-    throw new Error(`no se pudo leer profiles/ para las declaraciones de modelo: ${error.message}`)
-  }
-  const profiles = profileEntries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort()
-  for (const profile of profiles) {
-    collectAgentDir(rootDir, `profiles/${profile}/agents`, entries)
-  }
   collectOpencode(rootDir, entries)
   return entries
 }

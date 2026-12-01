@@ -32,7 +32,7 @@
 - [Referencia de comandos CLI](#referencia-de-comandos-cli)
 - [Motor de memoria persistente](#motor-de-memoria-persistente)
 - [Comandos del ciclo SDD en tu IDE](#comandos-del-ciclo-sdd-en-tu-ide)
-- [Perfil de test automation](#perfil-de-test-automation)
+- [Test automation: skill `cleto-test` + Playwright](#test-automation-skill-cleto-test--playwright)
 - [Portabilidad entre máquinas](#portabilidad-entre-máquinas)
 - [Azure DevOps (opcional)](#azure-devops-opcional)
 - [Referencia: agentes y modelos por tier](#referencia-agentes-y-modelos-por-tier)
@@ -79,7 +79,7 @@ Ancleto resuelve esto centralizando las reglas de negocio en un motor de memoria
 
 **Hosts e IDEs (8)** — opencode, claude, vscode, antigravity, cursor, roo, copilot y commandcode, cada uno con su layout nativo (Copilot: prompts en `.github/prompts` + MCP en `copilot-mcp.json`; Command Code: `.commandcode/*` + MCP en `.mcp.json`).
 
-**Perfil de test automation** — `--profile test`: tester ampliado (planning/generation/healing/coverage), comandos `cleto-test-*` y estructura `testspec/` para proyectos Playwright.
+**Capacidad Playwright + skill `cleto-test`** — `--with-playwright` habilita el MCP de Playwright y el navegador en `.ancletorc`; la skill `cleto-test` (`/cleto-test`) planea, genera, repara y mide cobertura con la herramienta de test declarada (Playwright, Selenium, Cypress u otra).
 
 **Portabilidad entre máquinas** — `ancleto export`/`import` mudan el proyecto regenerando el MCP local (`import --repair` repara rutas rotas sin bundle).
 
@@ -353,10 +353,10 @@ ancleto discovery         # Genera .discovery-map.json y empaqueta el repo
 ## Referencia de comandos CLI
 
 ```bash
-ancleto init [--agent <nombre>] [--tier <nivel>] [--lang <codigo>] [--exclude <globs>] [--with-azure] [--profile <perfil>]
+ancleto init [--agent <nombre>] [--tier <nivel>] [--lang <codigo>] [--exclude <globs>] [--with-azure] [--with-playwright] [--playwright-browser <b>]
                           # Configura el proyecto (interactivo en TTY)
 
-ancleto install [--project <dir>] [--tier <nivel>] [--agent <nombre>] [--lang <codigo>] [--exclude <globs>] [--no-mcp] [--profile <perfil>]
+ancleto install [--project <dir>] [--tier <nivel>] [--agent <nombre>] [--lang <codigo>] [--exclude <globs>] [--no-mcp] [--with-playwright|--no-playwright] [--playwright-browser <b>]
                           # Instala agentes, skills y templates
 
 ancleto update            # Re-instala la última versión sobre lo existente
@@ -484,19 +484,24 @@ Una vez instalado, tu IDE expone el ciclo de vida completo como comandos barra:
 | `/cleto-recall` | Recuperar memoria del proyecto antes de empezar. |
 | `/cleto-transplant` | Mudar el proyecto entre máquinas (export/import). |
 
-Con perfil `test` se suman `cleto-test-proposal`, `cleto-test-apply`, `cleto-test-heal`, `cleto-test-coverage` y `cleto-test-archive` (ver perfil abajo).
+Para test automation usá la skill `/cleto-test` (ver abajo).
 
 ---
 
-## Perfil de test automation
+## Test automation: skill `cleto-test` + Playwright
 
-Para proyectos de test automation con Playwright:
+La automatización de tests es una **capacidad** independiente del perfil. La skill `cleto-test` (`/cleto-test`) detecta la herramienta de test declarada por el proyecto —`.ancletorc` → `playwright.enabled`, `PRODUCT.md` → `## Project Commands`, o la dependencia/config del framework— y ejecuta las fases planning / generation / healing / coverage. Playwright es un adapter soportado; Selenium, Cypress u otra herramienta declarada son igual de válidos.
 
 ```bash
-ancleto init --profile test   # o: ancleto install --project . --profile test
+# Habilitar la capacidad Playwright (MCP + navegador) en el proyecto
+ancleto init --with-playwright --playwright-browser chrome
+ancleto install --with-playwright --playwright-browser firefox
+ancleto install --no-playwright        # deshabilitar
 ```
 
-Instala un tester ampliado con 4 workflows (planning, generation, healing, coverage), comandos `cleto-test-*`, estructura `testspec/specs` + `testspec/changes` (o reuso de `aspec/`) y convenciones Playwright en `AGENTS.md`. El orchestrator rutea lo test-only al tester ampliado y lo mixto al SDD general. Sin Playwright instalado, los workflows degradan a análisis y lo reportan. Combinable con cualquier host (`--profile test --agent copilot`, etc.).
+Habilitar Playwright persiste `playwright: { enabled, browser }` en `.ancletorc`, registra el MCP `playwright` (`npx -y @playwright/mcp@latest --browser <b>`) y descarga el binario del navegador (`npx playwright install <b>`, fail-soft: si falla, avisa y no aborta). No agrega dependencias al `package.json` del proyecto.
+
+Con una herramienta declarada y una app arrancable, el paso de `propose` agrega tareas de test E2E a `tasks.md` cuando el change toca comportamiento web visible; si no es viable, registra `E2E no viable: <motivo>`. La regla vive en el bloque `LOCKED: test-automation` de `AGENTS.md`.
 
 ---
 

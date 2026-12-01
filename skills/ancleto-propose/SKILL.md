@@ -46,6 +46,8 @@ Write each directly, reading each completed one before drafting the next.
 
 **4b. `tasks.md`** — phased `- [ ]` checklist of small, independently verifiable tasks: `# Tasks: <title>`.
 
+Apply the `LOCKED: test-automation` block from `AGENTS.md`: when a test tool is declared (`.ancletorc` → `playwright.enabled`, `PRODUCT.md ## Project Commands`, or `package.json`/config), the change affects user-visible web behavior, and the app is runnable, add E2E test tasks to `tasks.md` — using the `cleto-test` skill and the detected tool. Otherwise record `E2E no viable: <motivo>` and add no runnable test tasks. Keep implementation tasks separate from test tasks.
+
 **4c. `specs/<capability>/spec.md`** — delta requirements (only when the change alters specified behavior):
 
 ```markdown

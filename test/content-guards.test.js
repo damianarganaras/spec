@@ -27,7 +27,8 @@ const ARTIFACT_SKILLS = [
   'ancleto-explore',
   'ancleto-onboard',
   'ancleto-upgrade',
-  'ancleto-update'
+  'ancleto-update',
+  'cleto-test'
 ]
 
 function mdFiles(dir) {
@@ -174,14 +175,14 @@ describe('content guards — referencias validas', () => {
     // envuelve una skill — instruye al agente a correr el CLI (export/import),
     // cuya logica requiere spawnear procesos y no vive en markdown.
     const NON_SKILL_COMMANDS = ['cleto-transplant.md']
-    assert.equal(commands.length, 15 + NON_SKILL_COMMANDS.length)
+    assert.equal(commands.length, 16 + NON_SKILL_COMMANDS.length)
     for (const c of commands) {
       const t = readFileSync(join(ROOT, 'commands', c), 'utf8')
       if (NON_SKILL_COMMANDS.includes(c)) {
         assert.match(t, /ancleto (export|import)/, `${c} debe instruir el CLI export/import`)
         continue
       }
-      const m = t.match(/Invoke the `(ancleto-[\w-]+)` skill/)
+      const m = t.match(/Invoke the `((?:ancleto|cleto)-[\w-]+)` skill/)
       assert.ok(m, `${c} no es un wrapper valido`)
       assert.ok(skills.includes(m[1]), `${c} apunta a skill inexistente: ${m[1]}`)
     }
@@ -3013,5 +3014,33 @@ describe('content guards - archive sync via specs merge (archive-sync-via-specs-
     assert.doesNotMatch(t, /Handle these delta sections carefully/i, 'no debe quedar la instrucción manual removida')
     assert.doesNotMatch(t, /ADDED\/MODIFIED\/REMOVED/, 'no debe reaparecer la lista manual de operaciones')
     assert.match(t, /ancleto specs merge --change \{change-name\} --json/, 'debe rutear el sync por specs merge')
+  })
+})
+
+describe('content guards - política de test automation', () => {
+  it('el template declara el bloque LOCKED: test-automation con la regla de viabilidad', () => {
+    const t = readFileSync(join(ROOT, 'templates', 'AGENTS.md'), 'utf8')
+    assert.match(t, /<!-- LOCKED: test-automation -->/)
+    assert.match(t, /E2E no viable/)
+    assert.match(t, /cleto-test/)
+    assert.match(t, /tool-agnostic/)
+  })
+
+  it('propose y spec-writer referencian la política y la skill cleto-test', () => {
+    const propose = readFileSync(join(ROOT, 'skills', 'ancleto-propose', 'SKILL.md'), 'utf8')
+    const specWriter = readFileSync(join(ROOT, 'agents', 'spec-writer.md'), 'utf8')
+    for (const t of [propose, specWriter]) {
+      assert.match(t, /LOCKED: test-automation/)
+      assert.match(t, /cleto-test/)
+      assert.match(t, /E2E no viable/)
+    }
+  })
+
+  it('la skill cleto-test declara detección tool-agnostic y Playwright como adapter', () => {
+    const t = readFileSync(join(ROOT, 'skills', 'cleto-test', 'SKILL.md'), 'utf8')
+    assert.match(t, /name: cleto-test/)
+    assert.match(t, /## Step 1 — Detect the test tool/)
+    assert.match(t, /Playwright adapter/)
+    assert.match(t, /PRODUCT\.md/)
   })
 })

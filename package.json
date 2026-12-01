@@ -1,6 +1,6 @@
 {
   "name": "@ancleto/spec",
-  "version": "0.43.2",
+  "version": "0.44.0",
   "description": "Orquestador SDD liviano con subagentes optimizados para costo/tokens",
   "type": "module",
   "bin": {
@@ -12,7 +12,6 @@
     "commands",
     "skills",
     "templates",
-    "profiles",
     "src"
   ],
   "publishConfig": {

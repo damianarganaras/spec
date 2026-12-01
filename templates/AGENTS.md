@@ -100,6 +100,21 @@ comparte.
   Requirements`) y los nombres de archivos y directorios son literales en inglés y **no se traducen**.
 <!-- /LOCKED: artifacts-language -->
 
+<!-- LOCKED: test-automation -->
+### Automatización de tests al planear un change
+
+El paso de propose SHALL agregar tareas de test E2E a `tasks.md` sólo cuando se cumplan las tres
+condiciones: (1) existe una herramienta de test declarada —`.ancletorc` → `playwright.enabled`, o un
+comando de test en `PRODUCT.md` → `## Project Commands`, o la dependencia/config del framework en
+`package.json`—, (2) el change afecta comportamiento web visible, y (3) la aplicación es arrancable
+con un comando declarado. Si no se cumplen, registrá `E2E no viable: <motivo>` en `tasks.md` y no
+inventes comandos ni tests.
+
+La política es tool-agnostic: usá la skill `cleto-test` para planificar, generar, reparar y medir
+cobertura con la herramienta detectada (Playwright, Selenium, Cypress u otra). Playwright es el
+adapter que ancleto puede habilitar e impulsar vía su MCP; no es un requisito del flujo.
+<!-- /LOCKED: test-automation -->
+
 <!-- LOCKED: seed-freshness -->
 ### Frescura del technical seed al cerrar un change
 

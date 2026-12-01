@@ -38,7 +38,9 @@ Flags útiles:
 | `--tier normal\|minimo\|gratis` | Modelos y presupuesto de contexto. `minimo` es el default razonable. |
 | `--no-mcp` | No toca la configuración MCP de tu IDE. Recomendado para la primera prueba. |
 | `--with-engram` | Suma el MCP externo engram (18 herramientas, ~4.900 tokens por request). Off por defecto. |
-| `--profile test` | Perfil de test automation (Playwright). Solo si lo necesitás. |
+| `--with-playwright` | Habilita la capacidad Playwright: MCP `playwright` + binario del navegador. Persiste en `.ancletorc`. |
+| `--playwright-browser <b>` | Navegador para Playwright: `chrome` \| `firefox` \| `webkit` \| `msedge` (default `chrome`). |
+| `--no-playwright` | Deshabilita Playwright aunque estuviera habilitado. |
 | `--lang es` | Idioma de los artifacts (`auto` detecta de la conversación). |
 
 Verificá después con:

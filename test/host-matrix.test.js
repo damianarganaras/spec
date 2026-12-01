@@ -694,3 +694,26 @@ describe('host matrix — oraculo', () => {
     }
   })
 })
+
+describe('host matrix — capacidad Playwright', () => {
+  it('registra el MCP de Playwright en cada host con destino MCP', () => {
+    withRoot((root) => {
+      for (const host of HOST_NAMES) {
+        const model = HOSTS[host]
+        if (!model.mcp) continue
+        const project = join(root, `pw-${host}`)
+        mkdirSync(project, { recursive: true })
+        const env = { ...matrixEnv(root), ANCLETO_SKIP_PLAYWRIGHT_INSTALL: '1' }
+        const r = run(['install', '--project', project, '--agent', host, '--with-playwright', '--playwright-browser', 'firefox', '--tier', TIER], project, env)
+        assert.equal(r.status, 0, `${host}: ${r.stderr}`)
+        const cfg = JSON.parse(readFileSync(join(project, model.mcp.file), 'utf8'))
+        const entry = cfg[model.mcp.schema].playwright
+        assert.ok(entry, `${host}: playwright en ${model.mcp.schema}`)
+        const flat = JSON.stringify(entry)
+        assert.match(flat, /@playwright\/mcp/, `${host}: comando del MCP de Playwright`)
+        assert.match(flat, /firefox/, `${host}: navegador persistido en la entrada MCP`)
+        assert.deepEqual(readRc(project).playwright, { enabled: true, browser: 'firefox' }, `${host}: manifiesto`)
+      }
+    })
+  })
+})

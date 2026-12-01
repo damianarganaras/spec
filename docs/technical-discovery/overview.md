@@ -2,8 +2,8 @@
 node: overview
 kind: overview
 read_when: "qué es el proyecto, cómo está armado, componentes y flujos principales"
-generatedAt: 2026-11-30T23:29:49.000Z
-pluginVersion: 0.43.2
+generatedAt: 2026-12-01T00:20:45.402Z
+pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
 
@@ -46,7 +46,8 @@ src/cli/index.js  ── dispatch de subcomandos y toda la instalación
 
 El paquete publica además una **superficie instalable** (`package.json` → `files`): `agents/`
 (10 subagentes), `commands/` (17 comandos `/cleto-*`), `skills/` (22 skills, 36 archivos),
-`templates/` (`AGENTS.md`, `PRODUCT.md`), `profiles/` (overlay de test deprecado) y `src/`.
+`templates/` (`AGENTS.md`, `PRODUCT.md`) y `src/`. Desde 0.44.0 **no** existe `profiles/`: el
+overlay de test se eliminó y `cleto-test` quedó como único camino de automatización de tests.
 
 ## Componentes
 
@@ -75,8 +76,9 @@ nativo, adaptan el frontmatter, mergean los bloques `LOCKED` de los templates, c
 del host, aplican el tier de modelos y escriben el manifiesto `.ancletorc`. `upgrade` no aplica
 tier: materializa la fuente canónica. Desde 0.43.1 este contrato se verifica con
 `test/host-matrix.test.js`, una matriz offline de 8 hosts × cinco operaciones de proyecto que no
-invoca hosts reales, binarios de host ni red. El change activo `test-automation-skill` suma la
-capacidad Playwright (ver flujo 5). Evidencia: `src/cli/index.js`,
+invoca hosts reales, binarios de host ni red. Desde 0.44.0 no existe `--profile`: el flag se
+rechaza con exit 1 y todo `.ancletorc` se escribe con `profile: 'general'`. Evidencia:
+`src/cli/index.js` (`install`, `initProject`, `rejectProfileFlag`),
 `src/core/adapters/frontmatter.js`, `test/host-matrix.test.js`.
 
 ### 2. Descubrir el repositorio
@@ -93,8 +95,8 @@ Las tools MCP (`searchMemory`, `recordRule`, `recordDecision`) leen y escriben
 escrituras pasan por validación de refs y rechazo de secretos. Desde 0.41.0 el recall ordena por
 **BM25 ascendente** después de las `required`; desde 0.42.0 el bloque `<ProjectMemoryRules>` de
 `.ancleto/working-context.md` usa un presupuesto **configurable** (default 4000 tokens) resuelto en
-`working-context.js`; desde 0.43.0 el import exige `scope` string no vacío. 0.43.1 y 0.43.2 no
-cambian la memoria. Evidencia: `src/core/memory/engine.js`,
+`working-context.js`; desde 0.43.0 el import exige `scope` string no vacío. 0.43.1, 0.43.2 y
+0.44.0 no cambian la memoria. Evidencia: `src/core/memory/engine.js`,
 `src/core/memory/working-context.js`, `src/core/memory/tools.js`,
 `src/core/memory/mcp-server.js`, `src/cli/index.js`.
 
@@ -109,15 +111,21 @@ memoria. Evidencia: `src/core/specs-merge.js`, `skills/ancleto-archive/SKILL.md`
 Habilitar Playwright (`--with-playwright`, o el wizard en TTY) persiste
 `playwright: { enabled, browser }` en `.ancletorc`, registra el MCP `playwright`
 (`npx -y @playwright/mcp@latest --browser <b>`), descarga el binario del navegador
-(`npx playwright install <b>`, fail-soft) y **no** agrega dependencias al proyecto. La skill
-`cleto-test` (comando `/cleto-test`) detecta la herramienta de test declarada
+(`npx playwright install <b>`, fail-soft) y **no** agrega dependencias al proyecto. Con
+`--no-mcp` la capacidad no se pregunta ni se habilita y `--with-playwright` se ignora con aviso.
+
+La skill `cleto-test` (comando `/cleto-test`) detecta la herramienta de test declarada
 (`.ancletorc.playwright.enabled`, `PRODUCT.md ## Project Commands`, `package.json`/configs) y
 ejecuta `plan`/`generate`/`heal`/`coverage`; Playwright es un adapter soportado, no un requisito.
-El bloque `LOCKED: test-automation` de `templates/AGENTS.md` hace que `propose` agregue tareas E2E
-solo si hay herramienta, comportamiento web visible y app arrancable; si no, registra
-`E2E no viable: <motivo>`. El perfil `test` queda deprecado como alias. Evidencia:
-`src/cli/index.js` (`buildDefaultMcp`, `resolvePlaywrightConfig`), `skills/cleto-test/SKILL.md`,
-`templates/AGENTS.md`, `aspec/specs/playwright/spec.md`, `aspec/specs/test-automation/spec.md`.
+El bloque `LOCKED: test-automation` de `templates/AGENTS.md` hace que `propose`/`spec-writer`
+agreguen tareas E2E solo si hay herramienta, comportamiento web visible y app arrancable; si no,
+registran `E2E no viable: <motivo>`.
+
+Desde 0.44.0 el perfil `test` **ya no existe**: `cleto-test` es el único camino, `--profile` se
+rechaza y un `.ancletorc` legado con `profile: "test"` se normaliza a `general` con aviso.
+Evidencia: `src/cli/index.js` (`buildDefaultMcp`, `resolvePlaywrightConfig`, `rejectProfileFlag`),
+`skills/cleto-test/SKILL.md`, `commands/cleto-test.md`, `templates/AGENTS.md`,
+`aspec/specs/playwright/spec.md`, `aspec/specs/test-automation/spec.md`.
 
 ### 6. Elegir modelos por costo
 
@@ -133,14 +141,17 @@ Un tag `v*` dispara `.github/workflows/publish.yml`: `npm ci` → lint → tests
 
 ## Estado de release y del árbol
 
-`package.json` declara `0.43.2`, publicado y verificado: tag anotado `v0.43.2` (objeto `7a2c5d9`)
-→ `27a57cf`, npm `@ancleto/spec@0.43.2` `latest` con `gitHead` `27a57cf` y tarball HTTP 200;
-`aspec/backlog.md` registra las ramas `development` y `main` niveladas en `ae17910`. Antes,
-`0.43.1` (PATCH test + spec, matriz de hosts) y `0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run
-`44827344442`). El HEAD de `main` es `b74e084` (`docs(backlog): registrar cierre de sesión de la
-wiki del repositorio`). Encima de ese HEAD hay cambios **sin commitear** del change
-`test-automation-skill` (Playwright + `cleto-test` + deprecación del perfil `test`), implementado
-pero no archivado.
+`package.json` declara `0.44.0` en la rama `feat/test-automation-playwright` (HEAD `51c24e5`).
+Esa versión **aún no está publicada**: el backlog la describe como "release 0.44.0 preparada en
+PR #34" y deja pendiente "mergear PR #34 y publicar `v0.44.0`". La última release publicada y
+verificada sigue siendo `0.43.2` (tag anotado `v0.43.2` → `27a57cf`, npm `latest` con `gitHead`
+`27a57cf`, tarball HTTP 200; ramas `development` y `main` niveladas en `ae17910`). Antes,
+`0.43.1` (PATCH test + spec, matriz offline de hosts) y `0.43.0` (tag anotado `v0.43.0` →
+`9a7220c`, run `44827344442`).
+
+El árbol ya no tiene working tree sucio de trabajo funcional: los dos changes de test automation
+están **archivados** (`2026-11-30-test-automation-skill`, `2026-11-30-remove-test-profile`) y el
+único change activo es `ancleto-vscode-extension` (diferido).
 
 ## Límites y decisiones de frontera
 
@@ -149,13 +160,13 @@ pero no archivado.
 - La memoria es **cwd-scoped**: `<cwd>/.ancleto/memory.db`.
 - El presupuesto del working-context es configuración de proyecto/entorno, no estado persistido.
 - La automatización de tests es una **skill** tool-agnostic; Playwright es una **capacidad**
-  opcional independiente del perfil.
+  opcional e independiente. No hay perfiles: el único eje de customization del installer es el host.
 - El seed técnico es un mapa, no un inventario: ver `inventory.md` y `unknowns.md`.
 
 ## Riesgos de cambio de alto nivel
 
 - `src/cli/index.js` concentra instalación, MCP, tiers, discovery, Playwright y superficies de
-  memoria: es el punto de mayor acoplamiento (6.032 líneas).
+  memoria: es el punto de mayor acoplamiento (5.983 líneas).
 - `agents/`, `commands/`, `skills/` y `templates/` son producto instalable: un cambio altera a
   todos los proyectos usuarios.
 - El contrato de persistencia de `src/core/memory/**` es sensible a migraciones y concurrencia.
@@ -163,7 +174,9 @@ pero no archivado.
   costo explícita del usuario.
 - El endurecimiento de `memory import` (0.43.0) es un **cambio de contrato**: archivos con `scope`
   no-string dejan de importar; ya está publicado.
-- El change `test-automation-skill` **no está commiteado ni archivado**: sus specs canónicas
-  (`playwright`, `test-automation`) y deltas existen en el working tree, pero no hay release.
+- **0.44.0 es breaking en la CLI**: `--profile` deja de aceptarse y el overlay de test desaparece;
+  quien automation con `--profile test` debe migrar a `/cleto-test`.
+- La spec canónica `agent-model-tiers` quedó alineada con `src/core/model-declarations.js`: ambas
+  consideran sólo `agents/*.md` y `opencode.json` como fuentes de IDs declarados (resuelto en 0.44.0).
 - Detalle: `decisions.md`; recorridos: `units/cli-install.md`, `units/discovery-engine.md`,
   `units/memory-engine.md`.

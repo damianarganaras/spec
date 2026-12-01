@@ -51,7 +51,7 @@ export function readCurrent(path) {
 }
 
 // Las declaraciones de las fuentes versionadas bajo `rootDir` las deriva el collector
-// compartido: `agents/*.md`, `profiles/*/agents/*.md` y `opencode.json`. El cálculo
+// compartido: `agents/*.md` y `opencode.json`. El cálculo
 // posterior es puro (`declaredModelIds`). Falla cerrado: si una fuente no se puede leer
 // no hay conjunto declarado confiable y el gate `--write` quedaría ciego, así que el
 // collector aborta con un mensaje con contexto en lugar de asumir cero declaraciones.
@@ -216,8 +216,8 @@ export async function main(argv = process.argv.slice(2), options = {}) {
 
   // Gate previo a toda escritura: un ID declarado que no sobrevive en el candidato
   // deja intactos tanto el reporte como el snapshot commiteado. La derivación de las
-  // fuentes vive acá adentro: el dry-run nunca depende de que `agents/`/`profiles/`
-  // sean legibles. Falla cerrado si no se pueden leer: sin ese conjunto el gate
+  // fuentes vive acá adentro: el dry-run nunca depende de que `agents/`
+  // sea legible. Falla cerrado si no se pueden leer: sin ese conjunto el gate
   // quedaría ciego.
   if (write) {
     let declaredIds

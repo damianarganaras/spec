@@ -4,8 +4,8 @@ kind: dossier
 read_when: "cómo funciona la memoria persistente, el recall BM25-first, el presupuesto configurable del working-context, la validación del import, las tools MCP, las refs y las operaciones de memoria"
 covers: [motor de memoria, tools MCP, recall BM25-first, presupuesto del working-context, validación de import, refs, secretos, export/import, gc, snapshot, merge, consolidate, curate, doctor, status, concurrencia]
 sources: ["src/core/memory/**", "src/cli/index.js", "aspec/changes/archive/2026-11-20-memory-import-scope-string/**", "aspec/changes/archive/2026-11-20-memory-working-context-budget/**", "aspec/changes/archive/2026-11-20-memory-recall-bm25-first/**", "aspec/specs/memory-engine/spec.md", "aspec/specs/memory-ops/spec.md", "aspec/specs/prompt-contracts/spec.md", "CHANGELOG.md"]
-generatedAt: 2026-11-30T23:29:49.000Z
-pluginVersion: 0.43.2
+generatedAt: 2026-12-01T00:20:45.402Z
+pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
 
@@ -18,9 +18,10 @@ con el equipo. Vive en `.ancleto/memory.db` (SQLite nativo + FTS5), no sale del 
 consume por tools MCP y por subcomandos `memory`. No es la memoria de sesión del agente: una
 entrada vive en una sola memoria (`AGENTS.md` → `memory-boundary`). El working-context derivado
 inyecta reglas y topología en cada sesión; desde 0.42.0 su tamaño es configurable y desde 0.43.0
-el import valida `scope` como string. Las releases 0.43.1 y 0.43.2 **no** cambian este motor:
-matriz de hosts (test + spec) y cierre de backlog, sin alteraciones de runtime, schema ni contrato
-de memoria.
+el import valida `scope` como string. Las releases 0.43.1, 0.43.2 y 0.44.0 **no** cambian este
+motor: matriz de hosts (test + spec), cierre de backlog y superficie de test automation, sin
+alteraciones de runtime, schema ni contrato de memoria. El breaking de 0.44.0 es de **CLI**
+(`--profile`, `profiles/`), no de persistencia.
 
 ## Recorrido relevante
 
@@ -172,6 +173,9 @@ los diagnósticos van a `stderr`. Evidencia: `src/core/memory/mcp-server.js`,
   falla.
 - **Riesgo**: el monolito `src/cli/index.js` orquesta las superficies; el engine debe seguir siendo
   el dueño de SQL e invariantes, y la CLI solo el dueño de la presentación/exit codes.
+- **Independencia de la release 0.44.0**: la eliminación del perfil `test` no toca `src/core/memory/**`
+  ni el esquema; la capacidad Playwright y la skill `cleto-test` son superficie de producto y de
+  CLI. Un binario 0.43.x lee el mismo estado persistido.
 
 ## Paths clave
 

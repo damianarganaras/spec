@@ -32,7 +32,7 @@
 - [Referencia de comandos CLI](#referencia-de-comandos-cli)
 - [Motor de memoria persistente](#motor-de-memoria-persistente)
 - [Comandos del ciclo SDD en tu IDE](#comandos-del-ciclo-sdd-en-tu-ide)
-- [Perfil de test automation](#perfil-de-test-automation)
+- [Test automation: skill `cleto-test` + Playwright](#test-automation-skill-cleto-test--playwright)
 - [Portabilidad entre máquinas](#portabilidad-entre-máquinas)
 - [Azure DevOps (opcional)](#azure-devops-opcional)
 - [Referencia: agentes y modelos por tier](#referencia-agentes-y-modelos-por-tier)

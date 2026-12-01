@@ -2,8 +2,8 @@
 node: decisions
 kind: decisions
 read_when: "reglas, contratos, riesgos, deuda y acoplamiento que condicionan cambios"
-generatedAt: 2026-11-30T23:29:49.000Z
-pluginVersion: 0.43.2
+generatedAt: 2026-12-01T00:20:45.402Z
+pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
 
@@ -26,9 +26,13 @@ skillVersion: '2.3'
   es el único punto que transforma frontmatter; ninguna otra rama del CLI lo reimplementa.
 - **Dueño único de tiers**: `src/core/tier-models.js` contiene `TIERS`, `TIER_CHAINS` y la
   resolución; el catálogo (`src/core/model-catalog.js`) es dueño del shape del snapshot.
-- **Dueño único de declaraciones de modelo**: `src/core/model-declarations.js` lee `agents/*.md`,
-  `profiles/*/agents/*.md` y `opencode.json`; el guard de tests y el refresh del catálogo lo
-  comparten.
+- **Dueño único de declaraciones de modelo**: `src/core/model-declarations.js` lee `agents/*.md`
+  y `opencode.json`; el guard de tests y el refresh del catálogo lo comparten. Desde 0.44.0 **no**
+  lee `profiles/` (el área ya no existe).
+- **Sin perfiles**: el installer no tiene eje de profile. `install`, `init`, `upgrade` e `import`
+  rechazan `--profile` (`rejectProfileFlag`, exit 1); el manifiesto y el bundle de export escriben
+  siempre `profile: 'general'`; un `.ancletorc` legado con `profile: "test"` se normaliza a
+  `general` con aviso y sin abortar.
 - **Estado de discovery puro**: `src/core/discovery-state.js` arma y serializa sin tocar el
   filesystem ni reordenar; el orden de claves es contrato de bytes persistidos.
 - **Topología**: `src/core/discovery.js` es dueño del mapa; el resto consume su resumen.
@@ -46,9 +50,10 @@ skillVersion: '2.3'
   `buildDefaultMcp` es el único productor de la entrada MCP `playwright`, y todos los caminos que
   reconstruyen MCP (`refreshCopilotMcp`, `refreshCommandCodeMcp`, `upgrade`, `import`) lo incluyen
   desde `buildDefaultMcp`.
-- **Ruteo de test automation único**: la política de viabilidad vive en el bloque
-  `LOCKED: test-automation` de `templates/AGENTS.md`; la metodología vive en la skill `cleto-test`.
-  El perfil `test` es solo un alias retrocompatible.
+- **Ruteo de test automation único**: la metodología vive **solo** en la skill `cleto-test`
+  (`skills/cleto-test/SKILL.md`) y la política transversal en el bloque `LOCKED: test-automation`
+  de `templates/AGENTS.md`. No hay camino alternativo: el perfil `test` y sus comandos
+  `cleto-test-*` se eliminaron en 0.44.0.
 - **Oráculo de la matriz de hosts**: `test/host-matrix.test.js` declara su propio mapa `HOSTS`
   (destino de assets y MCP por host) independiente del descriptor de producción
   (`AGENT_TARGETS`/`HOST_MCP_TARGETS`); una deriva del descriptor debe **fallar** la matriz, no
@@ -88,9 +93,9 @@ skillVersion: '2.3'
   por el piso estructural. `null`/`undefined` **no** son “sin tope”.
 - **`required` fail-closed**: las `criticalKeys` del proyecto se resuelven antes del corte y una
   regla requerida que no entra no se omite en silencio: falla con error diagnóstico.
-- **Sin cambio de schema en 0.42.0/0.43.x**: no se agregan columnas, índices, PRAGMAs persistentes
-  ni `ruleVersion`; la configuración y la validación se resuelven al parsear. Un binario 0.41.x
-  lee el mismo estado persistido.
+- **Sin cambio de schema en 0.42.0/0.43.x/0.44.0**: no se agregan columnas, índices, PRAGMAs
+  persistentes ni `ruleVersion`; la configuración y la validación se resuelven al parsear. Un
+  binario 0.41.x lee el mismo estado persistido.
 - **Puerta de criticidad**: si una operación supersedería una `memory_key` declarada en
   `.ancletorc` → `memory.criticalKeys`, rechaza con exit 2. El engine nunca lee `.ancletorc`.
 - **Refs**: se validan al escribir; `commit:` y `workitem:` no tienen resolvedor local. La
@@ -116,8 +121,8 @@ skillVersion: '2.3'
 - **Templates**: solo se mergean bloques `LOCKED`; el contenido local fuera de ellos se preserva.
   Un bloque mal formado no se toca.
 - **Migración legacy `openspec/`**: copia no destructiva; `openspec/` se conserva como backup.
-- **Playwright es capacidad, no perfil (change `test-automation-skill`)**: se persiste
-  `playwright: { enabled, browser }` en `.ancletorc`, independiente de `profile`. Reglas:
+- **Playwright es capacidad, no perfil (0.44.0)**: se persiste `playwright: { enabled, browser }`
+  en `.ancletorc`, ortogonal al host. Reglas:
   - el navegador válido es `chrome` (default), `firefox`, `webkit` o `msedge`; un valor inválido
     aborta con exit 1;
   - el MCP se registra como `npx -y @playwright/mcp@latest --browser <b>` y **no** agrega
@@ -126,7 +131,13 @@ skillVersion: '2.3'
     no aborta el install; `ANCLETO_SKIP_PLAYWRIGHT_INSTALL=1` la omite;
   - idempotencia: una reinstalación sin flags ni cambios no re-descarga el binario; los flags
     hacen override del manifiesto;
-  - `--no-playwright` remueve la entrada MCP huérfana porque el merge normal es no destructivo.
+  - `--no-playwright` remueve la entrada MCP huérfana porque el merge normal es no destructivo;
+  - **`--no-mcp` inhibe la capacidad**: no se pregunta nada, `installBrowser` queda en `false` y
+    `--with-playwright` se ignora con aviso (el MCP es el consumidor de la capacidad).
+- **El perfil `test` ya no existe (0.44.0, breaking)**: `--profile` falla con exit 1 y mensaje que
+  apunta a `/cleto-test`; `profiles/test/` (agents, commands, templates), `scaffoldTestspec`, el
+  overlay de tester/reviewer y los comandos `cleto-test-*` se eliminaron. La migración no es
+  destructiva: `.ancletorc` con `profile: "test"` se normaliza a `general` con aviso.
 - **Skill `cleto-test` tool-agnostic**: detecta la herramienta declarada (`.ancletorc.playwright`,
   `PRODUCT.md ## Project Commands`, `package.json`/configs) y no inventa comandos ni frameworks.
   Playwright es un adapter soportado (usa su MCP cuando está habilitado); Selenium, Cypress u otra
@@ -134,10 +145,9 @@ skillVersion: '2.3'
 - **Política de planificación E2E**: `propose`/`spec-writer` agregan tareas de test E2E a
   `tasks.md` solo si (1) hay herramienta de test declarada, (2) el change afecta comportamiento
   web visible y (3) la app es arrancable con un comando declarado; si no, registran
-  `E2E no viable: <motivo>`.
-- **Perfil `test` deprecado**: sigue funcionando como alias retrocompatible (tester/reviewer
-  ampliados + `cleto-test-*`), pero la metodología vive en la skill. Su eliminación queda para un
-  change de seguimiento.
+  `E2E no viable: <motivo>`. La política vive en `templates/AGENTS.md` → `LOCKED: test-automation`
+  y se lee desde `skills/ancleto-propose/SKILL.md`, `agents/spec-writer.md`,
+  `commands/cleto-apply.md` y `commands/cleto-verify.md`.
 - **Matriz de ciclo de vida (0.43.1)**: para los 8 hosts declarados, `init`, `install`, `update`,
   `upgrade` e `import --repair` (sin bundle) deben respetar el destino nativo por asset, la
   cobertura soportada, el destino MCP del host, la idempotencia/no destrucción y la preservación de
@@ -150,6 +160,8 @@ skillVersion: '2.3'
 - **Impacto**: el estado compara hashes por área; el bump de `version` de `package.json` se
   neutraliza con un centinela para no contar como cambio de contenido. `CHANGELOG.md` sí es un
   área raíz observable. `.ancletorc` también aparece como área raíz aunque sea local/gitignored.
+- **Eliminación de un área raíz es impacto material**: quitar `profiles/` produce
+  `materialReasons: ["area raiz eliminada: profiles"]` y fuerza regeneración completa.
 - **Rutas efímeras**: `.ancleto/**` y `.discovery-map.json` no participan de la frescura; el
   propio `outputDir` del seed se omite del walk.
 - **Fail-closed en tests**: si el manifiesto `test/affected-tests.json` no cubre el universo o hay
@@ -164,7 +176,7 @@ skillVersion: '2.3'
 
 | Riesgo | Impacto | Mitigación / evidencia |
 | --- | --- | --- |
-| `src/cli/index.js` es un monolito de 6.032 líneas | Alto acoplamiento entre instalación, MCP, tiers, discovery, Playwright y memoria | Dueños por módulo en `src/core/**`; cambios acotados por subcomando |
+| `src/cli/index.js` es un monolito de 5.983 líneas | Alto acoplamiento entre instalación, MCP, tiers, discovery, Playwright y memoria | Dueños por módulo en `src/core/**`; cambios acotados por subcomando |
 | Superficie instalable duplicada por host | Un cambio en `agents/`/`commands/`/`skills/` afecta a todos los hosts | Adaptador único + matriz offline de hosts + `check` de frontmatter/huérfanos |
 | Migraciones de SQLite | Riesgo de pérdida de datos o bloqueo | Migración aditiva guardada, transacciones y `doctor` |
 | Refresco manual del catálogo | IDs declarados pueden faltar en el snapshot | Guard de integridad con quinta fuente (`opencode.json`) |
@@ -176,21 +188,33 @@ skillVersion: '2.3'
 | Endurecimiento del import (0.43.0) | Archivos con `scope` numérico/objeto/vacío que antes importaban ahora se rechazan enteros | Cambio de contrato **intencional**; sin schema ni migración; publicado |
 | Descarga del navegador Playwright (~100–300 MB) | Costo de red/tiempo en `install`/`init` | Opt-in explícito, `ANCLETO_SKIP_PLAYWRIGHT_INSTALL`, fail-soft que no aborta |
 | MCP `@playwright/mcp@latest` sin pin | Deriva de versión del MCP | Consistente con el MCP de Azure; pin futuro anotado |
-| Perfil `test` deprecado pero activo | Divergencia entre la skill y el overlay legado | La skill es el dueño único de la metodología; el perfil queda como alias |
-| Change `test-automation-skill` sin commitear ni archivar | Un consumidor puede asumir que el paquete instalable ya lo incluye | `git status`; todas las tasks `[x]` pero sin release; ver `unknowns.md` |
+| **Ruptura de CLI en 0.44.0** | Proyectos que invocaban `--profile test` fallan con exit 1 | Mensaje que apunta a `/cleto-test`; migración de `.ancletorc` no destructiva; documentado como breaking en `CHANGELOG.md` |
+| **Deriva spec ↔ código tras eliminar `profiles/`** | `agent-model-tiers` declaraba `profiles/*/agents/*.md` como fuente de IDs, pero el collector ya no lee `profiles/` | **Resuelto en 0.44.0**: la spec se alineó al collector (`agents/*.md` + `opencode.json`) |
+| 0.44.0 sin publicar | El paquete npm `latest` sigue siendo 0.43.2: la capacidad Playwright y la skill `cleto-test` no llegan a los usuarios hasta publicar `v0.44.0` | Release preparada en PR #34; pendiente mergear + tag + publish |
 | Matriz de hosts como verificación principal del ruteo | No prueba hosts reales, binarios de host ni red | Es una matriz de contrato de archivos/MCP; límites en `unknowns.md` |
 | Secretos en configuración | Fuga en docs o bundles | Nombrar variable/archivo y omitir valor; rechazo en memoria |
 | Dependencia de `version` en `package.json` | Un bump no debe invalidar el seed | Centinela byte-preserving en `hashSources` |
 
-## Decisiones recientes relevantes (0.41.x–working tree)
+## Decisiones recientes relevantes (0.41.x–0.44.0)
 
-- **Working tree — `cleto-test` como skill y Playwright como capacidad (change
-  `test-automation-skill`)**: la automatización se separa en tres capas: (1) capacidad Playwright
-  opcional por proyecto (`playwright: {enabled,browser}` en `.ancletorc`, MCP por `npx`, binario
-  fail-soft), (2) política tool-agnostic en `LOCKED: test-automation` de `templates/AGENTS.md`, y
-  (3) skill `cleto-test` con fases `plan`/`generate`/`heal`/`coverage`. El perfil `test` queda
-  deprecado. Specs canónicas `playwright` y `test-automation`; deltas en
-  `aspec/changes/test-automation-skill/specs/`. Todas las tasks `[x]`; **sin commit ni archive**.
+- **0.44.0 — eliminar el perfil `test` (breaking)**: se borran `--profile`, `profiles/test/`,
+  `scaffoldTestspec`, el overlay de tester/reviewer y los comandos `cleto-test-*`; `cleto-test`
+  queda como único camino de automatización de tests. `.ancletorc` con `profile: "test"` se
+  normaliza a `general` con aviso; `--profile` falla con exit 1 y mensaje que apunta a
+  `/cleto-test`; `--no-mcp` ya no habilita Playwright. Se elimina la spec `test-profile` y se
+  retiran referencias al perfil de `agent-model-tiers`, `skill-frontmatter-adapters` y
+  `project-portability`. Decisión promovida: `remove-test-profile-complete`. Change archivado en
+  `aspec/changes/archive/2026-11-30-remove-test-profile/`. Release **preparada en PR #34, sin
+  publicar**.
+- **0.44.0 — capacidad Playwright + skill `cleto-test`**: la automatización se separa en tres
+  capas: (1) capacidad Playwright opcional por proyecto (`playwright: {enabled,browser}` en
+  `.ancletorc`, MCP por `npx`, binario fail-soft), (2) política tool-agnostic en
+  `LOCKED: test-automation` de `templates/AGENTS.md`, y (3) skill `cleto-test` con fases
+  `plan`/`generate`/`heal`/`coverage`. Decisiones promovidas:
+  `test-automation-skill-not-profile`, `playwright-capability-independent`,
+  `playwright-mcp-npx-no-project-deps`, `test-viability-policy`. Specs canónicas `playwright` y
+  `test-automation`. Change archivado en
+  `aspec/changes/archive/2026-11-30-test-automation-skill/`.
 - **0.43.2 — PATCH de cierre**: sin cambios de runtime, comandos ni flags. Cierra el backlog
   (CH-09c/CH-09d evaluados el 2026-11-21 y no disparados: drift=0; 957 refs / ~230 ms),
   regenera el technical seed y hace housekeeping. Publicada: tag anotado `v0.43.2` → `27a57cf`,
@@ -202,8 +226,6 @@ skillVersion: '2.3'
   `aspec/specs/agent-install-routing/spec.md`.
 - **CH-00 baseline (2026-11-20/21)**: `docs/baseline/CH-00-2026-11-20.md` captura un baseline
   read-only de conformidad y métricas antes de las optimizaciones de hosts; no modifica runtime.
-- **CH-07 trigger (2026-11-21)**: gate read-only para el A/B de prefijos/caché/modelos con
-  criterio `not-supported` antes que extrapolar métricas de host. No implementa el A/B.
 - **0.43.0 — `scope` string en el import**: el validador compartido rechaza `scope` no-string o
   vacío, elimina la coerción de SQLite (afinidad TEXT) y hace coincidir la predicción del dry-run
   con el efecto real. Change archivado en
@@ -216,9 +238,6 @@ skillVersion: '2.3'
 - **0.41.0**: el recall de `searchMemory` pasa a **BM25-first**. Medido con spike sobre 53 rules,
   37 queries y 98 pares: nDCG@5 0.656 → 0.843 y MRR@5 0.633 → 0.923. Change archivado en
   `aspec/changes/archive/2026-11-20-memory-recall-bm25-first/`.
-- **0.40.1**: el guard de integridad de IDs suma `opencode.json` como quinta fuente declarada y
-  comparte el collector `src/core/model-declarations.js` con `refresh-model-catalog --write`.
-- **0.40.0**: `ancleto judge` es un adaptador **advisory**, read-only y opt-in a `jev-spec`; no es
-  gate de archive ni de conformidad (`src/core/judge.js`).
-- **Compatibilidad declarada**: ningún cambio de 0.40.x–0.43.2 toca schema, PRAGMAs persistentes ni
-  `ruleVersion`; un binario `0.40.x`/`0.41.x`/`0.42.x` lee el mismo estado persistido.
+- **Compatibilidad declarada**: ningún cambio de 0.40.x–0.44.0 toca schema, PRAGMAs persistentes
+  ni `ruleVersion`; un binario `0.40.x`/`0.41.x`/`0.42.x` lee el mismo estado persistido. El
+  breaking de 0.44.0 es **de superficie de CLI**, no de persistencia.

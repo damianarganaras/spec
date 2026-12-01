@@ -237,7 +237,7 @@ existente.
 
 Cuando el snapshot cargado es válido, `ancleto check` SHALL emitir además, como máximo una vez por
 ejecución, un aviso advisory no bloqueante si hay IDs declarados en `TIERS`, `TIER_CHAINS`,
-`agents/*.md` o `profiles/*/agents/*.md` que no figuren en el snapshot. El aviso SHALL listar los IDs
+`agents/*.md` que no figuren en el snapshot. El aviso SHALL listar los IDs
 y su origen y SHALL referir el refresco al repositorio fuente. El texto del aviso SHALL ser
 distinguible del warning de deriva por `model:` del mirror.
 
@@ -261,8 +261,8 @@ advisory NO SHALL alterar `tierCandidates`, la lógica de `frontmatter diverge` 
 
 #### Scenario: Un ID declarado ausente produce un único aviso advisory
 
-- **WHEN** el snapshot es válido y `TIERS`, `TIER_CHAINS`, `agents/*.md` o
-  `profiles/*/agents/*.md` declaran un ID que no figura en él
+- **WHEN** el snapshot es válido y `TIERS`, `TIER_CHAINS`, `agents/*.md` u `opencode.json`
+  declaran un ID que no figura en él
 - **THEN** `check` emite como máximo un aviso advisory por ejecución
 - **AND** el aviso lista el ID y su origen
 - **AND** el exit code es 0 y el conjunto de aceptación del oráculo no cambia
@@ -392,7 +392,7 @@ requirement "Integridad de los IDs declarados contra el snapshot" y NO SHALL ree
 
 #### Scenario: Un ID inexistente rompe el guard
 
-- **WHEN** `TIERS`, `agents/*.md`, `profiles/*/agents/*.md` u `opencode.json` declaran un
+- **WHEN** `TIERS`, `agents/*.md` u `opencode.json` declaran un
   identificador que no figura en el snapshot
 - **THEN** el guard falla nombrando el identificador y su archivo de origen
 
@@ -782,7 +782,7 @@ _Testeable con `test/agent-model-coherence.test.js`: importa los símbolos desde
 El sistema SHALL verificar que todo identificador de modelo declarado en el repositorio exista en el
 snapshot de catálogo verificado. Las declaraciones SHALL derivarse de `TIERS` (todos los tiers y
 agentes), `TIER_CHAINS` (todos los candidatos de todas las cadenas), `agents/*.md`,
-`profiles/*/agents/*.md` (líneas `model:`) y `opencode.json` (`agent.<nombre>.model`), excluyendo el
+`agents/*.md` (líneas `model:`) y `opencode.json` (`agent.<nombre>.model`), excluyendo el
 valor `inherit`. `opencode.json` SHALL considerarse una fuente versionada del repositorio y NO SHALL
 tratarse como parte de los archivos que publica el paquete.
 
@@ -803,7 +803,7 @@ Los helpers de cálculo SHALL ser puros y SHALL vivir en el módulo dueño de su
 
 La lectura de las fuentes versionadas para el guard y la pre-validación de `--write` SHALL estar
 centralizada en un único collector de E/S, `readModelDeclarations({ rootDir })`, que devuelve
-entradas `{ id, source }` para `agents/*.md`, `profiles/*/agents/*.md` y `opencode.json`
+entradas `{ id, source }` para `agents/*.md` y `opencode.json`
 (`opencode.json#agent.<nombre>.model`). El collector NO
 SHALL hacer red, NO SHALL ejecutar procesos y NO SHALL leer `.opencode/**` ni `.ancletorc`. El guard
 de tests y la pre-validación de `--write`, cuando deriva las declaraciones, SHALL usar ese collector
@@ -813,7 +813,7 @@ SHALL fallar con un mensaje que nombre la fuente.
 La suite SHALL incluir el guard de tests que derive con `declaredModelIds` y compare con
 `missingModelIdsInCatalog`, sin un helper local de declaraciones duplicado, y que falle cuando un ID
 declarado no figure en el snapshot. El guard SHALL cubrir las cinco fuentes: los tres tiers de
-`TIERS`, todos los candidatos de `TIER_CHAINS`, `agents/*.md`, `profiles/*/agents/*.md` y
+`TIERS`, todos los candidatos de `TIER_CHAINS`, `agents/*.md` y
 `opencode.json`. `opencode.json` SHALL evaluarse en un grupo propio derivado con `declaredModelIds`
 restringido a sus entradas, para que la deduplicación no oculte su origen. El mensaje de fallo SHALL
 nombrar el ID y su origen. El guard SHALL leer sólo archivos versionados, NO SHALL ejecutar
@@ -827,7 +827,7 @@ existente SHALL continuar.
 
 `main(argv, options)` del script SHALL aceptar `declaredIds` y `rootDir` inyectables. Con
 `declaredIds` provisto, NO SHALL leer archivos para derivar declaraciones; sin él, SHALL derivarlas
-de `TIERS`/`TIER_CHAINS` y de `agents/*.md`, `profiles/*/agents/*.md` y `opencode.json` bajo
+de `TIERS`/`TIER_CHAINS` y de `agents/*.md` y `opencode.json` bajo
 `rootDir`.
 
 El guard de contenido SHALL afirmar que `src/core/model-catalog.js` y `src/core/tier-models.js` no
@@ -842,7 +842,7 @@ script lo cargue de forma transitiva.
 
 #### Scenario: Un ID inexistente rompe el guard
 
-- **WHEN** `TIERS`, `TIER_CHAINS`, `agents/*.md`, `profiles/*/agents/*.md` u `opencode.json` declaran
+- **WHEN** `TIERS`, `TIER_CHAINS`, `agents/*.md` u `opencode.json` declaran
   un identificador que no figura en el snapshot
 - **THEN** el guard falla nombrando el identificador y su archivo de origen
 
@@ -852,7 +852,7 @@ real y se afirma que la validación lo reporta como ausente; el snapshot commite
 #### Scenario: Un ID declarado ausente bloquea `--write`
 
 - **WHEN** el snapshot candidato no contiene un ID declarado en `TIERS`, `TIER_CHAINS`,
-  `agents/*.md`, `profiles/*/agents/*.md` u `opencode.json` y se ejecuta el script con `--write`
+  `agents/*.md` u `opencode.json` y se ejecuta el script con `--write`
 - **THEN** el script sale con exit code 1
 - **AND** nombra el ID ausente y su origen
 - **AND** no reemplaza el snapshot commiteado ni escribe el reporte candidato
@@ -877,7 +877,7 @@ real y se afirma que la validación lo reporta como ausente; el snapshot commite
 - **WHEN** se ejecuta el guard de integridad
 - **THEN** deriva las declaraciones con `declaredModelIds` y las compara con `missingModelIdsInCatalog`
 - **AND** verifica los IDs de los tres tiers de `TIERS` y todos los candidatos de `TIER_CHAINS`
-- **AND** verifica los `model:` de `agents/*.md` y de `profiles/*/agents/*.md`
+- **AND** verifica los `model:` de `agents/*.md`
 - **AND** verifica los `agent.<nombre>.model` de `opencode.json`
 - **AND** exige que `opencode.json` aporte al menos una declaración, para que la cobertura no sea
   vacía
@@ -896,7 +896,7 @@ real y se afirma que la validación lo reporta como ausente; el snapshot commite
 #### Scenario: El collector del guard y `--write` es único
 
 - **WHEN** se revisan el guard de tests y la pre-validación de `--write`
-- **THEN** ambos reutilizan el mismo collector de `agents/*.md`, `profiles/*/agents/*.md` y
+- **THEN** ambos reutilizan el mismo collector de `agents/*.md` y
   `opencode.json`
 - **AND** ambos fallan cerrado si una fuente requerida no se puede leer
 - **AND** el collector no usa red, no ejecuta procesos y no lee `.opencode/**` ni `.ancletorc`

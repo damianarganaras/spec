@@ -2,8 +2,8 @@
 node: setup
 kind: setup
 read_when: "preparar el entorno o ejecutar los comandos principales"
-generatedAt: 2026-11-30T23:29:49.000Z
-pluginVersion: 0.43.2
+generatedAt: 2026-12-01T00:20:45.402Z
+pluginVersion: 0.44.0
 skillVersion: '2.3'
 ---
 
@@ -31,6 +31,7 @@ skillVersion: '2.3'
 | Matriz de hosts (offline) | `node --test test/host-matrix.test.js` (incluida en `npm test`) | `test/host-matrix.test.js` |
 | CLI local | `node src/cli/index.js <comando>` | `PRODUCT.md` |
 | CLI instalada | `ancleto <comando>` o `aspec <comando>` | `package.json` → `bin` |
+| Estado del seed | `node src/cli/index.js discovery --check` | `src/cli/index.js` |
 | Refrescar catálogo de modelos | `node scripts/refresh-model-catalog.mjs` | `scripts/refresh-model-catalog.mjs` |
 | Publicar (CI) | tag `v*` → `npm ci` + lint + tests + `npm publish` | `.github/workflows/publish.yml` |
 
@@ -46,7 +47,7 @@ PATH puede estar rezagado respecto del código local.
 `init`, `install`, `update`, `upgrade`, `discovery`, `mcp`, `memory`, `specs`, `stats`,
 `projects`, `check`, `doctor`, `judge`, `list` (`PRODUCT.md`, `src/cli/index.js`).
 
-### Flags de Playwright (change `test-automation-skill`, working tree)
+### Flags de Playwright (0.44.0)
 
 | Flag | Efecto |
 | --- | --- |
@@ -55,8 +56,17 @@ PATH puede estar rezagado respecto del código local.
 | `--playwright-browser <b>` | `chrome` (default), `firefox`, `webkit` o `msedge`; un valor inválido aborta con exit 1 |
 
 En TTY sin flag ni `playwright` persistido, `install`/`init` preguntan si habilitar y el navegador.
-En re-instalación sin cambios no se re-descarga el binario. Evidencia: `src/cli/index.js`
-(`scanPlaywrightFlag`, `resolvePlaywrightConfig`, `installPlaywrightBrowser`).
+En re-instalación sin cambios no se re-descarga el binario. Con `--no-mcp` no se pregunta nada y
+`--with-playwright` se ignora con aviso (la capacidad depende de su MCP). Evidencia:
+`src/cli/index.js` (`scanPlaywrightFlag`, `resolvePlaywrightConfig`, `installPlaywrightBrowser`).
+
+### Flag retirado: `--profile` (0.44.0)
+
+`--profile` **ya no existe**. `install`, `init`, `upgrade` e `import` lo rechazan con exit 1 y el
+mensaje `ancleto: --profile ya no existe; la automatizacion de tests vive en la skill cleto-test
+(usá /cleto-test)`. Un `.ancletorc` legado con `profile: "test"` no rompe la corrida: se avisa y se
+normaliza a `general`; todo manifiesto nuevo se escribe con `profile: 'general'`. Evidencia:
+`src/cli/index.js` (`rejectProfileFlag`), `aspec/changes/archive/2026-11-30-remove-test-profile/`.
 
 ### Superficies de memoria
 
@@ -129,8 +139,9 @@ abrir (y crear) la base. Evidencia: `src/core/memory/engine.js` (`validateImport
 - **Tiers**: `normal`, `minimo`, `gratis`; se persisten en el manifiesto y se aplican solo a los
   mirrors de `opencode` (los demás hosts eliminan o heredan `model:`).
 - **Plantillas**: los bloques `LOCKED` de `AGENTS.md`/`PRODUCT.md` se mergean; el resto del
-  contenido local se preserva. El cambio `test-automation-skill` agrega el bloque
-  `LOCKED: test-automation`.
+  contenido local se preserva. `templates/AGENTS.md` incluye el bloque `LOCKED: test-automation`.
+- **Sin perfiles**: el installer no tiene eje de profile; `profile: 'general'` se escribe siempre
+  en el manifiesto y el bundle de export.
 - **Memoria**: reglas y decisiones del proyecto van a `.ancleto/memory.db`; notas de sesión del
   agente no se mezclan (ver `AGENTS.md`).
 - **Recall**: `searchMemory` ordena `required` → BM25 → anclaje → scope → `memory_key`; el
@@ -144,5 +155,6 @@ abrir (y crear) la base. Evidencia: `src/core/memory/engine.js` (`validateImport
   Commands`; lo no declarado se omite y se registra.
 - **Secretos**: nunca copiar valores de `.ancletorc`, `opencode.json`, CI o Azure; nombrar la
   variable o el archivo y omitir el valor.
-- **Release**: `0.43.2` está publicada y verificada (tag anotado `v0.43.2` → `27a57cf`, npm
-  `latest`, tarball HTTP 200); ramas niveladas en `ae17910`.
+- **Release**: la última publicada es `0.43.2` (tag anotado `v0.43.2` → `27a57cf`, npm `latest`,
+  tarball HTTP 200). `0.44.0` está **preparada en PR #34 y sin publicar**: publicar exige
+  mergear a `main`, pushear el tag `v0.44.0` y dejar correr el workflow.

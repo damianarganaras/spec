@@ -33,15 +33,15 @@
 
 ## 3. Guard de regresión
 
-- [ ] 3.1 Crear `test/publish-workflow.test.js` que lea `.github/workflows/publish.yml` y afirme:
+- [x] 3.1 Crear `test/publish-workflow.test.js` que lea `.github/workflows/publish.yml` y afirme:
   `permissions` con `contents: write` e `id-token: write`; `setup-node@v5` con `node-version: 24`,
   `package-manager-cache: false` y sin `registry-url`; el paso de publicación sin
   `NODE_AUTH_TOKEN` ni `secrets.NPM_TOKEN`; el guard `npm view` y `npm publish --access public`
   presentes.
-- [ ] 3.2 En el mismo test, afirmar que `docs/technical-discovery/setup.md` e
+- [x] 3.2 En el mismo test, afirmar que `docs/technical-discovery/setup.md` e
   `integrations.md` mencionan Trusted Publishing/OIDC y no declaran `NODE_AUTH_TOKEN` como
   credencial de publicación.
-- [ ] 3.3 Declarar `test/publish-workflow.test.js` en `test/affected-tests.json` con un coupling
+- [x] 3.3 Declarar `test/publish-workflow.test.js` en `test/affected-tests.json` con un coupling
   cuyos triggers sean `.github/workflows/publish.yml`,
   `docs/technical-discovery/setup.md` y `docs/technical-discovery/integrations.md`. El test no
   tiene arista de import a `src/`, así que el manifiesto es su única vía de selección y el guard de
@@ -49,12 +49,12 @@
 
 ## 4. Validación
 
-- [ ] 4.1 Ejecutar `npm run lint` → sin errores.
-- [ ] 4.2 Ejecutar
+- [x] 4.1 Ejecutar `npm run lint` → sin errores.
+- [x] 4.2 Ejecutar
   `node --test test/publish-workflow.test.js test/linter-config.test.js test/test-selection.test.js`
   → verde.
-- [ ] 4.3 Ejecutar la suite declarada `npm test` → verde.
-- [ ] 4.4 Ejecutar `node src/cli/index.js specs check --change npm-trusted-publishing-oidc` →
+- [x] 4.3 Ejecutar la suite declarada `npm test` → verde.
+- [x] 4.4 Ejecutar `node src/cli/index.js specs check --change npm-trusted-publishing-oidc` →
   canónico (exit 0).
 - [ ] 4.5 Review SDD con `@reviewer` sobre el diff del change; resolver los hallazgos antes de
   pushear.

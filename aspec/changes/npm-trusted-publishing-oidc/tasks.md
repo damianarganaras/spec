@@ -56,22 +56,22 @@
 - [x] 4.3 Ejecutar la suite declarada `npm test` → verde.
 - [x] 4.4 Ejecutar `node src/cli/index.js specs check --change npm-trusted-publishing-oidc` →
   canónico (exit 0).
-- [ ] 4.5 Review SDD con `@reviewer` sobre el diff del change; resolver los hallazgos antes de
+- [x] 4.5 Review SDD con `@reviewer` sobre el diff del change; resolver los hallazgos antes de
   pushear.
 
 ## 5. Cierre de rama y PR
 
-- [ ] 5.1 Crear los commits convencionales en `chore/npm-trusted-publishing-oidc` (por ejemplo
+- [x] 5.1 Crear los commits convencionales en `chore/npm-trusted-publishing-oidc` (por ejemplo
   `chore(ci): publicar con Trusted Publishing OIDC`), sin `git add -A`.
-- [ ] 5.2 Pushear la rama y abrir el PR contra `main` con el alcance y los gates corridos.
-- [ ] 5.3 Mergear a `main` tras el review; el merge no dispara `publish.yml` (solo tags `v*` y
+- [x] 5.2 Pushear la rama y abrir el PR contra `main` con el alcance y los gates corridos.
+- [x] 5.3 Mergear a `main` tras el review; el merge no dispara `publish.yml` (solo tags `v*` y
   `workflow_dispatch`).
-- [ ] 5.4 Confirmar que no se ejecutó ninguna acción prohibida: sin bump de `package.json`, sin tag
+- [x] 5.4 Confirmar que no se ejecutó ninguna acción prohibida: sin bump de `package.json`, sin tag
   `v*`, sin `gh workflow run publish.yml`, sin tocar el secreto `NPM_TOKEN` y sin cambios JEV.
 
 ## 6. Cierre aspec
 
-- [ ] 6.1 Actualizar `aspec/backlog.md` con lo hecho, lo descartado y lo pendiente, incluida la
+- [x] 6.1 Actualizar `aspec/backlog.md` con lo hecho, lo descartado y lo pendiente, incluida la
   verificación del handshake OIDC real en el próximo release con tag.
-- [ ] 6.2 Archivar el change con `/cleto-archive` para sincronizar el delta a
+- [x] 6.2 Archivar el change con `/cleto-archive` para sincronizar el delta a
   `aspec/specs/npm-publishing/spec.md` y chequear la frescura del seed.

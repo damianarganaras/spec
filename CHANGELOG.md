@@ -2,6 +2,20 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.44.1] - 2026-12-14
+
+### Changed
+- **Publicación en npm vía Trusted Publishing (OIDC)**: `.github/workflows/publish.yml` deja de usar `NPM_TOKEN`/`NODE_AUTH_TOKEN` y `registry-url`; publica con el token OIDC de GitHub Actions (`id-token: write`) y *provenance* automático de npm. El workflow resuelve el tag, valida con `lint` y tests, omite la publicación si la versión ya existe y crea el GitHub Release con el tag anotado.
+
+### Tests
+- **Guard `test/publish-workflow.test.js`**: cubre la configuración OIDC del workflow de publicación y evita regresiones al secreto o al `registry-url`.
+
+### Docs
+- **Documentación técnica actualizada** (`docs/technical-discovery/integrations.md` y `setup.md`): describe la publicación con OIDC trusted publishing en lugar del token de npm.
+
+### Notas
+- Change archivado: `aspec/changes/archive/2026-12-14-npm-trusted-publishing-oidc/` (PR #37).
+
 ## [0.44.0] - 2026-11-30
 
 ### Added

@@ -63,8 +63,8 @@
 
 - [x] 5.1 Crear los commits convencionales en `chore/npm-trusted-publishing-oidc` (por ejemplo
   `chore(ci): publicar con Trusted Publishing OIDC`), sin `git add -A`.
-- [x] 5.2 Pushear la rama y abrir el PR contra `main` con el alcance y los gates corridos.
-- [x] 5.3 Mergear a `main` tras el review; el merge no dispara `publish.yml` (solo tags `v*` y
+- [ ] 5.2 Pushear la rama y abrir el PR contra `main` con el alcance y los gates corridos.
+- [ ] 5.3 Mergear a `main` tras el review; el merge no dispara `publish.yml` (solo tags `v*` y
   `workflow_dispatch`).
 - [x] 5.4 Confirmar que no se ejecutó ninguna acción prohibida: sin bump de `package.json`, sin tag
   `v*`, sin `gh workflow run publish.yml`, sin tocar el secreto `NPM_TOKEN` y sin cambios JEV.

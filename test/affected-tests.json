@@ -130,6 +130,15 @@
       ],
       "tests": ["test/linter-config.test.js"],
       "reason": "linter-config reads the flat config, package.json, PRODUCT.md, the publish workflow and scans src/test as text"
+    },
+    {
+      "trigger": [
+        ".github/workflows/publish.yml",
+        "docs/technical-discovery/setup.md",
+        "docs/technical-discovery/integrations.md"
+      ],
+      "tests": ["test/publish-workflow.test.js"],
+      "reason": "publish-workflow reads the publish workflow and the two technical-discovery docs as text without importing them"
     }
   ]
 }

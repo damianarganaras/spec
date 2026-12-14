@@ -119,7 +119,7 @@ que el núcleo de la CLI funcione.
   `27a57cf`; tarball HTTP 200; ramas `development` y `main` niveladas en `ae17910`. Antes, `0.43.1`
   (matriz de hosts), `0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run `44827344442` `success`) y
   `0.42.0` (tag `v0.42.0` → `c6319c8`, run `44808502480`).
-- Variables: `NODE_AUTH_TOKEN` y `GITHUB_TOKEN`/`GH_TOKEN`; valores omitidos.
+- Autenticación: publicación con Trusted Publishing (OIDC), sin token de npm ni credenciales de larga vida; `GITHUB_TOKEN`/`GH_TOKEN` para crear el Release. `actions/setup-node@v5` no fija `registry-url` (evita romper el handshake OIDC); valores omitidos.
 - Evidencia: `.github/workflows/publish.yml`, `package.json`, `CHANGELOG.md`, `aspec/backlog.md`.
 
 ## Hosts de agentes

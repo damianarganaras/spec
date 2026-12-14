@@ -33,7 +33,7 @@ skillVersion: '2.3'
 | CLI instalada | `ancleto <comando>` o `aspec <comando>` | `package.json` → `bin` |
 | Estado del seed | `node src/cli/index.js discovery --check` | `src/cli/index.js` |
 | Refrescar catálogo de modelos | `node scripts/refresh-model-catalog.mjs` | `scripts/refresh-model-catalog.mjs` |
-| Publicar (CI) | tag `v*` → `npm ci` + lint + tests + `npm publish` | `.github/workflows/publish.yml` |
+| Publicar (CI) | tag `v*` → `npm ci` + lint + tests + `npm publish` con Trusted Publishing (OIDC), sin token de npm | `.github/workflows/publish.yml` |
 
 Regla del repositorio: **toda corrida de CLI usa `node src/cli/index.js ...`**. El binario del
 PATH puede estar rezagado respecto del código local.
@@ -96,7 +96,6 @@ Solo se nombran; **los valores se omiten**.
 | `ANCLETO_SKIP_PLAYWRIGHT_INSTALL` | `1` omite la descarga del binario del navegador (tests/entornos sin red) | `src/cli/index.js` |
 | `ANCLETO_MODEL_CATALOG` | Ruta alternativa al snapshot de catálogo (seam de test/manual) | `src/core/tier-models.js` |
 | `ANCLETO_PROJECTS_FILE` | Ruta alternativa al registro global de proyectos | `src/cli/index.js` |
-| `NODE_AUTH_TOKEN` | Token de publicación npm en CI | `.github/workflows/publish.yml` |
 | `GITHUB_TOKEN` / `GH_TOKEN` | Creación del Release en CI | `.github/workflows/publish.yml` |
 | `NO_COLOR` | Desactiva color en la salida | `src/cli/index.js` |
 

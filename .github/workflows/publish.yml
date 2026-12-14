@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   publish:
@@ -21,7 +22,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
       - name: Resolve tag
@@ -47,10 +47,9 @@ jobs:
           if npm view "@ancleto/spec@${PKG_VERSION}" version >/dev/null 2>&1; then
             echo "ya publicado: ${PKG_VERSION} — se omite npm publish"
           else
+            npm --version
             npm publish --access public
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Create GitHub Release (skipped if it already exists)
         env:

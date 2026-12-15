@@ -123,6 +123,7 @@ Permitidos para este change:
 - `test/cli.test.js`
 - `test/support/cli.js` (reutilización; cambios mínimos si hiciera falta)
 - `test/memory-engine.test.js`
+- `test/mcp.test.js` (sólo la aserción acoplada al render compacto del working-context)
 - `test/working-context.test.js`
 - `test/repair-refs.test.js`
 - `test/content-guards.test.js` (sólo el guard puntual acoplado, si aplica)

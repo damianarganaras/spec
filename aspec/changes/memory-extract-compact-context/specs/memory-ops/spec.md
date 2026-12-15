@@ -60,11 +60,12 @@ del engine de memoria sin reimplementar su lógica. El subcomando SHALL aceptar:
 `ancleto memory record <memory_key> --type <rule|decision> --content <texto> [--justification <texto>]
 [--scope <project|feature|task>] [--json]`.
 
-`recordNode` SHALL ejecutarse con procedencia de runtime `source: "cli:record"`. La validación
-fail-closed de refs del camino único de escritura SHALL aplicar sin excepciones: si el `content`
-declara una ref que viola las reglas de escritura, el comando SHALL rechazar la escritura con exit
-code distinto de cero y un mensaje que nombre la `memory_key` y la ref ofensora, sin persistir el
-nodo.
+`recordNode` SHALL ejecutarse con procedencia de runtime `source: "cli:record"`, que habilita la
+ausencia de bloque `refs:` en el `content` (`allowMissingRefs`), de modo que un nodo sin `refs:`
+se persiste. Cuando el `content` sí declara un bloque `refs:`, la validación fail-closed de refs
+del camino único de escritura SHALL seguir aplicando sin excepciones: si el `content` declara una
+ref que viola las reglas de escritura, el comando SHALL rechazar la escritura con exit code
+distinto de cero y un mensaje que nombre la `memory_key` y la ref ofensora, sin persistir el nodo.
 
 Si faltan `memory_key`, `--type` o `--content`, o el tipo/scope no es válido, el comando SHALL salir
 con código distinto de cero indicando el requisito faltante, sin crear la base ni escribir nodos.

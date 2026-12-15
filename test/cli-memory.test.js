@@ -2,9 +2,11 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { createMemoryEngine } from '../src/core/memory/engine.js'
+import { planTestSelection } from '../src/core/test-selection.js'
 import { run, withDir } from './support/cli.js'
 
 describe('CLI memory context día-cero (token-budget)', () => {
@@ -1061,16 +1063,18 @@ describe('CLI memory search / memory record y read-only', () => {
   })
 
   it('record sin flags faltantes o con tipo/scope invalido sale != 0 sin crear la base', () => {
-    for (const args of [
-      ['memory', 'record'],
-      ['memory', 'record', 'k', '--type', 'rule'],
-      ['memory', 'record', 'k', '--content', 'texto'],
-      ['memory', 'record', 'k', '--type', 'otro', '--content', 'texto'],
-      ['memory', 'record', 'k', '--type', 'rule', '--content', 'texto', '--scope', 'invalido']
+    for (const { args, error } of [
+      { args: ['memory', 'record'], error: /falta memory_key/ },
+      { args: ['memory', 'record', 'k', '--type', 'rule'], error: /falta --content/ },
+      { args: ['memory', 'record', 'k', '--content', 'texto'], error: /--type faltante o invalido/ },
+      { args: ['memory', 'record', 'k', '--type', 'otro', '--content', 'texto'], error: /--type faltante o invalido/ },
+      { args: ['memory', 'record', 'k', '--type', 'rule', '--content', 'texto', '--scope', 'invalido'], error: /--scope invalido/ },
+      { args: ['memory', 'record', 'k', '--type', 'rule', '--content', 'texto', '--scope'], error: /falta valor para --scope/ }
     ]) {
       withDir((dir) => {
         const r = run(args, dir)
         assert.notEqual(r.status, 0, args.join(' '))
+        assert.match(r.stderr, error, args.join(' '))
         assert.equal(existsSync(join(dir, '.ancleto', 'memory.db')), false, 'no crea la base')
       })
     }
@@ -1086,5 +1090,42 @@ describe('CLI memory search / memory record y read-only', () => {
         assert.equal(existsSync(join(dir, '.ancleto')), false, 'no escribe en el proyecto')
       }
     })
+  })
+})
+
+describe('CLI memory modularidad y mapeo (cli-modularity)', () => {
+  const ROOT = fileURLToPath(new URL('..', import.meta.url))
+
+  it('src/cli/commands/memory.js sólo importa builtins de Node y módulos internos, reutiliza flagValue y no usa directivas de supresion', () => {
+    const src = readFileSync(join(ROOT, 'src', 'cli', 'commands', 'memory.js'), 'utf8')
+    const specifiers = [...src.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)].map((m) => m[1])
+    assert.ok(specifiers.length > 0, 'detecta imports')
+    for (const spec of specifiers) {
+      assert.ok(spec.startsWith('node:') || spec.startsWith('.'), `import no permitido: ${spec}`)
+    }
+    assert.match(src, /import\s+\{[^}]*\bflagValue\b[^}]*\}\s+from\s+['"]\.\.\/lib\/flags\.js['"]/)
+    assert.equal(src.includes('eslint' + '-disable'), false)
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+    assert.deepEqual(pkg.dependencies ?? {}, {}, 'sin dependencias externas de runtime')
+  })
+
+  it('src/cli/index.js delega el dispatch de memory sin duplicar handlers', () => {
+    const src = readFileSync(join(ROOT, 'src', 'cli', 'index.js'), 'utf8')
+    assert.match(src, /from\s+['"]\.\/commands\/memory\.js['"]/)
+    assert.match(src, /import\s+\{[^}]*\bmemoryCmd\b[^}]*\}\s+from\s+['"]\.\/commands\/memory\.js['"]/)
+    assert.doesNotMatch(src, /function\s+(?:memory[A-Z]\w*|\w*Memory\w*Cmd)\s*\(/)
+    assert.doesNotMatch(src, /const\s+MEMORY_USAGE\s*=/)
+  })
+
+  it('el planificador selecciona test/cli-memory.test.js desde memory.js y desde index.js', () => {
+    for (const seed of ['src/cli/commands/memory.js', 'src/cli/index.js']) {
+      const plan = planTestSelection({ rootDir: ROOT, seeds: [seed] })
+      assert.ok(plan.selected.includes('test/cli-memory.test.js'), `${seed} -> ${plan.selected.join(', ')}`)
+    }
+  })
+
+  it('test/cli.test.js no conserva los tests de memory movidos', () => {
+    const src = readFileSync(join(ROOT, 'test', 'cli.test.js'), 'utf8')
+    assert.doesNotMatch(src, /describe\('CLI (?:memory|working-context)/)
   })
 })

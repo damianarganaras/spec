@@ -1012,7 +1012,10 @@ async function memorySearch(flags) {
     return
   }
   for (const node of results) {
-    console.log(`- [${node.type}/${node.scope}] ${node.memory_key}: ${node.content}`)
+    const body = node.content ?? node.preview
+    const truncated = node.content === undefined && node.content_truncated
+    const suffix = truncated ? ' [truncado; usar --expand para ver el contenido completo]' : ''
+    console.log(`- [${node.type}/${node.scope}] ${node.memory_key}: ${body}${suffix}`)
   }
 }
 

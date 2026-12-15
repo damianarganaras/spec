@@ -1173,7 +1173,10 @@ function buildEngine(db, dbPath) {
   // `runtime` (default programatico y fixtures), `agent:<rol>` (solo si el runtime
   // confiable lo provee, nunca el caller). La procedencia decide una unica cosa:
   // si la escritura pasa por la validacion de refs. La exencion es el valor exacto
-  // 'runtime'; cualquier otro valor se valida (fail-closed).
+  // 'runtime'; cualquier otro valor se valida (fail-closed). Unica excepcion
+  // acotada: `recordNode` pasa `allowMissingRefs: source === 'cli:record'`
+  // (~:1205), que exime del requisito de bloque refs: pero las refs presentes
+  // siguen validandose fail-closed.
   function recordNode(input, context = {}) {
     const memory_key = String(input.memory_key || '').trim()
     const type = input.type

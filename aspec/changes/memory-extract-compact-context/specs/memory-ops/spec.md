@@ -29,6 +29,12 @@ ayuda de `memory` SHALL incluirlo.
 - **AND** cada resultado incluye el preview y `content_truncated` cuando corresponde
 - **AND** el `.db` conserva su hash SHA-256 y su `sqlite_master` idéntico
 
+#### Scenario: Salida humana por defecto muestra el preview y señala el truncado
+
+- **WHEN** se ejecuta `ancleto memory search consulta` sin `--json` sobre una base con nodos activos que matchean
+- **THEN** cada línea muestra `content` o, en su defecto, `preview`, nunca `undefined`
+- **AND** cuando el nodo no tiene `content` y `content_truncated` es `true`, la línea indica que está truncado y sugiere `--expand`
+
 #### Scenario: `--expand` devuelve el contenido completo
 
 - **WHEN** se ejecuta `ancleto memory search consulta --expand --json`

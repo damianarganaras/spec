@@ -976,6 +976,31 @@ describe('CLI memory search / memory record y read-only', () => {
     })
   })
 
+  it('search sin --json muestra el preview por defecto, señala truncado y nunca undefined', () => {
+    withDir((dir) => {
+      seed(dir)
+      const r = run(['memory', 'search', 'consulta'], dir)
+      assert.equal(r.status, 0, r.stderr)
+      assert.equal(r.stdout.includes('undefined'), false)
+      assert.match(r.stdout, /- \[rule\/project\] search-rule: consulta de busqueda con texto largo/)
+      assert.match(r.stdout, /truncado/)
+      assert.match(r.stdout, /--expand/)
+      assert.match(r.stdout, /- \[decision\/feature\] search-decision: consulta de busqueda decision/)
+    })
+  })
+
+  it('search sin --json con --keys parcial muestra content de la pedida y preview de la otra', () => {
+    withDir((dir) => {
+      seed(dir)
+      const r = run(['memory', 'search', 'consulta', '--keys', 'search-rule'], dir)
+      assert.equal(r.status, 0, r.stderr)
+      assert.equal(r.stdout.includes('undefined'), false)
+      assert.match(r.stdout, /search-rule: consulta de busqueda con texto largo .*z{250,}/, 'la clave pedida muestra content completo')
+      assert.doesNotMatch(r.stdout, /search-rule: .*truncado/, 'la clave expandida no señala truncado')
+      assert.match(r.stdout, /search-decision: consulta de busqueda decision/)
+    })
+  })
+
   it('search --expand y --keys expanden el content solicitado', () => {
     withDir((dir) => {
       seed(dir)

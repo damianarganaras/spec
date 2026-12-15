@@ -89,12 +89,14 @@ SHALL conservar el preview por defecto y la expansión completa de `searchMemory
 ### Requirement: Invariancia de la firma y del comportamiento por defecto de `buildWorkingContext`
 
 La compactación del render de `<ProjectMemoryRules>` NO SHALL cambiar la firma pública de
-`buildWorkingContext` ni su comportamiento de resolución de raíz y topología: la firma SHALL seguir
-siendo `(scope, maxTokens = MAX_TOKENS, cwd = process.cwd(), { required = [] } = {})`, el parámetro
-`cwd` NO SHALL perder su default `process.cwd()`, y cuando exista un resumen de topología en la raíz
-recibida el bloque SHALL anteponer `<ProjectTopology>` a `<ProjectMemoryRules>`. El formato interno
-de las reglas dentro de `<ProjectMemoryRules>` se rige por `Working-context compacto con críticas en
-prosa e índice de reglas activas`.
+`buildWorkingContext` ni su comportamiento por defecto: la firma SHALL seguir siendo
+`(scope, maxTokens = MAX_TOKENS, cwd = process.cwd(), { required = [] } = {})`, el parámetro `cwd`
+SHALL conservar el default `process.cwd()`, y cuando exista un resumen de topología en la raíz
+recibida el bloque SHALL anteponer `<ProjectTopology>` a `<ProjectMemoryRules>`. Cuando no exista
+topología, el bloque SHALL empezar con `<ProjectMemoryRules>` si hay reglas activas y SHALL devolver
+`null` cuando no hay reglas activas. La corrección de aislamiento SHALL vivir exclusivamente en los
+tests. El formato interno de las reglas dentro de `<ProjectMemoryRules>` se rige por
+`Working-context compacto con críticas en prosa e índice de reglas activas`.
 
 #### Scenario: La firma pública se conserva
 
@@ -102,22 +104,22 @@ prosa e índice de reglas activas`.
 - **THEN** la función acepta la misma cantidad y forma de argumentos
 - **AND** el cuarto argumento sigue siendo opcional
 
-#### Scenario: La raíz omitida sigue siendo `process.cwd()`
+#### Scenario: La llamada sin raíz explícita conserva el default
 
-- **WHEN** un llamador invoca `buildWorkingContext` sin pasar `cwd`
+- **WHEN** se invoca `buildWorkingContext(scope)` sin el tercer argumento
 - **THEN** la topología se lee desde `process.cwd()`, sin cambios de comportamiento
 
-#### Scenario: La topología se antepone cuando existe
+#### Scenario: La topología sigue precediendo al bloque de reglas
 
 - **WHEN** la raíz recibida contiene un `.discovery-map.json` válido
-- **THEN** el bloque resultante antepone `<ProjectTopology>` a `<ProjectMemoryRules>`
-- **AND** el orden entre ambos bloques se mantiene
+- **THEN** el bloque resultante empieza con `<ProjectTopology>`
+- **AND** `<ProjectMemoryRules>` aparece después de `<ProjectTopology>`
 
-#### Scenario: El bloque empieza con las reglas cuando no hay topología
+#### Scenario: Sin topología el bloque de reglas encabeza
 
-- **WHEN** la raíz recibida no contiene un resumen de topología y hay reglas activas
-- **THEN** el bloque resultante empieza con `<ProjectMemoryRules>`
-- **AND** conserva el cierre `</ProjectMemoryRules>`
+- **WHEN** la raíz recibida no contiene un `.discovery-map.json` válido
+- **THEN** el bloque resultante empieza con `<ProjectMemoryRules>` cuando hay reglas activas
+- **AND** es `null` cuando no hay reglas activas
 
 ### Requirement: Aviso de overflow accionable para el orquestador
 

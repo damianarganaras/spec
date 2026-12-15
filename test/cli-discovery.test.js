@@ -1545,6 +1545,22 @@ describe('CLI discovery --check impact (minor vs material)', () => {
     })
   })
 
+  it('gate: --gate --allow-stale no marca acknowledged cuando el estado no bloquea', () => {
+    withDir((dir) => {
+      seedFixture(dir, BASE)
+      const ready = run(['discovery', '--check', '--gate', '--allow-stale'], dir)
+      assert.equal(ready.status, 0)
+      assert.equal(JSON.parse(ready.stdout).state, 'READY')
+      assert.equal('acknowledged' in JSON.parse(ready.stdout), false)
+
+      rmSync(join(dir, 'docs', 'technical-discovery', 'index.md'))
+      const partial = run(['discovery', '--check', '--gate', '--allow-stale'], dir)
+      assert.equal(partial.status, 0)
+      assert.equal(JSON.parse(partial.stdout).state, 'PARTIAL')
+      assert.equal('acknowledged' in JSON.parse(partial.stdout), false)
+    })
+  })
+
   it('gate: --gate en MISSING sale != 0 y --gate --allow-stale sale 0 acknowledged', () => {
     withDir((dir) => {
       const blocked = run(['discovery', '--check', '--gate'], dir)

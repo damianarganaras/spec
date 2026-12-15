@@ -79,6 +79,15 @@ describe('discovery-freshness: isStructuralArea', () => {
     assert.equal(isStructuralArea('aspec', ['aspec/change.md']), true)
     assert.equal(isStructuralArea('docs', ['docs/guide.md']), false)
   })
+
+  it('acepta el fallback booleano de directorio (true) o archivo raiz (false)', () => {
+    assert.equal(isStructuralArea('src', true), true)
+    assert.equal(isStructuralArea('docs', true), false)
+    assert.equal(isStructuralArea('Dockerfile', false), true)
+    assert.equal(isStructuralArea('package.json', false), true)
+    assert.equal(isStructuralArea('NOTES.md', false), false)
+    assert.equal(isStructuralArea('package-lock.json', false), false)
+  })
 })
 
 describe('discovery-freshness: isEphemeralSource', () => {

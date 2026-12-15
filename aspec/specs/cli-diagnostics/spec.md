@@ -384,8 +384,10 @@ SHALL iniciar el servidor MCP. La invariante SHALL ser verificable comparando by
 temporal, y comparando bytes y `mtime` del registro de proyectos en
 `ANCLETO_PROJECTS_FILE` cuando esa variable apunte a un archivo temporal.
 
-`ancleto discovery --help` y la ayuda global de `ancleto --help`, `ancleto -h` y `ancleto` sin
-argumentos SHALL conservar su salida y su exit code actuales.
+`ancleto discovery --help` SHALL imprimir a STDOUT el uso de `discovery` incluyendo los flags
+`--check`, `--gate` y `--allow-stale`, con exit code 0 y sin ejecutar el handler ni escribir archivos.
+La ayuda global de `ancleto --help`, `ancleto -h` y `ancleto` sin argumentos SHALL conservar su
+salida y su exit code actuales.
 
 Las invocaciones sin `--help` ni `-h` NO SHALL cambiar: el parseo de argumentos, los textos de error y
 los exit codes por argumentos faltantes o desconocidos SHALL ser los mismos.
@@ -466,11 +468,16 @@ explícitamente fuera de este requirement: NO SHALL agregarse el guard y su comp
 - **WHEN** se ejecuta cada subcomando del conjunto con `--help` en un proyecto temporal ya inicializado
 - **THEN** los bytes y el `mtime` de `.ancletorc` y de todos los archivos bajo `.opencode/**` quedan idénticos antes y después
 
-#### Scenario: `discovery --help` y la ayuda global no cambian
+#### Scenario: `discovery --help` documenta sus flags
 
-- **WHEN** se ejecuta `ancleto discovery --help`, `ancleto --help`, `ancleto -h` o `ancleto` sin argumentos
+- **WHEN** se ejecuta `ancleto discovery --help` o `ancleto discovery -h`
+- **THEN** imprime a STDOUT el uso de `discovery` con los flags `--check`, `--gate` y `--allow-stale`
+- **AND** sale con exit code 0 sin ejecutar el discovery ni escribir archivos
+
+#### Scenario: La ayuda global no cambia
+
+- **WHEN** se ejecuta `ancleto --help`, `ancleto -h` o `ancleto` sin argumentos
 - **THEN** la salida y el exit code son los actuales
-- **AND** el texto de ayuda de `discovery` no cambia
 
 #### Scenario: Una invocación sin `--help` conserva su comportamiento
 
@@ -568,7 +575,11 @@ read-only: NO SHALL escribir ni modificar archivos bajo el directorio de salida 
 ### Requirement: Clasificación determinista de frescura del seed en discovery --check
 
 `ancleto discovery --check` SHALL emitir un JSON con `schemaVersion: 2`, SHALL ser read-only y
-SHALL salir con exit code 0 cuando completa. El campo `impact` SHALL pertenecer a
+SHALL salir con exit code 0 cuando completa sin `--gate`. Con `--gate` SHALL salir con exit code
+no-cero cuando el resultado sea bloqueante (`state: MISSING` o `state: STALE` con `impact: material`),
+salvo que se pase también `--allow-stale`, que SHALL forzar exit code 0 y dejar constancia explícita
+en la salida (`acknowledged: true`) cuando el resultado habría bloqueado. Sin `--gate`, el
+comportamiento advisory y el JSON existente NO SHALL cambiar. El campo `impact` SHALL pertenecer a
 {`none`, `minor`, `material`} y SHALL calcularse con esta precedencia: `material` cuando
 `materialReasons` no está vacío; en caso contrario `minor` cuando `changedAreas` o `notes` no están
 vacíos; en caso contrario `none`. `recommendedAction` SHALL ser `regenerate` cuando `impact` es
@@ -599,6 +610,14 @@ claves o una `version` anidada— SHALL seguir siendo material y SHALL reportar 
 `areaOf` SHALL ser el primer segmento de la ruta. Un archivo en la raíz SHALL ser su propia área
 (por ejemplo, `Dockerfile` → área `Dockerfile` y `NOTES.md` → área `NOTES.md`).
 
+`isStructuralArea` SHALL clasificar las áreas raíz al evaluar altas y bajas: un área que es archivo
+raíz (sin descendientes `area/`) SHALL ser estructural únicamente cuando `isMaterialFile(area)` es
+verdadero; un área que es directorio raíz SHALL ser estructural por defecto, salvo un conjunto
+explícito de directorios no estructurales que incluye al menos `docs`. El filtro SHALL aplicarse sólo
+en los loops de áreas nuevas y eliminadas de `computeImpact`, NO SHALL aplicarse a los loops de
+archivos ni al cálculo de `changedAreas`, y NO SHALL cambiar el esquema de `.discovery-state.json`
+(`version: 1`, `ruleVersion: 2`).
+
 SHALL considerarse ruta efímera, mediante un único predicado anclado al repositorio, exactamente:
 
 - `.discovery-map.json`, sólo en la raíz del repositorio (un `.discovery-map.json` anidado NO SHALL
@@ -627,12 +646,16 @@ efectiva de `stored.fileHashes` (mapas completos, sin filtrar), y SHALL producir
 - archivo material eliminado: `archivo material eliminado: <rel>`;
 - archivo material modificado: `archivo material modificado: <rel>`;
 - área raíz nueva: `area raiz nueva: <área>`;
-- área raíz eliminada: `area raiz eliminada: <área>`.
+- área raíz eliminada: `area raiz eliminada: <área>`;
+
+Las razones `area raiz nueva: <área>` y `area raiz eliminada: <área>` SHALL emitirse sólo cuando
+`isStructuralArea` clasifique el área como estructural.
 
 La vista efectiva de hashes SHALL usar el hash normalizado del `package.json` de la raíz cuando el
 estado declara la regla normalizada, y el hash crudo persistido para el resto de los archivos. Esta
-vista se construye antes de invocar `computeImpact`; `computeImpact`, `areaOf`, `isMaterialFile`,
-`MATERIAL_FILE_RES` y `DEFAULT_IGNORES` NO SHALL cambiar su comportamiento.
+vista se construye antes de invocar `computeImpact`; `computeImpact` SHALL aplicar la clasificación
+estructural de áreas nuevas y eliminadas; `areaOf`, `isMaterialFile`, `MATERIAL_FILE_RES` y
+`DEFAULT_IGNORES` NO SHALL cambiar su comportamiento.
 
 El filtro de rutas efímeras SHALL aplicarse simétricamente a `stored.sources` y a las rutas actuales
 antes de invocar `computeImpact`, de modo que ni las altas ni las bajas efímeras produzcan áreas ni
@@ -654,29 +677,18 @@ ese caso SHALL forzar `impact: minor`.
 El cálculo de `affectedDocs` NO SHALL ser redefinido por este Requirement: queda regido por el
 Requirement existente de `discovery --check` sobre la presencia del seed-map.
 
-El hash por archivo SHALL ser `sha256(content).digest('hex').slice(0,16)` y el hash global SHALL ser
-el sha256 acumulado de `rel + '\0' + content.length + '\0' + content + '\n'`. Para el `package.json`
-de la raíz, el `content` hasheado SHALL ser una normalización byte-preserving: SHALL reemplazarse
-únicamente el valor del escape de la clave `version` de primer nivel por un centinela fijo,
-preservando todos los demás bytes del archivo, incluidas la indentación, el orden de claves y las
-`version` anidadas. Si el JSON no parsea, o `version` no es un string de primer nivel, SHALL
-hashearse el contenido crudo. El mismo texto normalizado SHALL alimentar tanto el hash por archivo
-como el hash global.
-
-La estructura de estado SHALL ser: si faltan documentos esperados, `MISSING` (con
-`recommendedAction: generate`) o `PARTIAL` (con `recommendedAction: complete`) con `impact: none` y
-con `changedAreas`, `materialReasons`, `notes` y `affectedDocs` vacíos (`missingDocs` lista los
-documentos faltantes); si están completos y el hash actual coincide con el hash persistido comparado
-según la regla de hash declarada por el estado, `READY` con `impact: none` y arreglos vacíos; si el
-hash no coincide pero, sobre los `sources` completos y los mapas completos de hashes por archivo,
-existe al menos una ruta cambiada (alta, baja o contenido distinto) y todas las rutas cambiadas son
-efímeras, `READY` con
-`impact: none`, `recommendedAction: continue` y arreglos vacíos; si no existe
-`.discovery-state.json` o el estado no tiene `hash`, `STALE` con `impact: material`,
-`recommendedAction: regenerate` y `changedAreas`, `materialReasons`, `notes` y `affectedDocs` vacíos,
-sin atribuir materialidad por archivo ni por área; en cualquier otro caso, `STALE` con el `impact` y
-el `recommendedAction` que resulten de `computeImpact` sobre las vistas filtradas, según la
-precedencia declarada.
+La estructura de estado SHALL ser: si faltan documentos esperados, `MISSING` (con `recommendedAction: generate`) o `PARTIAL` (con
+`recommendedAction: complete`) con `impact: none` y con `changedAreas`, `materialReasons`, `notes` y
+`affectedDocs` vacíos (`missingDocs` lista los documentos faltantes); si están completos y el hash
+actual coincide con el hash persistido comparado según la regla de hash declarada por el estado,
+`READY` con `impact: none` y arreglos vacíos; si el hash no coincide pero, sobre los `sources`
+completos y los mapas completos de hashes por archivo, existe al menos una ruta cambiada (alta, baja
+o contenido distinto) y todas las rutas cambiadas son efímeras, `READY` con `impact: none`,
+`recommendedAction: continue` y arreglos vacíos; si no existe `.discovery-state.json` o el estado no
+tiene `hash`, `STALE` con `impact: material`, `recommendedAction: regenerate` y `changedAreas`,
+`materialReasons`, `notes` y `affectedDocs` vacíos, sin atribuir materialidad por archivo ni por
+área; en cualquier otro caso, `STALE` con el `impact` y el `recommendedAction` que resulten de
+`computeImpact` sobre las vistas filtradas, según la precedencia declarada.
 
 Un desvío de hash sin ninguna ruta cambiada NO SHALL excusarse como `READY`: el estado SHALL seguir
 `STALE` con el `impact` que devuelva `computeImpact`. Un estado sin `fileHashes` NO SHALL permitir
@@ -691,16 +703,25 @@ normalizado difiere del crudo (la del `package.json` de la raíz, cuando aplica)
 el hash global normalizado. El lector SHALL usar `semantic.hash` y las entradas de
 `semantic.fileHashes` cuando `ruleVersion` es `2` y el bloque `semantic` tiene forma válida
 (`hash` string y `fileHashes` objeto no-array). Un estado con `ruleVersion: 2` cuyo bloque
-`semantic` no tenga esa forma SHALL compararse con la regla cruda, igual que cualquier otro
-estado, incluido un estado legacy sin `ruleVersion`, byte-idéntico al comportamiento previo.
+`semantic` no tenga esa forma SHALL compararse con la regla cruda, igual que cualquier otro estado,
+incluido un estado legacy sin `ruleVersion`, byte-idéntico al comportamiento previo.
+
+El hash por archivo SHALL ser `sha256(content).digest('hex').slice(0,16)` y el hash global SHALL ser
+el sha256 acumulado de `rel + '\0' + content.length + '\0' + content + '\n'`. Para el `package.json`
+de la raíz, el `content` hasheado SHALL ser una normalización byte-preserving: SHALL reemplazarse
+únicamente el valor del escape de la clave `version` de primer nivel por un centinela fijo,
+preservando todos los demás bytes del archivo, incluidas la indentación, el orden de claves y las
+`version` anidadas. Si el JSON no parsea, o `version` no es un string de primer nivel, SHALL
+hashearse el contenido crudo. El mismo texto normalizado SHALL alimentar tanto el hash por archivo
+como el hash global.
 
 El writer del pack NO SHALL cambiar: SHALL seguir persistiendo
 `{ version: 1, generatedAt, sources, fileHashes, hash, ruleVersion: 2, semantic, packTokens }` con
 `sources` y `fileHashes` crudos y completos, incluidas las rutas efímeras (entre ellas
 `documentation/**` y `audit logs/**`), para que un lector previo lea los campos crudos y `semantic`
 exactamente como antes. Cuando `documentation/` o `audit logs/` existen en el árbol, el writer SHALL
-listar sus rutas en `sources` y en `fileHashes` sin filtrarlas: persiste el resultado crudo del walk y
-nunca aplica el predicado de rutas efímeras al escribir. La incorporación de rutas efímeras NO
+listar sus rutas en `sources` y en `fileHashes` sin filtrarlas: persiste el resultado crudo del walk
+y nunca aplica el predicado de rutas efímeras al escribir. La incorporación de rutas efímeras NO
 SHALL cambiar `ruleVersion`: la regla de `ruleVersion` gobierna la normalización de contenido y la
 pertenencia de rutas es un predicado de lectura aplicado a ambas vistas. NO SHALL agregarse
 configuración nueva, NO SHALL introducirse un segundo oráculo y NO SHALL persistirse ni compararse un
@@ -713,13 +734,13 @@ estados legacy.
 Estas reglas son el contrato observable de `discovery --check`. El estado declara la regla de hash
 con la que fue generado y los estados sin declaración conservan el comportamiento previo, por lo que
 un cambio en la regla de hash NO SHALL alterar el significado de los `.discovery-state.json` ya
-persistidos. Un cambio en `MATERIAL_FILE_RES`, `DEFAULT_IGNORES`, `isMaterialFile`, `areaOf`,
-`computeImpact` o en el predicado de rutas efímeras sí cambia el comportamiento del comando y SHALL
-reflejarse en este Requirement.
+persistidos. Un cambio en `MATERIAL_FILE_RES`, `DEFAULT_IGNORES`, `isMaterialFile`, `isStructuralArea`,
+`areaOf`, `computeImpact` o en el predicado de rutas efímeras sí cambia el comportamiento del comando
+y SHALL reflejarse en este Requirement.
 
 #### Scenario: Un cambio no material en un área existente es minor
 
-- **WHEN** el estado persistido está completo y se modifica un archivo existente no material dentro
+- **WHEN** cambia el contenido de un archivo no material existente en la raíz o dentro
   de un área existente, por ejemplo `src/app.js` o `package-lock.json` de la raíz
 - **THEN** la salida reporta `state:STALE`, `impact:minor` y `recommendedAction:continue`
 - **AND** `materialReasons` es `[]`
@@ -728,8 +749,8 @@ reflejarse en este Requirement.
 
 #### Scenario: Bump de version con lock y CHANGELOG reflejados es minor sin materialidad
 
-- **WHEN** el único cambio es el valor de la clave `version` de primer nivel del `package.json` de la
-  raíz, reflejado en `package-lock.json` y `CHANGELOG.md`
+- **WHEN** cambia el valor de `version` de primer nivel del `package.json` de la raíz y además se
+  modifican `package-lock.json` y `CHANGELOG.md`
 - **THEN** la salida reporta `state:STALE`, `impact:minor` y `recommendedAction:continue`
 - **AND** `materialReasons` es `[]` y no incluye ninguna razón de materialidad para `package.json`
 - **AND** `changedAreas` contiene las áreas de los archivos realmente modificados
@@ -781,12 +802,37 @@ reflejarse en este Requirement.
   `area raiz eliminada: Dockerfile`
 - **AND** la cantidad y el orden de las razones no se prometen
 
-#### Scenario: Un área raíz nueva por un archivo raíz no material es material
+#### Scenario: Un área raíz nueva por un archivo raíz no material es minor sin materialidad
 
-- **WHEN** se agrega en la raíz un archivo no material, por ejemplo `NOTES.md`, que crea un área que
-  antes no existía
+- **WHEN** se agrega en la raíz un archivo no material, por ejemplo `NOTES.md` o
+  `.ancleto-writer.json`, que crea un área que antes no existía
+- **THEN** la salida reporta `state:STALE`, `impact:minor` y `recommendedAction:continue`
+- **AND** `materialReasons` es `[]`
+- **AND** `changedAreas` contiene el área nueva (`NOTES.md` o `.ancleto-writer.json`, según el caso)
+
+#### Scenario: La desaparición de un área raíz no material no es material
+
+- **WHEN** desaparece un área de raíz cuyo único archivo era no material, por ejemplo al eliminar
+  `NOTES.md` o `.ancleto-writer.json`
+- **THEN** la salida reporta `state:STALE`, `impact:minor` y `recommendedAction:continue`
+- **AND** `materialReasons` es `[]` y no incluye `area raiz eliminada: NOTES.md`
+
+#### Scenario: Un área raíz material nueva sigue siendo material
+
+- **WHEN** se agrega en la raíz un archivo material nuevo, por ejemplo `Dockerfile` o `index.html`,
+  que crea un área que antes no existía
 - **THEN** la salida reporta `impact:material` y `recommendedAction:regenerate`
-- **AND** `materialReasons` incluye `area raiz nueva: NOTES.md`
+- **AND** `materialReasons` incluye `archivo material nuevo: Dockerfile` o
+  `archivo material nuevo: index.html`, según el caso
+- **AND** `materialReasons` puede incluir además `area raiz nueva: Dockerfile` o
+  `area raiz nueva: index.html`
+
+#### Scenario: Un directorio raíz no estructural no dispara materialidad por área
+
+- **WHEN** se agrega un directorio de raíz no estructural, por ejemplo `docs/x.md` cuando el área
+  `docs` no existía en el estado persistido
+- **THEN** la salida reporta `state:STALE`, `impact:minor` y `recommendedAction:continue`
+- **AND** `changedAreas` contiene `docs` y `materialReasons` es `[]`
 
 #### Scenario: Un área raíz eliminada es material
 
@@ -846,7 +892,7 @@ reflejarse en este Requirement.
 - **WHEN** se ejecuta `ancleto discovery --check` sobre un proyecto con seed y estado persistidos
 - **THEN** los bytes y el `mtime` de los archivos del proyecto, incluidos el seed, el estado y el
   `seed-map.json`, quedan idénticos antes y después
-- **AND** el exit code es 0 y la salida sigue siendo JSON con `schemaVersion: 2`
+- **AND** sin `--gate`, el exit code es 0 y la salida sigue siendo JSON con `schemaVersion: 2`
 
 #### Scenario: Un cambio efímero solamente en un estado ruleVersion:2 es READY sin escrituras
 
@@ -984,6 +1030,34 @@ reflejarse en este Requirement.
 - **THEN** el estado conserva esas entradas crudas y completas
 - **AND** `discovery --check` las excluye del cálculo de frescura sin haberlas borrado del estado
 - **AND** el comando no reescribe ni migra el estado
+
+#### Scenario: Sin --gate el comando conserva el comportamiento advisory
+
+- **WHEN** se ejecuta `ancleto discovery --check` sin `--gate` en un estado bloqueante como `STALE`
+  con `impact:material` o `MISSING`
+- **THEN** sale con exit code 0 y la salida mantiene el contrato JSON actual
+- **AND** `--allow-stale` sin `--gate` no modifica el exit code ni la salida
+
+#### Scenario: --gate falla ante STALE material o seed ausente
+
+- **WHEN** se ejecuta `ancleto discovery --check --gate` sobre un proyecto en `STALE` con
+  `impact:material` o en estado `MISSING`
+- **THEN** el comando sale con exit code no-cero
+- **AND** la salida JSON se imprime igual que sin `--gate` y el comando no escribe archivos
+
+#### Scenario: --gate no bloquea en READY, STALE minor ni PARTIAL
+
+- **WHEN** se ejecuta `ancleto discovery --check --gate` sobre un proyecto en `READY`, `STALE` con
+  `impact:minor` o `PARTIAL`
+- **THEN** el comando sale con exit code 0
+
+#### Scenario: --gate --allow-stale sale 0 y deja constancia del estado aceptado
+
+- **WHEN** se ejecuta `ancleto discovery --check --gate --allow-stale` sobre un proyecto en un estado
+  que `--gate` bloquearía
+- **THEN** el comando sale con exit code 0
+- **AND** la salida JSON incluye `acknowledged: true`
+- **AND** la salida JSON se imprime igual que sin los flags y el comando no escribe archivos
 
 ### Requirement: Semántica por segmentos de los patrones de exclusión del discovery
 

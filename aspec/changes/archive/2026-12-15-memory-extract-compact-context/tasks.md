@@ -3,7 +3,7 @@
 ## 0. Preparación y verificación de artifacts
 
 - [x] 0.1 Verificar rama `feat/ola1-memory-compact-context` con base `origin/main` `976fa95` y `git status --short` sin cambios ajenos al change.
-- [x] 0.2 Confirmar que `proposal.md` declara autorización de paths, no objetivos y decisiones; y que los tres deltas (`memory-engine`, `memory-ops`, `cli-modularity`) usan keywords canónicos (`Requirement`, `Scenario`, `SHALL`, `WHEN`/`THEN`/`AND`).
+- [x] 0.2 Confirmar que `proposal.md` declara autorización de paths, no objetivos y decisiones; y que los tres deltas (`memory-engine`, `memory-ops`, `cli-diagnostics`) usan keywords canónicos (`Requirement`, `Scenario`, `SHALL`, `WHEN`/`THEN`/`AND`).
 - [x] 0.3 Confirmar que todo requirement `## MODIFIED Requirements` incluye cuerpo completo y todos sus escenarios (el merge reemplaza el bloque entero).
 
 ## 1. Token de test automation (política del change)
@@ -47,6 +47,6 @@
 ## 6. Revisión, sync y cierre
 
 - [ ] 6.1 Pasar revisión completa con `@reviewer` y resolver hallazgos hasta obtener `APPROVE`.
-- [ ] 6.2 Sincronizar los deltas a `aspec/specs/` (merge de `memory-engine`, `memory-ops` y `cli-modularity`) y archivar el change; confirmar `specs check` sin faltantes ni huérfanos.
+- [ ] 6.2 Sincronizar los deltas a `aspec/specs/` (merge de `memory-engine`, `memory-ops` y `cli-diagnostics`) y archivar el change; confirmar `specs check` sin faltantes ni huérfanos.
 - [ ] 6.3 Repetir los gates después de la última edición post-archive (`npm run lint`, `node --test "test/*.test.js"`, `check`, `specs check`, `discovery --check` sólo observación).
 - [ ] 6.4 Escribir reporte/handoff (con resumen ejecutivo, métricas, gates y estado del seed) y notificar a Marley; sin `git push` ni release npm.

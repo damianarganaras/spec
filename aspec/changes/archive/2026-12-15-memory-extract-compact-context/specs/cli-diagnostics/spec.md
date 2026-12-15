@@ -1,4 +1,4 @@
-# Spec delta: memory-extract-compact-context — cli-modularity
+# Spec delta: memory-extract-compact-context — cli-diagnostics
 
 ## ADDED Requirements
 

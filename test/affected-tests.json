@@ -6,7 +6,9 @@
       "trigger": ["src/cli/**"],
       "tests": [
         "test/affected-set.test.js",
+        "test/cli-discovery.test.js",
         "test/cli.test.js",
+        "test/discovery-freshness.test.js",
         "test/curation.test.js",
         "test/discovery-topology.test.js",
         "test/host-matrix.test.js",
@@ -23,6 +25,11 @@
         "test/test-selection.test.js"
       ],
       "reason": "suites spawn the CLI without importing it, so the import graph has no edge to src/cli"
+    },
+    {
+      "trigger": ["src/core/discovery-freshness.js"],
+      "tests": ["test/discovery-freshness.test.js", "test/cli-discovery.test.js"],
+      "reason": "discovery-freshness is covered by its unit suite and by the CLI discovery suite that exercises the freshness recalibration"
     },
     {
       "trigger": ["scripts/eval-baseline.mjs"],

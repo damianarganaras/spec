@@ -170,9 +170,9 @@ describe('MCP de memoria propia (ancleto mcp)', () => {
       }
       const ctx = runCli(['memory', 'context', '--scope', 'project'], dir)
       assert.equal(ctx.status, 0)
-      assert.match(ctx.stdout, /scope-default/)
-      assert.match(ctx.stdout, /Regla sin scope explicito/)
+      assert.match(ctx.stdout, /- \[scope-default\]/)
       assert.match(ctx.stdout, /<ProjectMemoryRules>/)
+      assert.equal(ctx.stdout.includes('Regla sin scope explicito'), false, 'la no critica renderiza en indice compacto')
     })
   })
 })

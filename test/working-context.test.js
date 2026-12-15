@@ -138,7 +138,8 @@ describe('working-context — render compartido y escritura (día-cero)', () => 
           renderWorkingContextBlock(engine, dir),
           engine.buildWorkingContext('project', undefined, dir)
         )
-        assert.match(renderWorkingContextBlock(engine, dir), /\[rc-rule\] regla compartida/)
+        assert.match(renderWorkingContextBlock(engine, dir), /- \[rc-rule\]/)
+        assert.equal(renderWorkingContextBlock(engine, dir).includes('regla compartida'), false)
       } finally {
         engine.close()
       }
@@ -233,7 +234,7 @@ describe('working-context — refreshWorkingContextOnWrite (escrituras CLI)', ()
       try {
         engine.recordNode({ memory_key: 'imp-rule', type: 'rule', scope: 'project', content: 'regla importada' })
         assert.equal(refreshWorkingContextOnWrite(engine, dir), workingContextPath(dir))
-        assert.match(readFileSync(workingContextPath(dir), 'utf8'), /\[imp-rule\] regla importada/)
+        assert.match(readFileSync(workingContextPath(dir), 'utf8'), /- \[imp-rule\]/)
       } finally {
         engine.close()
       }
@@ -282,8 +283,9 @@ describe('working-context — refresh en handlers MCP', () => {
         assert.ok(existsSync(out), 'se escribe el working-context')
         const content = readFileSync(out, 'utf8')
         assert.match(content, /<ProjectMemoryRules>/)
-        assert.match(content, /- \[wc-pos\] regla fresca de proyecto/)
-        assert.match(content, /- \[wc-default\] regla sin scope explicito/)
+        assert.match(content, /- \[wc-pos\]/)
+        assert.match(content, /- \[wc-default\]/)
+        assert.equal(content.includes('regla fresca de proyecto'), false)
         assert.equal(content.endsWith('\n'), true)
       } finally {
         toolkit.engine.close()
@@ -338,18 +340,20 @@ describe('working-context — refresh en handlers MCP', () => {
     withProject((dir) => {
       const dbPath = join(dir, '.ancleto', 'memory.db')
       const toolkit = createMemoryToolkit(dbPath, { source: 'runtime', projectRoot: dir })
+      writeFileSync(join(dir, '.ancletorc'), JSON.stringify({ memory: { criticalKeys: ['wc-sup'] } }) + '\n')
       try {
         toolkit.handlers.recordRule({ memory_key: 'wc-sup', content: 'version uno', scope: 'project' })
         const out = workingContextPath(dir)
-        assert.match(readFileSync(out, 'utf8'), /version uno/)
+        assert.match(readFileSync(out, 'utf8'), /- \[wc-sup\] version uno/)
 
         const second = toolkit.handlers.recordRule({ memory_key: 'wc-sup', content: 'version dos', scope: 'project' })
         assert.equal(second.superseded, 1)
 
         const content = readFileSync(out, 'utf8')
-        assert.match(content, /version dos/)
+        assert.match(content, /- \[wc-sup\] version dos/)
         assert.doesNotMatch(content, /version uno/)
       } finally {
+        writeFileSync(join(dir, '.ancletorc'), '{}\n')
         toolkit.engine.close()
       }
     })
@@ -362,14 +366,14 @@ describe('working-context — refresh en handlers MCP', () => {
       try {
         toolkit.handlers.recordRule({ memory_key: 'wc-cross-d', content: 'regla original', scope: 'project' })
         const out = workingContextPath(dir)
-        assert.match(readFileSync(out, 'utf8'), /regla original/)
+        assert.match(readFileSync(out, 'utf8'), /- \[wc-cross-d\]/)
 
         const result = toolkit.handlers.recordDecision({ memory_key: 'wc-cross-d', content: 'decision que retira', scope: 'project' })
         assert.equal(result.node.type, 'decision')
         assert.equal(result.superseded, 1)
 
         const content = readFileSync(out, 'utf8')
-        assert.doesNotMatch(content, /regla original/, 'la rule retirada sale del bloque')
+        assert.doesNotMatch(content, /\[wc-cross-d\]/, 'la rule retirada sale del bloque')
         assert.doesNotMatch(content, /decision que retira/, 'la decision no compone <ProjectMemoryRules>')
       } finally {
         toolkit.engine.close()
@@ -384,7 +388,7 @@ describe('working-context — refresh en handlers MCP', () => {
       try {
         toolkit.handlers.recordRule({ memory_key: 'wc-cross-f', content: 'regla project original', scope: 'project' })
         const out = workingContextPath(dir)
-        assert.match(readFileSync(out, 'utf8'), /regla project original/)
+        assert.match(readFileSync(out, 'utf8'), /- \[wc-cross-f\]/)
 
         const result = toolkit.handlers.recordRule({ memory_key: 'wc-cross-f', content: 'regla feature que retira', scope: 'feature' })
         assert.equal(result.node.type, 'rule')
@@ -392,7 +396,7 @@ describe('working-context — refresh en handlers MCP', () => {
         assert.equal(result.superseded, 1)
 
         const content = readFileSync(out, 'utf8')
-        assert.doesNotMatch(content, /regla project original/, 'la rule retirada sale del bloque')
+        assert.doesNotMatch(content, /\[wc-cross-f\]/, 'la rule retirada sale del bloque')
         assert.doesNotMatch(content, /regla feature que retira/, 'una rule feature no entra al bloque a scope project')
       } finally {
         toolkit.engine.close()
@@ -490,7 +494,7 @@ describe('working-context — idempotencia (6.7)', () => {
         toolkit.handlers.recordRule({ memory_key: 'wc-idem-rule', content: 'regla estable', scope: 'project' })
         const out = workingContextPath(dir)
         const before = readFileSync(out, 'utf8')
-        assert.match(before, /regla estable/)
+        assert.match(before, /- \[wc-idem-rule\]/)
 
         // primera decision: no supersede (superseded = 0) y no es rule+project -> no refresca
         const first = toolkit.handlers.recordDecision({ memory_key: 'wc-over', content: 'decision uno', scope: 'project' })
@@ -543,7 +547,7 @@ describe('working-context — consecuencia de la idempotencia de recordNode', ()
         assert.equal(second.superseded, 0, 'una reescritura identica no supersede')
         assert.equal(second.node.created_at, first.node.created_at, 'devuelve el nodo activo persistido')
         assert.ok(renders.length > afterFirst, 'la contribucion directa sigue disparando el refresh')
-        assert.match(readFileSync(workingContextPath(dir), 'utf8'), /\[wc-ident-rule\] regla estable/)
+        assert.match(readFileSync(workingContextPath(dir), 'utf8'), /\[wc-ident-rule\]/)
       } finally {
         toolkit.engine.close()
       }
@@ -603,7 +607,8 @@ describe('working-context — raiz del server MCP (6.8)', () => {
         assert.match(content, /<ProjectTopology>/)
         assert.match(content, /Total files: 11/)
         assert.match(content, /- uniquedir: 3/)
-        assert.match(content, /- \[wc-root\] regla desde la raiz/)
+        assert.match(content, /- \[wc-root\]/)
+        assert.equal(content.includes('regla desde la raiz'), false)
       } finally {
         server.close()
       }
@@ -695,15 +700,18 @@ describe('working-context — conjunto critico del proyecto (mem-05-critical-set
         engine.recordNode({ memory_key: 'bulk-plain', type: 'rule', scope: 'project', content: `NO_CRITICA ${'p'.repeat(8000)}`, createdAt: '2026-01-01T00:00:00.000Z' })
 
         const natural = withoutWarn(() => renderWorkingContextBlock(engine, dir))
-        assert.ok(natural.includes('[bulk-plain]'), 'sin config entra la no critica mas reciente')
-        assert.equal(natural.includes('[crit-shift]'), false, 'sin config la critica queda fuera')
+        assert.ok(natural.includes('- [bulk-plain]'), 'sin config la no critica aparece en el indice compacto')
+        assert.ok(natural.includes('- [crit-shift]'), 'sin config la critica aparece en el indice compacto')
+        assert.equal(natural.includes('NO_CRITICA'), false, 'sin config ninguna no critica vuelca su prosa')
 
         writeRc(dir, { memory: { criticalKeys: ['crit-shift'] } })
         const block = withoutWarn(() => renderWorkingContextBlock(engine, dir))
-        assert.ok(block.includes('[crit-shift]'), 'la critica entra')
-        assert.equal(block.includes('[bulk-plain]'), false, 'la no critica ya no desplaza a la critica')
-        assert.match(block, /1 rules omitted/)
-        assert.match(block, /Omitted: bulk-plain/)
+        assert.ok(block.includes(`- [crit-shift] CRITICA ${'c'.repeat(8000)}`), 'la critica entra en prosa completa')
+        assert.ok(block.includes('- [bulk-plain]'), 'la no critica sigue visible en el indice compacto')
+        assert.ok(block.indexOf('[crit-shift]') < block.indexOf('[bulk-plain]'), 'la critica precede al indice')
+        assert.equal(block.includes('NO_CRITICA'), false, 'la no critica no vuelca prosa')
+        assert.doesNotMatch(block, /<ContextOverflowWarning>/, 'el indice compacto cabe sin aviso')
+        assert.doesNotMatch(block, /Omitted:/)
       } finally {
         engine.close()
       }
@@ -781,20 +789,22 @@ describe('working-context — conjunto critico del proyecto (mem-05-critical-set
     withProject((dir) => {
       const engine = createMemoryEngine(join(dir, '.ancleto', 'memory.db'))
       try {
-        for (let i = 1; i <= 3; i++) {
+        for (let i = 0; i < 200; i++) {
           engine.recordNode({
-            memory_key: `ov-${i}`,
+            memory_key: `ov-${String(i).padStart(3, '0')}-${'x'.repeat(80)}`,
             type: 'rule',
             scope: 'project',
-            content: `OV ${'x'.repeat(5500)}`,
-            createdAt: `2026-01-0${4 - i}T00:00:00.000Z`
+            content: `OV ${'x'.repeat(100)}`,
+            createdAt: '2026-01-01T00:00:00.000Z'
           })
         }
         const baseline = withoutWarn(() => renderWorkingContextBlock(engine, dir))
         assert.match(
           baseline,
-          /<ContextOverflowWarning>Context truncated due to size limits\. 1 rules omitted\. Omitted: ov-3\. Delegate one Recall to @memory-keeper/
+          /<ContextOverflowWarning>Context truncated due to size limits\. \d+ rules omitted\. Omitted: ov-/
         )
+        assert.match(baseline, /Delegate one Recall to @memory-keeper/)
+        assert.doesNotMatch(baseline, /searchMemory/)
 
         for (const raw of ['{"memory":{"criticalKeys":[]}}\n', '{ roto\n']) {
           writeRc(dir, raw)
@@ -861,19 +871,30 @@ describe('working-context — presupuesto configurable del bloque', () => {
     withProject((dir) => {
       const engine = createMemoryEngine(join(dir, '.ancleto', 'memory.db'))
       try {
-        engine.recordNode({ memory_key: 'cfg-new', type: 'rule', scope: 'project', content: 'N'.repeat(1800), createdAt: '2026-01-02T00:00:00.000Z' })
-        engine.recordNode({ memory_key: 'cfg-old', type: 'rule', scope: 'project', content: 'O'.repeat(1800), createdAt: '2026-01-01T00:00:00.000Z' })
+        for (let i = 0; i < 120; i++) {
+          const createdAt = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString()
+          engine.recordNode({
+            memory_key: `cfg-${String(i).padStart(3, '0')}-${'y'.repeat(50)}`,
+            type: 'rule',
+            scope: 'project',
+            content: 'N'.repeat(1800),
+            createdAt
+          })
+        }
+        const newest = `cfg-119-${'y'.repeat(50)}`
+        const oldest = `cfg-000-${'y'.repeat(50)}`
 
         const baseline = captureWarnings(() => renderWorkingContextBlock(engine, dir))
-        assert.ok(baseline.block.includes('[cfg-new]') && baseline.block.includes('[cfg-old]'))
+        assert.ok(baseline.block.includes(`- [${newest}]`) && baseline.block.includes(`- [${oldest}]`))
+        assert.doesNotMatch(baseline.block, /<ContextOverflowWarning>/)
 
         writeRc(dir, { memory: { maxTokens: 1000 } })
         assert.equal(resolveWorkingContextMaxTokens(dir), 1000)
         const trimmed = captureWarnings(() => renderWorkingContextBlock(engine, dir))
-        assert.ok(trimmed.block.includes('[cfg-new]'), 'la mas reciente entra')
-        assert.equal(trimmed.block.includes('[cfg-old]'), false, 'la que no cabe queda fuera')
-        assert.match(trimmed.block, /1 rules omitted/)
-        assert.match(trimmed.block, /Omitted: cfg-old/)
+        assert.ok(trimmed.block.includes(`- [${newest}]`), 'la mas reciente entra')
+        assert.equal(trimmed.block.includes(`- [${oldest}]`), false, 'la que no cabe queda fuera')
+        assert.match(trimmed.block, /\d+ rules omitted/)
+        assert.match(trimmed.block, /Omitted: cfg-/)
         assert.ok(trimmed.block.length <= 1000 * 4, 'respeta maxTokens x 4')
       } finally {
         engine.close()
@@ -894,9 +915,10 @@ describe('working-context — presupuesto configurable del bloque', () => {
           const { block, messages } = captureWarnings(() => renderWorkingContextBlock(engine, dir))
           for (let i = 1; i <= 3; i++) assert.ok(block.includes(`[all-${i}]`), `entra all-${i}`)
           assert.equal(block.match(/- \[(all-\d)\]/)?.[1], 'all-3', 'la critica va primero tambien sin tope')
+          assert.ok(block.includes(`- [all-3] A3 ${'x'.repeat(8000)}`), 'la critica conserva su prosa completa')
+          assert.equal(block.includes(`A1 ${'x'.repeat(8000)}`), false, 'las no criticas no vuelcan prosa')
           assert.doesNotMatch(block, /<ContextOverflowWarning>/)
           assert.equal(messages.length, 0, 'sin tope no registra omisiones')
-          assert.ok(block.length > DEFAULT_WORKING_CONTEXT_TOKENS * 4, 'el bloque excede el techo finito')
           assert.ok(block.startsWith('<ProjectMemoryRules>') && block.endsWith('</ProjectMemoryRules>'), 'XML bien formado')
         }
       } finally {
@@ -1013,14 +1035,20 @@ describe('working-context — presupuesto configurable del bloque', () => {
       try {
         engine.recordNode({ memory_key: 'big-1', type: 'rule', scope: 'project', content: 'x'.repeat(3000), createdAt: '2026-01-03T00:00:00.000Z' })
         engine.recordNode({ memory_key: 'big-2', type: 'rule', scope: 'project', content: 'y'.repeat(3000), createdAt: '2026-01-02T00:00:00.000Z' })
-        engine.recordNode({ memory_key: 'big-3', type: 'rule', scope: 'project', content: 'z'.repeat(12000), createdAt: '2026-01-01T00:00:00.000Z' })
+        engine.recordNode({ memory_key: 'big-3', type: 'rule', scope: 'project', content: 'z'.repeat(17000), createdAt: '2026-01-01T00:00:00.000Z' })
 
         const finite = captureWarnings(() => engine.buildWorkingContext('project', 4000, dir))
         const withNull = captureWarnings(() => engine.buildWorkingContext('project', null, dir))
         assert.equal(withNull.block, finite.block, 'null equivale al default 4000')
-        assert.match(finite.block, /1 rules omitted/, 'corta como presupuesto finito')
-        assert.equal(finite.block.includes('[big-3]'), false)
+        assert.ok(finite.block.includes('- [big-3]'), 'el indice compacto incluye big-3')
+        assert.doesNotMatch(finite.block, /<ContextOverflowWarning>/)
         assert.deepEqual(withNull.messages, finite.messages)
+
+        // Con la requerida gigante, el default finito 4000 falla cerrado; null tambien.
+        assert.throws(() => engine.buildWorkingContext('project', 4000, dir, { required: ['big-3'] }), /no entra en el presupuesto del working-context/)
+        assert.throws(() => engine.buildWorkingContext('project', null, dir, { required: ['big-3'] }), /no entra en el presupuesto del working-context/)
+        const unlimited = engine.buildWorkingContext('project', 0, dir, { required: ['big-3'] })
+        assert.ok(unlimited.includes(`- [big-3] ${'z'.repeat(17000)}`), 'sin tope la requerida entra completa')
       } finally {
         engine.close()
       }

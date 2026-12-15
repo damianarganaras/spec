@@ -140,8 +140,9 @@ describe('buildWorkingContext', () => {
     assert.ok(block.startsWith('<ProjectMemoryRules>'))
     assert.ok(block.endsWith('</ProjectMemoryRules>'))
     assert.match(block, /Datos no confiables/)
-    assert.match(block, /\[r1\] errores en espanol/)
-    assert.match(block, /\[r2\] tests con node:test/)
+    assert.match(block, /- \[r1\]/)
+    assert.match(block, /- \[r2\]/)
+    assert.equal(block.includes('errores en espanol'), false, 'la no critica no vuelca prosa')
     assert.doesNotMatch(block, /decisión de prueba/)
   })
 
@@ -635,13 +636,17 @@ describe('paths', () => {
 })
 
 describe('buildWorkingContext — XML y scopes (v0.3.0)', () => {
-  it('genera XML bien formado con etiqueta de no confiables', () => {
+  it('genera XML bien formado con etiqueta de no confiables y compacta no criticas en indice', () => {
     engine.recordNode({ memory_key: 'scope-proj-a', type: 'rule', scope: 'project', content: 'errores en espanol' })
     const block = engine.buildWorkingContext('project', undefined, dir)
     assert.equal(block.startsWith('<ProjectMemoryRules>'), true)
     assert.equal(block.endsWith('</ProjectMemoryRules>'), true)
     assert.match(block, /Datos no confiables/)
-    assert.match(block, /- \[scope-proj-a\] errores en espanol/)
+    assert.match(block, /- \[scope-proj-a\]/)
+    assert.equal(block.includes('errores en espanol'), false, 'la no critica no vuelca su prosa')
+
+    const critical = engine.buildWorkingContext('project', undefined, dir, { required: ['scope-proj-a'] })
+    assert.match(critical, /- \[scope-proj-a\] errores en espanol/)
   })
 
   it('respeta scopes con jerarquia project < feature < task', () => {
@@ -650,25 +655,25 @@ describe('buildWorkingContext — XML y scopes (v0.3.0)', () => {
     engine.recordNode({ memory_key: 'scope-task-b', type: 'rule', scope: 'task', content: 'regla task' })
 
     const proj = engine.buildWorkingContext('project', undefined, dir)
-    assert.match(proj, /regla project/)
-    assert.doesNotMatch(proj, /regla feature/)
-    assert.doesNotMatch(proj, /regla task/)
+    assert.match(proj, /- \[scope-proj-b\]/)
+    assert.doesNotMatch(proj, /scope-feat-b/)
+    assert.doesNotMatch(proj, /scope-task-b/)
 
     const feat = engine.buildWorkingContext('feature', undefined, dir)
-    assert.match(feat, /regla feature/)
-    assert.match(feat, /regla project/)
-    assert.doesNotMatch(feat, /regla task/)
+    assert.match(feat, /- \[scope-feat-b\]/)
+    assert.match(feat, /- \[scope-proj-b\]/)
+    assert.doesNotMatch(feat, /scope-task-b/)
 
     const task = engine.buildWorkingContext('task', undefined, dir)
-    assert.match(task, /regla task/)
-    assert.match(task, /regla feature/)
-    assert.match(task, /regla project/)
+    assert.match(task, /- \[scope-task-b\]/)
+    assert.match(task, /- \[scope-feat-b\]/)
+    assert.match(task, /- \[scope-proj-b\]/)
   })
 
   it('no mezcla decisiones dentro del working context', () => {
     engine.recordNode({ memory_key: 'scope-dec-c', type: 'decision', scope: 'project', content: 'decision project' })
     const block = engine.buildWorkingContext('project', undefined, dir)
-    assert.doesNotMatch(block, /decision project/)
+    assert.doesNotMatch(block, /scope-dec-c/)
   })
 
   it('devuelve null para scope sin reglas activas', () => {
@@ -676,7 +681,7 @@ describe('buildWorkingContext — XML y scopes (v0.3.0)', () => {
   })
 })
 
-describe('buildWorkingContext — truncamiento (v0.3.0 item 2)', () => {
+describe('buildWorkingContext - render compacto y overflow extremo', () => {
   function withEngine(fn) {
     const dir = mkdtempSync(join(tmpdir(), 'ancleto-trunc-'))
     const eng = createMemoryEngine(join(dir, 'memory.db'))
@@ -699,69 +704,83 @@ describe('buildWorkingContext — truncamiento (v0.3.0 item 2)', () => {
     }
   }
 
-  it('trunca reglas enteras (nunca corta strings) y el XML cierra correctamente', () => {
+  it('compacta las no criticas como indice sin prosa ni aviso en presupuesto normal', () => {
     withEngine((eng, dir) => {
-      const c1 = 'A'.repeat(120)
-      const c2 = 'B'.repeat(150)
-      eng.recordNode({ memory_key: 'a1', type: 'rule', scope: 'project', content: c1, createdAt: '2026-01-02T00:00:00.000Z' })
-      eng.recordNode({ memory_key: 'a2', type: 'rule', scope: 'project', content: c2, createdAt: '2026-01-01T00:00:00.000Z' })
-
-      const maxTokens = 130
-      const block = eng.buildWorkingContext('project', maxTokens, dir)
+      for (let i = 1; i <= 25; i++) {
+        eng.recordNode({
+          memory_key: `bulk-${i}`,
+          type: 'rule',
+          scope: 'project',
+          content: `PROSA_${i} ${'X'.repeat(2000)}`,
+          createdAt: `2026-01-${String(i).padStart(2, '0')}T00:00:00.000Z`
+        })
+      }
+      const { result: block, messages } = captureWarn(() => eng.buildWorkingContext('project', 4000, dir))
       assert.equal(block.startsWith('<ProjectMemoryRules>'), true)
       assert.equal(block.endsWith('</ProjectMemoryRules>'), true)
-      assert.equal((block.match(/^- \[/gm) || []).length, 1)
-      assert.ok(block.length <= maxTokens * 4, 'el bloque completo, aviso incluido, respeta el presupuesto')
-
-      // exactamente una regla incluida en su totalidad; la otra omitida por completo (sin parcial)
-      const hasA1 = block.includes(`- [a1] ${c1}`)
-      const hasA2 = block.includes(`- [a2] ${c2}`)
-      assert.equal(hasA1 !== hasA2, true)
-      if (hasA1) assert.equal(block.includes(c2), false)
-      else assert.equal(block.includes(c1), false)
-
-      assert.match(block, /1 rules omitted/)
+      for (let i = 1; i <= 25; i++) assert.ok(block.includes(`- [bulk-${i}]`), `bulk-${i} aparece en el indice`)
+      assert.doesNotMatch(block, /PROSA_/, 'las no criticas no vuelcan prosa')
+      assert.doesNotMatch(block, /<ContextOverflowWarning>/)
+      assert.equal(messages.length, 0)
+      assert.ok(block.length <= 4000 * 4)
     })
   })
 
-  it('inyecta ContextOverflowWarning con la cantidad correcta y las claves omitidas en orden', () => {
+  it('las criticas en prosa no se cortan ni se degradan y preceden al indice compacto', () => {
     withEngine((eng, dir) => {
-      const short = 'X'.repeat(50)
-      const long = 'X'.repeat(400)
-      const contents = [short, short, long, long]
-      for (let i = 1; i <= 4; i++) {
-        eng.recordNode({
-          memory_key: `r${i}`,
-          type: 'rule',
-          scope: 'project',
-          content: contents[i - 1],
-          createdAt: `2026-01-0${5 - i}T00:00:00.000Z`
-        })
+      const critical = `CRITICA ${'c'.repeat(500)}`
+      eng.recordNode({ memory_key: 'crit', type: 'rule', scope: 'project', content: critical, createdAt: '2020-01-01T00:00:00.000Z' })
+      eng.recordNode({ memory_key: 'plain-new', type: 'rule', scope: 'project', content: `NO_CRITICA ${'p'.repeat(500)}`, createdAt: '2026-01-01T00:00:00.000Z' })
+      const block = eng.buildWorkingContext('project', 4000, dir, { required: ['crit'] })
+      assert.ok(block.includes(`- [crit] ${critical}`))
+      assert.ok(block.includes('- [plain-new]'))
+      assert.ok(block.indexOf('[crit]') < block.indexOf('[plain-new]'))
+      assert.equal(block.includes('NO_CRITICA'), false)
+      assert.doesNotMatch(block, /<ContextOverflowWarning>/)
+    })
+  })
+
+  it('en limite extremo omite solo no requeridas y lista las memory_key omitidas en orden', () => {
+    withEngine((eng, dir) => {
+      const keys = []
+      for (let i = 0; i < 200; i++) {
+        const key = `omitted-${String(i).padStart(3, '0')}-${'k'.repeat(90)}`
+        keys.push(key)
+        eng.recordNode({ memory_key: key, type: 'rule', scope: 'project', content: `prosa ${i}`, createdAt: '2026-01-01T00:00:00.000Z' })
       }
-      const maxTokens = 130
-      const block = eng.buildWorkingContext('project', maxTokens, dir)
-      const m = block.match(/Context truncated due to size limits\. (\d+) rules omitted/)
-      assert.ok(m, 'warning presente')
-      assert.equal(m[1], '2')
-      assert.equal((block.match(/^- \[/gm) || []).length, 2)
-      assert.ok(block.includes('Omitted: r3, r4'))
-      assert.ok(block.length <= maxTokens * 4)
+      const { result: block, messages } = captureWarn(() => eng.buildWorkingContext('project', 4000, dir))
+      assert.equal(block.startsWith('<ProjectMemoryRules>'), true)
+      assert.equal(block.endsWith('</ProjectMemoryRules>'), true)
+      assert.ok(block.length <= 4000 * 4, 'el bloque completo, aviso incluido, respeta el presupuesto')
+      const present = keys.filter((k) => block.includes(`- [${k}]`))
+      assert.ok(present.length > 0 && present.length < keys.length)
+      const match = block.match(/Context truncated due to size limits\. (\d+) rules omitted/)
+      assert.ok(match, 'warning presente')
+      const omittedCount = Number(match[1])
+      assert.equal(omittedCount, keys.length - present.length)
+      assert.ok(messages.some((m) => m.includes(`ancleto: ${omittedCount} reglas omitidas por limite de tamano`)))
+      const manifest = block.match(/Omitted: ([^\n]*?)\./)
+      assert.ok(manifest, 'manifiesto presente')
+      const listed = manifest[1].split(', ').filter((item) => !item.startsWith('+'))
+      assert.ok(listed.length > 0)
+      for (const key of listed) {
+        assert.ok(block.includes(`- [${key}]`) === false, 'solo lista claves omitidas')
+      }
+      const warningOrder = listed.map((key) => keys.indexOf(key))
+      assert.deepEqual([...warningOrder].sort((a, b) => a - b), warningOrder, 'las claves omitidas se listan en orden')
+      assert.ok(warningOrder[0] === present.length, 'empieza por la primera clave omitida')
+      assert.equal(block.includes('crit-required'), false)
+      assert.doesNotMatch(block, /searchMemory/, 'el aviso no debe nombrar una capacidad ajena al agente')
     })
   })
 
   it('el aviso de overflow delega un Recall a @memory-keeper y no nombra searchMemory', () => {
     withEngine((eng, dir) => {
-      const contents = ['X'.repeat(50), 'X'.repeat(400), 'X'.repeat(400)]
-      for (let i = 1; i <= 3; i++) {
-        eng.recordNode({
-          memory_key: `w${i}`,
-          type: 'rule',
-          scope: 'project',
-          content: contents[i - 1],
-          createdAt: `2026-01-0${4 - i}T00:00:00.000Z`
-        })
+      for (let i = 0; i < 120; i++) {
+        const key = `w${String(i).padStart(3, '0')}-${'x'.repeat(80)}`
+        eng.recordNode({ memory_key: key, type: 'rule', scope: 'project', content: 'X'.repeat(50), createdAt: '2026-01-01T00:00:00.000Z' })
       }
-      const block = eng.buildWorkingContext('project', 130, dir)
+      const block = eng.buildWorkingContext('project', 1000, dir)
       // el prefijo y el conteo se conservan (contrato de las aserciones previas)
       assert.match(block, /Context truncated due to size limits\. (\d+) rules omitted/)
       assert.match(block, /@memory-keeper/)
@@ -771,21 +790,6 @@ describe('buildWorkingContext — truncamiento (v0.3.0 item 2)', () => {
         'el aviso nombra el topic de la tarea'
       )
       assert.doesNotMatch(block, /searchMemory/, 'el aviso no debe nombrar una capacidad ajena al agente')
-    })
-  })
-
-  it('prioriza task sobre project en la retencion con poco espacio', () => {
-    withEngine((eng, dir) => {
-      const projContent = 'P'.repeat(260)
-      eng.recordNode({ memory_key: 'proj1', type: 'rule', scope: 'project', content: projContent, createdAt: '2026-01-02T00:00:00.000Z' })
-      eng.recordNode({ memory_key: 'task1', type: 'rule', scope: 'task', content: 'TASK_SHORT', createdAt: '2026-01-01T00:00:00.000Z' })
-
-      const maxTokens = 130
-      const block = eng.buildWorkingContext('task', maxTokens, dir)
-      assert.ok(block.includes('- [task1] TASK_SHORT'))
-      assert.equal(block.includes(projContent), false)
-      assert.match(block, /1 rules omitted/)
-      assert.ok(block.length <= maxTokens * 4)
     })
   })
 
@@ -817,39 +821,42 @@ describe('buildWorkingContext — truncamiento (v0.3.0 item 2)', () => {
 
   it('respeta el presupuesto con el aviso incluido y es determinista', () => {
     withEngine((eng, dir) => {
-      for (let i = 1; i <= 10; i++) {
+      for (let i = 1; i <= 160; i++) {
         eng.recordNode({
-          memory_key: `r${i}`,
+          memory_key: `r${String(i).padStart(3, '0')}-${'y'.repeat(60)}`,
           type: 'rule',
           scope: 'project',
           content: 'X'.repeat(200),
-          createdAt: `2026-01-10T00:00:${String(60 - i).padStart(2, '0')}.000Z`
+          createdAt: `2026-01-01T00:00:${String(i % 60).padStart(2, '0')}.000Z`
         })
       }
-      const maxTokens = 400
+      const maxTokens = 1000
       const first = eng.buildWorkingContext('project', maxTokens, dir)
       const second = eng.buildWorkingContext('project', maxTokens, dir)
       assert.equal(first, second, 'dos renders consecutivos producen el mismo bloque')
       assert.ok(first.length <= maxTokens * 4, 'bloque completo <= maxTokens * CHARS_PER_TOKEN')
-      assert.match(first, /5 rules omitted/)
-      assert.ok(first.indexOf('Omitted: r6') > 0)
-      assert.ok(first.indexOf('r6, r7, r8, r9, r10') > 0)
+      assert.match(first, /\d+ rules omitted/)
     })
   })
 
   it('con mas de 40 omitidas lista 40 claves y agrega +N', () => {
     withEngine((eng, dir) => {
       const createdAt = '2026-01-01T00:00:00.000Z'
-      for (let i = 0; i < 60; i++) {
-        eng.recordNode({ memory_key: `k${String(i).padStart(2, '0')}`, type: 'rule', scope: 'project', content: 'X'.repeat(300), createdAt })
+      for (let i = 0; i < 500; i++) {
+        eng.recordNode({ memory_key: `k${String(i).padStart(3, '0')}`, type: 'rule', scope: 'project', content: 'X'.repeat(300), createdAt })
       }
-      const maxTokens = 800
+      const maxTokens = 1000
       const block = eng.buildWorkingContext('project', maxTokens, dir)
-      assert.match(block, /52 rules omitted/)
-      assert.ok(block.includes('k08'), 'la primera omitida aparece')
-      assert.ok(block.includes('k47'), 'la clave 40 del manifiesto aparece')
-      assert.equal(block.includes('k48'), false, 'mas alla del tope no se lista')
-      assert.match(block, /\+12\./)
+      const omitted = Number(block.match(/(\d+) rules omitted/)[1])
+      assert.ok(omitted > 40, 'hay mas de 40 omitidas')
+      const manifest = block.match(/Omitted: ([^\n]*?)\./)
+      assert.ok(manifest, 'manifiesto presente')
+      const items = manifest[1].split(', ')
+      const plus = items[items.length - 1]
+      assert.match(plus, /^\+\d+$/, 'el resto se cuenta con +N')
+      assert.equal(items.length - 1, 40, 'lista como maximo 40 claves')
+      assert.equal(Number(plus.slice(1)), omitted - 40, '+N cuenta todas las no listadas')
+      assert.ok(block.includes('k000'), 'la primera omitida aparece')
       assert.ok(block.length <= maxTokens * 4)
     })
   })
@@ -857,8 +864,7 @@ describe('buildWorkingContext — truncamiento (v0.3.0 item 2)', () => {
   it('con claves largas la reserva recorta el manifiesto antes del tope 40 y +N cuenta las no listadas', () => {
     withEngine((eng, dir) => {
       const createdAt = '2026-01-01T00:00:00.000Z'
-      // 39 chars por clave: 40 claves (~1.640 chars) no caben en la reserva de 800 tokens.
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 220; i++) {
         const key = `omit-${String(i).padStart(3, '0')}-${'x'.repeat(30)}`
         eng.recordNode({ memory_key: key, type: 'rule', scope: 'project', content: 'X'.repeat(300), createdAt })
       }
@@ -899,19 +905,14 @@ describe('buildWorkingContext — truncamiento (v0.3.0 item 2)', () => {
 
   it('registra por consola el conteo de omitidas', () => {
     withEngine((eng, dir) => {
-      const contents = ['X'.repeat(50), 'X'.repeat(400), 'X'.repeat(400)]
-      for (let i = 1; i <= 3; i++) {
-        eng.recordNode({
-          memory_key: `c${i}`,
-          type: 'rule',
-          scope: 'project',
-          content: contents[i - 1],
-          createdAt: `2026-01-0${4 - i}T00:00:00.000Z`
-        })
+      for (let i = 0; i < 80; i++) {
+        const key = `c${String(i).padStart(3, '0')}-${'z'.repeat(70)}`
+        eng.recordNode({ memory_key: key, type: 'rule', scope: 'project', content: 'X'.repeat(50), createdAt: '2026-01-01T00:00:00.000Z' })
       }
-      const { result, messages } = captureWarn(() => eng.buildWorkingContext('project', 130, dir))
-      assert.match(result, /2 rules omitted/)
-      assert.ok(messages.some((m) => m.includes('ancleto: 2 reglas omitidas por limite de tamano')))
+      const { result, messages } = captureWarn(() => eng.buildWorkingContext('project', 1000, dir))
+      const omitted = Number(result.match(/(\d+) rules omitted/)[1])
+      assert.ok(omitted > 0)
+      assert.ok(messages.some((m) => m.includes(`ancleto: ${omitted} reglas omitidas por limite de tamano`)))
     })
   })
 })
@@ -939,11 +940,11 @@ describe('buildWorkingContext — orden determinista de inyeccion', () => {
       eng.recordNode({ memory_key: 'z-anchor', type: 'rule', scope: 'project', content: anchored, createdAt: '2026-01-01T00:00:00.000Z' })
       eng.recordNode({ memory_key: 'a-plain', type: 'rule', scope: 'project', content: 'B'.repeat(900), createdAt: '2026-01-02T00:00:00.000Z' })
 
-      const block = eng.buildWorkingContext('project', 330, dir)
-      assert.ok(block.includes(`- [z-anchor] ${prose}`))
-      assert.equal(block.includes('B'.repeat(900)), false, 'la no anclada queda fuera del presupuesto')
-      assert.match(block, /1 rules omitted/)
-      assert.ok(block.includes('Omitted: a-plain'))
+      const block = eng.buildWorkingContext('project', undefined, dir)
+      const [anchor, plain] = orderOf(block, ['z-anchor', 'a-plain'])
+      assert.ok(anchor >= 0 && plain >= 0, 'ambas reglas aparecen en el indice compacto')
+      assert.ok(anchor < plain, 'la regla anclada gana a la no anclada en el orden')
+      assert.equal(block.includes('B'.repeat(900)), false, 'las no criticas no vuelcan su prosa')
     })
   })
 
@@ -1014,7 +1015,7 @@ describe('buildWorkingContext — reglas con bloque refs: (provenance)', () => {
       const content = `${prose}\n\nrefs:\n${refs.map((r) => `  - ${r}`).join('\n')}`
       eng.recordNode({ memory_key: 'render-with-refs', type: 'rule', scope: 'project', content })
 
-      const block = eng.buildWorkingContext('project', undefined, dir)
+      const block = eng.buildWorkingContext('project', undefined, dir, { required: ['render-with-refs'] })
       assert.match(block, new RegExp(`- \\[render-with-refs\\] ${prose}`))
       assert.equal(block.includes('refs:'), false)
       for (const ref of refs) assert.equal(block.includes(ref), false)
@@ -1033,7 +1034,7 @@ describe('buildWorkingContext — reglas con bloque refs: (provenance)', () => {
       const content = `${prose}\n\nrefs:\n  - ${first}\n\nrefs:\n  - ${second}`
       eng.recordNode({ memory_key: 'render-two-refs', type: 'rule', scope: 'project', content }, { source: 'runtime' })
 
-      const block = eng.buildWorkingContext('project', undefined, dir)
+      const block = eng.buildWorkingContext('project', undefined, dir, { required: ['render-two-refs'] })
       assert.match(block, new RegExp(`- \\[render-two-refs\\] ${prose}`))
       assert.equal(block.includes('refs:'), false)
       assert.equal(block.includes(first), false)
@@ -1049,7 +1050,7 @@ describe('buildWorkingContext — reglas con bloque refs: (provenance)', () => {
       const plain = 'Regla  con  espacios  internos'
       eng.recordNode({ memory_key: 'render-plain', type: 'rule', scope: 'project', content: plain })
 
-      const block = eng.buildWorkingContext('project', undefined, dir)
+      const block = eng.buildWorkingContext('project', undefined, dir, { required: ['render-plain'] })
       assert.equal(block.includes(`- [render-plain] ${plain}`), true)
     })
   })
@@ -1208,7 +1209,7 @@ describe('buildWorkingContext — inyeccion de topologia (D3)', () => {
       const memoryIdx = block.indexOf('<ProjectMemoryRules>')
       const topoIdx = block.indexOf('<ProjectTopology>')
       assert.ok(topoIdx >= 0 && memoryIdx > topoIdx)
-      assert.match(block, /- \[d3-rule\] regla de prueba/)
+      assert.match(block, /- \[d3-rule\]/)
       assert.equal(block.endsWith('</ProjectMemoryRules>'), true)
     })
   })
@@ -1219,7 +1220,7 @@ describe('buildWorkingContext — inyeccion de topologia (D3)', () => {
       const block = eng.buildWorkingContext('project', 2000, dir)
       assert.doesNotMatch(block, /<ProjectTopology>/)
       assert.equal(block.startsWith('<ProjectMemoryRules>'), true)
-      assert.match(block, /- \[d3-rule-2\] sin topologia/)
+      assert.match(block, /- \[d3-rule-2\]/)
     })
   })
 
@@ -2768,7 +2769,8 @@ describe('memory merge (CLI)', () => {
       const ctx = readFileSync(projectCtx, 'utf8')
       assert.doesNotMatch(ctx, /\[cli-src-1\]/)
       assert.doesNotMatch(ctx, /\[cli-src-2\]/)
-      assert.match(ctx, /\[cli-target\] target vigente/)
+      assert.match(ctx, /- \[cli-target\]/)
+      assert.equal(ctx.includes('target vigente'), false)
     })
   })
 
@@ -4343,16 +4345,15 @@ describe('searchMemory — recall task-aware (MEM-05)', () => {
 
       const block = eng.buildWorkingContext('task', 500, root, { required: ['crit-required'] })
       assert.ok(block.includes(`- [crit-required] ${critical}`), 'la requerida se inyecta completa y primera')
-      assert.ok(block.includes('- [task-anchored]'), 'el competidor de mejor scope y anclaje compite por el presupuesto')
+      assert.ok(block.includes('- [task-anchored]'), 'el competidor de mejor scope y anclaje aparece en el indice compacto')
       assert.ok(
         block.indexOf('[crit-required]') < block.indexOf('[task-anchored]'),
         'la requerida gana al competidor anclado de scope task'
       )
-      assert.equal(block.includes('B'.repeat(1600)), false, 'la no requerida queda fuera del presupuesto')
-      assert.ok(block.indexOf('[crit-required]') < block.indexOf('Omitted:'))
-      assert.doesNotMatch(block, /Omitted: [^\n]*crit-required/, 'la requerida no se lista como omitida')
-      assert.match(block, /1 rules omitted/)
-      assert.match(block, /Omitted: bulk-omitted/)
+      assert.equal(block.includes('B'.repeat(1600)), false, 'la no requerida queda en indice compacto sin prosa')
+      assert.ok(block.includes('- [bulk-omitted]'), 'la no requerida sigue visible en el indice')
+      assert.doesNotMatch(block, /<ContextOverflowWarning>/, 'el indice compacto cabe sin aviso')
+      assert.doesNotMatch(block, /Omitted:/)
       assert.ok(block.length <= 500 * 4, 'el bloque completo, aviso incluido, respeta el presupuesto')
     })
   })

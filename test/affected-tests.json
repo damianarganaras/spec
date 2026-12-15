@@ -7,6 +7,7 @@
       "tests": [
         "test/affected-set.test.js",
         "test/cli-discovery.test.js",
+        "test/cli-memory.test.js",
         "test/cli.test.js",
         "test/discovery-freshness.test.js",
         "test/curation.test.js",
@@ -25,6 +26,11 @@
         "test/test-selection.test.js"
       ],
       "reason": "suites spawn the CLI without importing it, so the import graph has no edge to src/cli"
+    },
+    {
+      "trigger": ["src/cli/commands/memory.js", "src/cli/index.js"],
+      "tests": ["test/cli-memory.test.js"],
+      "reason": "cli-memory spawns the memory command module through the CLI entrypoint; its coverage of the extracted handlers has no static import edge"
     },
     {
       "trigger": ["src/core/discovery-freshness.js"],

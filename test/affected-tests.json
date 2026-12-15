@@ -25,6 +25,11 @@
       "reason": "suites spawn the CLI without importing it, so the import graph has no edge to src/cli"
     },
     {
+      "trigger": ["scripts/eval-baseline.mjs"],
+      "tests": ["test/eval-baseline.test.js"],
+      "reason": "the suite imports the baseline script from scripts/ (a closure with no edge to src/), and the script spawns the CLI discovery --check without importing it"
+    },
+    {
       "trigger": ["commands/**", "templates/**"],
       "tests": ["test/host-matrix.test.js"],
       "reason": "host-matrix reads commands (description assertion of commandToSkill) and templates (firstLockedBlock) as text without importing them"

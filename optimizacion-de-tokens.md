@@ -39,7 +39,8 @@ Hay que separar **tres costos distintos**, porque cada uno tiene un lever difere
 
 | Tipo de costo | Qué lo genera | Se paga |
 |---|---|---|
-| **Fijo por request** | Schemas de las tools MCP + bloques inyectados (`<ProjectMemoryRules>`, `<ProjectTopology>`) + listas de skills/commands/agents | En **cada** request, se usen o no |
+| **Fijo por request** | Schemas de las tools MCP + listas de skills/commands/agents | En **cada** request, se usen o no |
+| **Working-context** | `.ancleto/working-context.md` (`<ProjectMemoryRules>`, `<ProjectTopology>`): `@ancleto/spec` lo escribe en disco y el orquestador lo lee por herramienta al inicio de la tarea (lectura única recomendada para cuidar el prompt cache) | Solo al leerlo; no se inyecta por request |
 | **Por invocación** | Cuerpo de `SKILL.md`, cuerpo de agents, comandos | Solo cuando se invoca/lee |
 | **Por exploración** | Barrido del repo para responder algo | Cuando el contexto no está a mano (o está stale) |
 
@@ -55,13 +56,13 @@ memoria); el gate de tamaño de assets es **el más chico de los tres** (§5).
 Cada request (SIEMPRE)                Solo cuando se invoca         Solo cuando hace falta
 ┌──────────────────────────┐          ┌────────────────────┐        ┌────────────────────┐
 │ schemas MCP (~1.3k)      │          │ SKILL.md (cuerpo)  │        │ references/        │
-│ <ProjectMemoryRules>     │   ───►   │ agents/*.md        │  ───►  │ (lazy: on-use)     │
-│ <ProjectTopology>        │          │ commands/*.md      │        │ pack Repomix       │
-│ descriptions 21 skill    │          └────────────────────┘        └────────────────────┘
-│ descriptions 16 cmds     │
-│ descriptions 10 agents   │
+│ descriptions 21 skill    │   ───►   │ agents/*.md        │  ───►  │ (lazy: on-use)     │
+│ descriptions 16 cmds     │          │ commands/*.md      │        │ pack Repomix       │
+│ descriptions 10 agents   │          └────────────────────┘        └────────────────────┘
 └──────────────────────────┘
 ```
+
+Los bloques `<ProjectMemoryRules>` y `<ProjectTopology>` **no** se inyectan por request: `@ancleto/spec` los escribe en `.ancleto/working-context.md` en disco y el orquestador los lee por herramienta al inicio de la tarea. Conviene una lectura única al inicio (sin releer tras escrituras en mitad de tarea) para cuidar el prompt cache.
 
 Consecuencia no obvia: **el cuerpo de una skill no cuesta siempre**, cuesta al invocarla. Lo que
 cuesta *siempre* es su **description**. Eso reordena las prioridades de §5.
@@ -200,7 +201,7 @@ test: assert current <= baseline[file] ?? __default__
 ### 5.6 Caveat honesto (no invertir en el lever equivocado)
 
 Los assets markdown son el **lever chico**. El costo always-on grande son los **schemas MCP**
-(~1.3k, ya divulgado) y los **bloques inyectados**. Un gate de tamaño vale por **evitar la deriva**
+(~1.3k, ya divulgado) y los **bloques de working-context** (`<ProjectMemoryRules>`, `<ProjectTopology>`), que el orquestador lee por herramienta al inicio de la tarea (no se inyectan por request). Un gate de tamaño vale por **evitar la deriva**
 de assets, no por el ahorro de hoy:
 
 ```

@@ -6,6 +6,7 @@
       "trigger": ["src/cli/**"],
       "tests": [
         "test/affected-set.test.js",
+        "test/cli-check-mirrors.test.js",
         "test/cli-discovery.test.js",
         "test/cli-memory.test.js",
         "test/cli.test.js",

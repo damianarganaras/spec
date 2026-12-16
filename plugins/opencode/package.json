@@ -1,0 +1,9 @@
+{
+  "name": "ancleto-guard-opencode-pilot",
+  "version": "0.0.0-pilot",
+  "private": true,
+  "type": "module",
+  "main": "ancleto-guard.js",
+  "exports": "./ancleto-guard.js",
+  "description": "Piloto opt-in de OpenCode que delega en `ancleto guard` (sin dependencias)"
+}

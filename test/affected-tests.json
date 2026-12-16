@@ -158,6 +158,24 @@
       ],
       "tests": ["test/publish-workflow.test.js"],
       "reason": "publish-workflow reads the publish workflow and the two technical-discovery docs as text without importing them"
+    },
+    {
+      "trigger": [
+        "src/core/guard.js",
+        "src/cli/commands/guard.js",
+        "src/cli/index.js"
+      ],
+      "tests": [
+        "test/guard.test.js",
+        "test/cli-guard.test.js",
+        "test/guard-plugin.test.js"
+      ],
+      "reason": "guard suites spawn the CLI and read the guard modules without importing the entrypoint for every contract"
+    },
+    {
+      "trigger": ["plugins/**"],
+      "tests": ["test/guard-plugin.test.js"],
+      "reason": "guard-plugin reads the opt-in OpenCode plugin files as text and imports the plugin module"
     }
   ]
 }

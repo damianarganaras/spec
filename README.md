@@ -374,6 +374,14 @@ ancleto import <bundle> [--repair] | ancleto import --repair
 
 ancleto check             # Verifica la integridad de la instalación (faltantes / huérfanos)
 
+ancleto guard [--json] [--change <nombre>] [--command <texto>] [--branch <nombre>]
+              [--files <csv>] [--allowed <csv>] [--delete <csv>] [--check <csv>] [--bypass <csv>]
+                          # Gate determinista read-only de 5 reglas (Capa 1):
+                          # validacion declarativa, commit/no-push/ramas/file-set,
+                          # destructivos/no-delete, idioma/keywords SDD y frescura del seed.
+                          # --json: salida estructurada (global + detalle por regla).
+                          # Exit code 0 pass / no-cero block. --help/-h sin ejecutar ni escribir.
+
 ancleto judge [--json] [--require] [--dry-run] [--timeout <ms>]
                           # Juez semántico externo opcional (jev-spec@0.4.1):
                           # advisory y opt-in con judge.enabled en .ancletorc
@@ -422,6 +430,33 @@ ancleto mcp               # Servidor MCP de memoria propia (stdio): lo consume t
 ancleto discovery [--compress] [--include <glob>] [--ignore <glob>] [--token-budget <n>]
                           # Empaqueta el repo con Repomix según tu tier
 ```
+
+---
+
+## Guard determinista (`ancleto guard`)
+
+`ancleto guard` es un gate **determinista y read-only**: no muta archivos, no ejecuta las acciones que evalúa y no agrega dependencias de runtime (la evaluación pura vive en `src/core/guard.js`, sin I/O). Reporta un estado global y el detalle por regla; con `--json` emite JSON parseable (`version`, `status`, `rules[]` con `findings[]`), y sin `--json` un reporte legible por regla.
+
+| Regla | Qué verifica |
+|---|---|
+| `declarative-validation` | Que el proyecto declare sus validaciones en `PRODUCT.md` → `## Project Commands`: reporta los checks declarados, bloquea checks configurados ausentes y bypass silenciosos, y registra la omisión sin inventar comandos. |
+| `commit-scope` | Bloquea `git push`, commits sobre ramas protegidas (`main`/`master`) y archivos fuera del file-set permitido. |
+| `no-delete` | Bloquea comandos destructivos (`rm -rf`, `git reset --hard`, `git clean -fd`) y el borrado de specs o archivos protegidos. |
+| `artifacts-language-keywords` | Valida idioma configurado (`.ancletorc` → `language`) y literales canónicos (`Requirement`, `Scenario`, `WHEN`, `THEN`, `SHALL`, `ADDED/MODIFIED/REMOVED/RENAMED Requirements`) en artifacts SDD; reporta el archivo afectado. |
+| `seed-freshness` | Reutiliza el cálculo de `ancleto discovery --check` (sin duplicar reglas de impacto y sin regenerar el seed): bloquea `MISSING` o `STALE` con `impact: material`; permite `READY` o `STALE` con `impact: minor`. |
+
+- **Exit codes**: `0` cuando todas las reglas pasan; no-cero cuando alguna bloquea.
+- **Ayuda**: `ancleto guard --help` / `ancleto guard -h` muestra el uso sin ejecutar ni escribir.
+- **Read-only**: ninguna regla escribe archivos ni dispara git push/commit/borrados.
+
+### Piloto opt-in de OpenCode (Capa 2)
+
+Bajo `plugins/opencode/` existe un shim minimalista **opt-in** (no se activa ni se instala por defecto: `ancleto install`/`upgrade` no lo copian ni lo referencian). Ver [`plugins/opencode/README.md`](plugins/opencode/README.md).
+
+- **Qué hace**: hook `tool.execute.before` sobre tools de shell (`bash`/`shell`) que delega en `ancleto guard --json --command <comando>`; si el guard bloquea, lanza el error; si el CLI falla, **fail-open** con aviso.
+- **No invasivo**: no reimplementa las reglas, no muta el system prompt ni las definiciones de tools (preserva el prompt cache de OpenCode) y no escribe archivos.
+- **Activación explícita**: agregar `"./plugins/opencode"` en `plugins` de `opencode.json(c)`, o copiar/enlazar el directorio bajo `.opencode/plugins/`.
+- **Desactivación**: quitar la entrada de `plugins` (o borrar la copia en `.opencode/plugins/`), o usar `{ "package": "./plugins/opencode", "options": { "enabled": false } }`.
 
 ---
 

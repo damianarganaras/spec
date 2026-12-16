@@ -1,0 +1,149 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { run, withDir } from './support/cli.js'
+import plugin, { evaluateCommand, extractCommand } from '../plugins/opencode/ancleto-guard.js'
+
+const FORBIDDEN_DIRECTIVE = 'eslint' + '-disable'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const PLUGIN_SRC = readFileSync(join(ROOT, 'plugins', 'opencode', 'ancleto-guard.js'), 'utf8')
+const PLUGIN_README = readFileSync(join(ROOT, 'plugins', 'opencode', 'README.md'), 'utf8')
+
+const BLOCK_REPORT = JSON.stringify({
+  version: 1,
+  status: 'block',
+  rules: [
+    {
+      rule: 'commit-scope',
+      status: 'block',
+      findings: [{ level: 'block', code: 'push-blocked', message: 'git push bloqueado: los agentes no hacen push' }]
+    }
+  ]
+})
+
+describe('plugin OpenCode — opt-in y sin activacion por defecto', () => {
+  it('install/upgrade no referencian ni copian el piloto (ASSETS sin plugins)', () => {
+    const index = readFileSync(join(ROOT, 'src', 'cli', 'index.js'), 'utf8')
+    assert.match(index, /const ASSETS = \['agents', 'commands', 'skills'\]/)
+    assert.doesNotMatch(index, /plugins\/opencode|ancleto-guard\.js/)
+  })
+
+  it('install en proyecto temporal no crea plugins ni activa el piloto', () => {
+    withDir((dir) => {
+      const r = run(['init', '--agent', 'opencode'], dir)
+      assert.equal(r.status, 0, r.stderr)
+      assert.equal(existsSync(join(dir, 'plugins')), false)
+      assert.equal(existsSync(join(dir, '.opencode', 'plugins')), false)
+    })
+  })
+
+  it('el README del piloto documenta activacion explicita y como desactivarlo', () => {
+    assert.match(PLUGIN_README, /opt-in/i)
+    assert.match(PLUGIN_README, /"plugins":/)
+    assert.match(PLUGIN_README, /\.\/plugins\/opencode/)
+    assert.match(PLUGIN_README, /desactivarlo/i)
+    assert.match(PLUGIN_README, /enabled.*false/)
+  })
+})
+
+describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () => {
+  it('no reimplementa las reglas ni toca prompts/tools', () => {
+    assert.doesNotMatch(PLUGIN_SRC, /rm\s+-rf|git\s+push|git\s+reset\s+--hard/)
+    assert.doesNotMatch(PLUGIN_SRC, /PRODUCT\.md|Project Commands|SHA?LL/)
+    assert.doesNotMatch(PLUGIN_SRC, /experimental\.chat\.system|tool\.definition|tool\.transform|chat\.message/)
+    assert.match(PLUGIN_SRC, /spawn\(executable, \['guard', '--json', '--command'/)
+  })
+
+  it('solo registra el hook execute.before (sin transform de prompt/tools)', async () => {
+    const calls = []
+    const ctx = {
+      directory: ROOT,
+      options: { spawn: () => ({ status: 0, stdout: '{"status":"pass"}' }) },
+      tool: { hook: async (name, cb) => { calls.push({ name, cb }) } }
+    }
+    await plugin.setup(ctx)
+    assert.deepEqual(calls.map((c) => c.name), ['execute.before'])
+
+    const hooks = await plugin.server({
+      directory: ROOT,
+      options: { spawn: () => ({ status: 0, stdout: '{"status":"pass"}' }) }
+    })
+    assert.deepEqual(Object.keys(hooks), ['tool.execute.before'])
+  })
+
+  it('bloquea la tool cuando guard devuelve block y propaga el motivo', async () => {
+    const fakeSpawn = (bin, args) => {
+      assert.equal(bin, 'ancleto')
+      assert.deepEqual(args.slice(0, 2), ['guard', '--json'])
+      return { status: 1, stdout: BLOCK_REPORT }
+    }
+    const hooks = await plugin.server({ directory: ROOT, options: { spawn: fakeSpawn } })
+    const input = { tool: 'bash' }
+    const output = { args: { command: 'git push origin main' } }
+    const inputSnapshot = JSON.stringify(input)
+    const outputSnapshot = JSON.stringify(output)
+    await assert.rejects(
+      () => hooks['tool.execute.before'](input, output),
+      /ancleto guard: git push bloqueado/
+    )
+    assert.equal(JSON.stringify(input), inputSnapshot, 'no muta input')
+    assert.equal(JSON.stringify(output), outputSnapshot, 'no muta args')
+  })
+
+  it('deja pasar cuando guard devuelve exit 0 o la tool no es shell', async () => {
+    let calls = 0
+    const hooks = await plugin.server({
+      directory: ROOT,
+      options: { spawn: () => { calls += 1; return { status: 0, stdout: '{"status":"pass"}' } } }
+    })
+    await hooks['tool.execute.before']({ tool: 'bash' }, { args: { command: 'echo hola' } })
+    assert.equal(calls, 1)
+    await hooks['tool.execute.before']({ tool: 'read' }, { args: { filePath: 'README.md' } })
+    assert.equal(calls, 1)
+  })
+
+  it('fail-open cuando el CLI falla o no esta disponible', async () => {
+    const hooks = await plugin.server({
+      directory: ROOT,
+      options: { spawn: () => ({ status: null, error: new Error('ENOENT') }) }
+    })
+    const originalWarn = console.warn
+    const warnings = []
+    console.warn = (msg) => warnings.push(String(msg))
+    try {
+      await hooks['tool.execute.before']({ tool: 'bash' }, { args: { command: 'echo ok' } })
+    } finally {
+      console.warn = originalWarn
+    }
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /ancleto guard: evaluacion no disponible/)
+  })
+
+  it('evaluateCommand informa unavailable sin lanzar y extractCommand solo aplica a bash/shell', () => {
+    const out = evaluateCommand({ command: 'echo hola', spawn: () => { throw new Error('boom') } })
+    assert.equal(out.blocked, false)
+    assert.equal(out.unavailable, true)
+    assert.equal(extractCommand({ tool: 'bash', input: { command: 'ls' } }), 'ls')
+    assert.equal(extractCommand({ tool: 'edit', input: { command: 'ls' } }), '')
+  })
+})
+
+describe(`plugin OpenCode — sin directivas ${FORBIDDEN_DIRECTIVE}`, () => {
+  it(`modulos y tests de guard no contienen directivas ${FORBIDDEN_DIRECTIVE}`, () => {
+    const forbidden = FORBIDDEN_DIRECTIVE
+    const files = [
+      'src/core/guard.js',
+      'src/cli/commands/guard.js',
+      'plugins/opencode/ancleto-guard.js',
+      'test/guard.test.js',
+      'test/cli-guard.test.js',
+      'test/guard-plugin.test.js'
+    ]
+    for (const rel of files) {
+      assert.equal(readFileSync(join(ROOT, rel), 'utf8').includes(forbidden), false, `${rel} contiene ${forbidden}`)
+    }
+  })
+})

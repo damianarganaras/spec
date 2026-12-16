@@ -35,7 +35,7 @@
 
 - [x] 4.1 Actualizar `aspec/backlog.md` registrando el cierre de Ola 2 Bloque 1 (`slim orchestrator.md`) con métricas, validaciones y pendientes (Bloque 2 sigue pendiente).
 - [x] 4.2 Solicitar revisión completa con `@reviewer` y resolver hallazgos hasta obtener `APPROVE`.
-- [ ] 4.3 Archivar el change: sync del delta a `aspec/specs/prompt-contracts/spec.md`, mover a `aspec/changes/archive/{YYYY-MM-DD}-slim-orchestrator-on-demand-skills/` y verificar frescura del technical seed en read-only sin regenerarlo (si `STALE` con `impact: material`, avisar y no regenerar sin aprobación explícita).
-- [ ] 4.4 Re-ejecutar post-archive las validaciones del Entregable C (`lint`, suite completa con métricas, `check`, `specs check` y Snapshot T5 si aplica) y confirmar que no se tocaron paths fuera de autorización ni hubo push/release.
-- [ ] 4.5 Escribir el reporte de cierre en `C:/Users/damia/AppData/Local/Temp/ancleto-spec-ola2-slim/reporte.md` y el resumen ejecutivo denso (10–18 líneas) en `.../handoff.txt`.
-- [ ] 4.6 Notificar a Marley con `orca orchestration send --to bot:Marley --type handoff --subject 'Ola 2 Bloque 1 (slim orchestrator) @ancleto/spec lista para PR' --body-file 'C:/Users/damia/AppData/Local/Temp/ancleto-spec-ola2-slim/handoff.txt'`.
+- [x] 4.3 Archivar el change: sync del delta a `aspec/specs/prompt-contracts/spec.md`, mover a `aspec/changes/archive/{YYYY-MM-DD}-slim-orchestrator-on-demand-skills/` y verificar frescura del technical seed en read-only sin regenerarlo (si `STALE` con `impact: material`, avisar y no regenerar sin aprobación explícita).
+- [x] 4.4 Re-ejecutar post-archive las validaciones del Entregable C (`lint`, suite completa con métricas, `check`, `specs check` y Snapshot T5 si aplica) y confirmar que no se tocaron paths fuera de autorización ni hubo push/release.
+- [x] 4.5 Escribir el reporte de cierre en `C:/Users/damia/AppData/Local/Temp/ancleto-spec-ola2-slim/reporte.md` y el resumen ejecutivo denso (10–18 líneas) en `.../handoff.txt`.
+- [x] 4.6 Notificar a Marley con `orca orchestration send --to bot:Marley --type handoff --subject 'Ola 2 Bloque 1 (slim orchestrator) @ancleto/spec lista para PR' --body-file 'C:/Users/damia/AppData/Local/Temp/ancleto-spec-ola2-slim/handoff.txt'`.

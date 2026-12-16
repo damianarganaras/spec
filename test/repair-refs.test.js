@@ -629,7 +629,8 @@ describe('memory repair refs — reparacion de refs inexistentes', () => {
 
       const afterCtx = readFileSync(ctxPath, 'utf8')
       assert.notEqual(afterCtx, beforeCtx, 'el bloque derivado se reescribio')
-      assert.match(afterCtx, /- \[regla-s14\] prosa proyecto visible/)
+      assert.match(afterCtx, /- \[regla-s14\]/)
+      assert.equal(afterCtx.includes('prosa proyecto visible'), false, 'la no critica renderiza en indice compacto')
       const render = createReadonlyMemoryEngine(fx.dbPath)
       try {
         const expectedBlock = render.buildWorkingContext('project', undefined, fx.dir, { required: [] })

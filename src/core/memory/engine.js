@@ -518,6 +518,10 @@ function isUnlimitedWorkingContext(maxTokens) {
 // en orden de inyeccion hasta el tope de 40 mientras entren; las no listadas se
 // cuentan en `+N`. Si ni el aviso minimo entra, se omite el aviso para no
 // exceder el presupuesto.
+function overflowWarning(omitted, manifest) {
+  return `\n<ContextOverflowWarning>Context truncated due to size limits. ${omitted} rules omitted.${manifest} Delegate one Recall to @memory-keeper with the task topic before delegating any other stage.</ContextOverflowWarning>`
+}
+
 function formatOverflowWarning(omitted, omittedKeys, budgetChars) {
   const maxKeys = Math.min(MAX_OMITTED_KEYS, omittedKeys.length)
   for (let count = maxKeys; count >= 0; count--) {
@@ -526,7 +530,7 @@ function formatOverflowWarning(omitted, omittedKeys, budgetChars) {
     const parts = [...listed]
     if (remaining > 0) parts.push(`+${remaining}`)
     const manifest = parts.length > 0 ? ` Omitted: ${parts.join(', ')}.` : ''
-    const warning = `\n<ContextOverflowWarning>Context truncated due to size limits. ${omitted} rules omitted.${manifest} Delegate one Recall to @memory-keeper with the task topic before delegating any other stage.</ContextOverflowWarning>`
+    const warning = overflowWarning(omitted, manifest)
     if (warning.length <= budgetChars) return warning
   }
   return ''
@@ -724,10 +728,13 @@ function requiredBudgetError(row, projectRoot) {
   return new Error(`required: la memory_key "${row.memory_key}" no entra en el presupuesto del working-context (${location})`)
 }
 
-function validateRefsForWrite({ memory_key, type, content, projectRoot }) {
+function validateRefsForWrite({ memory_key, type, content, projectRoot, allowMissingRefs = false }) {
   const prefix = `refs: la ${type} "${memory_key}"`
   const parsed = parseRefsBlock(content)
-  if (!parsed) throw new Error(`${prefix} requiere un bloque refs: con al menos una referencia`)
+  if (!parsed) {
+    if (allowMissingRefs) return
+    throw new Error(`${prefix} requiere un bloque refs: con al menos una referencia`)
+  }
   if (parsed.blocks) {
     throw new Error(`${prefix} declara ${parsed.blocks} bloques refs: y se permite exactamente uno`)
   }
@@ -1040,42 +1047,58 @@ function buildEngine(db, dbPath) {
     const wrapperOpen = `<ProjectMemoryRules>\n${UNTRUSTED_LABEL}`
     const wrapperClose = '\n</ProjectMemoryRules>'
 
+    const renderLine = (r) => requiredIndex.has(r.memory_key)
+      ? `- [${r.memory_key}] ${renderRuleContent(r.content)}`
+      : `- [${r.memory_key}]`
+
     // Sin tope: todas las reglas activas del scope, sin reserva ni aviso. Las
     // requeridas ya quedaron resueltas arriba y no pueden quedar fuera.
     if (isUnlimitedWorkingContext(budgetTokens)) {
-      const lines = rows.map((r) => `\n- [${r.memory_key}] ${renderRuleContent(r.content)}`).join('')
+      const lines = rows.map((r) => `\n${renderLine(r)}`).join('')
       const memoryBlock = `${wrapperOpen}${lines}${wrapperClose}`
       return topoBlock ? `${topoBlock}\n${memoryBlock}` : memoryBlock
     }
 
     const structuralFloor = `${wrapperOpen}${wrapperClose}`
-    if (!Number.isFinite(maxChars) || maxChars <= structuralFloor.length) {
+    const minWarningLength = overflowWarning(1, '').length
+    if (!Number.isFinite(maxChars) || maxChars <= structuralFloor.length + minWarningLength) {
       if (requiredKeys.length > 0) throw requiredBudgetError(rows[0], cwd)
       return topoBlock ? `${topoBlock}\n${structuralFloor}` : structuralFloor
     }
 
-    const reserve = Math.min(1500, Math.floor(maxChars * 0.15))
+    const requiredRows = rows.filter((r) => requiredIndex.has(r.memory_key))
+    const indexRows = rows.filter((r) => !requiredIndex.has(r.memory_key))
     let block = wrapperOpen
-    let includedCount = 0
-    for (const r of rows) {
-      const line = `- [${r.memory_key}] ${renderRuleContent(r.content)}`
-      const fits = block.length + 1 + line.length + wrapperClose.length <= maxChars - reserve
-      if (!fits) {
-        // Una requerida no se trunca ni se degrada al aviso: falla con ruta.
-        if (requiredIndex.has(r.memory_key)) throw requiredBudgetError(r, cwd)
-        break
-      }
-      block += `\n${line}`
-      includedCount++
+    for (const r of requiredRows) {
+      const line = `\n${renderLine(r)}`
+      if (block.length + line.length + wrapperClose.length > maxChars) throw requiredBudgetError(r, cwd)
+      block += line
     }
 
-    const omitted = rows.length - includedCount
-    if (omitted > 0) {
-      const omittedKeys = rows.slice(includedCount).map((r) => r.memory_key)
+    // Con el índice completo entra el bloque entero no se omite ninguna regla.
+    const allIndexLines = indexRows.map((r) => `\n${renderLine(r)}`).join('')
+    if (block.length + allIndexLines.length + wrapperClose.length <= maxChars) {
+      const memoryBlock = `${block}${allIndexLines}${wrapperClose}`
+      return topoBlock ? `${topoBlock}\n${memoryBlock}` : memoryBlock
+    }
+
+    // Antes de cortar el índice compacto se reserva espacio para el aviso.
+    const reserve = Math.min(1500, Math.floor(maxChars * 0.15))
+    let includedIndex = 0
+    for (const r of indexRows) {
+      const line = `\n${renderLine(r)}`
+      if (block.length + line.length + wrapperClose.length > maxChars - reserve) break
+      block += line
+      includedIndex++
+    }
+
+    const omittedRows = indexRows.slice(includedIndex)
+    if (omittedRows.length > 0) {
+      const omittedKeys = omittedRows.map((r) => r.memory_key)
       const budget = maxChars - block.length - wrapperClose.length
-      const warning = formatOverflowWarning(omitted, omittedKeys, budget)
+      const warning = formatOverflowWarning(omittedRows.length, omittedKeys, budget)
       if (warning) block += warning
-      console.warn(`ancleto: ${omitted} reglas omitidas por limite de tamano (scope "${scope}")`)
+      console.warn(`ancleto: ${omittedRows.length} reglas omitidas por limite de tamano (scope "${scope}")`)
     }
     const memoryBlock = `${block}${wrapperClose}`
     return topoBlock ? `${topoBlock}\n${memoryBlock}` : memoryBlock
@@ -1150,7 +1173,10 @@ function buildEngine(db, dbPath) {
   // `runtime` (default programatico y fixtures), `agent:<rol>` (solo si el runtime
   // confiable lo provee, nunca el caller). La procedencia decide una unica cosa:
   // si la escritura pasa por la validacion de refs. La exencion es el valor exacto
-  // 'runtime'; cualquier otro valor se valida (fail-closed).
+  // 'runtime'; cualquier otro valor se valida (fail-closed). Unica excepcion
+  // acotada: `recordNode` pasa `allowMissingRefs: source === 'cli:record'`
+  // (~:1205), que exime del requisito de bloque refs: pero las refs presentes
+  // siguen validandose fail-closed.
   function recordNode(input, context = {}) {
     const memory_key = String(input.memory_key || '').trim()
     const type = input.type
@@ -1178,7 +1204,8 @@ function buildEngine(db, dbPath) {
         memory_key,
         type,
         content,
-        projectRoot: resolveProjectRoot(context, dbPath)
+        projectRoot: resolveProjectRoot(context, dbPath),
+        allowMissingRefs: source === 'cli:record'
       })
     }
 

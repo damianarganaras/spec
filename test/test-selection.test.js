@@ -589,6 +589,20 @@ describe('test-selection — pins por clase de escape (repo real)', () => {
     assertCovered(plan, 'test/delta-spec-structure.test.js')
   })
 
+  it('un cambio en guard o en el piloto opt-in selecciona sus suites declaradas', () => {
+    for (const seed of ['src/core/guard.js', 'src/cli/commands/guard.js', 'src/cli/index.js']) {
+      const plan = planTestSelection({ rootDir: ROOT, seeds: [seed] })
+      assertCovered(plan, 'test/guard.test.js')
+      assertCovered(plan, 'test/cli-guard.test.js')
+    }
+    // README/package del piloto no tienen arista de import: el coupling `plugins/**`
+    // es la única vía que selecciona la suite que los lee como texto.
+    for (const seed of ['plugins/opencode/README.md', 'plugins/opencode/package.json']) {
+      const plan = planTestSelection({ rootDir: ROOT, seeds: [seed] })
+      assertCovered(plan, 'test/guard-plugin.test.js')
+    }
+  })
+
   it('un fixture de memoria selecciona la suite que lo lee sin importarlo', () => {
     const plan = planTestSelection({ rootDir: ROOT, seeds: ['test/fixtures/memory/seed.json'] })
     assertCovered(plan, 'test/memory-fixtures.test.js')

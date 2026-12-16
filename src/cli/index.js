@@ -27,6 +27,7 @@ import {
 } from '../core/judge.js'
 import { flagValue } from './lib/flags.js'
 import { memoryCmd, MEMORY_USAGE } from './commands/memory.js'
+import { guardCmd, GUARD_USAGE } from './commands/guard.js'
 import { discovery } from './commands/discovery.js'
 import { showBanner, selectOption, selectMultiple, stopBanner } from './ui.js'
 import { TIERS, TIER_CHAINS, declaredModelIds, resolveTierModels, loadModelCatalog, modelIdsFromCatalog, gratisModel, isKnownGratisModel, freeTierOnPrimary } from '../core/tier-models.js'
@@ -128,6 +129,8 @@ ancleto memory doctor [--rebuild] Diagnostica .ancleto/memory.db (integridad, FT
   ancleto mcp                           Servidor MCP de memoria propia (stdio) para tu IDE
                                         expone searchMemory, recordRule y recordDecision
   ancleto check                         Verifica integridad de archivos instalados vs manifiesto
+  ancleto guard [--json]                Evalua 5 reglas deterministas (validaciones, commit/file-set,
+                                        destructivos, artifacts y frescura del seed); read-only
   ancleto judge [--json] [--require] [--dry-run] [--timeout <ms>]
                                        Senal semantica advisory opcional (jev-spec@0.4.1;
                                        opt-in con judge.enabled en .ancletorc)
@@ -4485,6 +4488,7 @@ const SUBCOMMAND_HELP = {
   init: `ancleto init [--with-azure] [--with-playwright] [--agent <nombre>] [--tier <nivel>] [--lang <codigo>] [--exclude <globs>] [--no-mcp]
   Crea .ancletorc en el repositorio actual y configura el MCP del host`,
   memory: ['ancleto memory <subcomando> [opciones]', ...MEMORY_USAGE].join('\n'),
+  guard: GUARD_USAGE,
   import: `ancleto import <bundle> [--repair]    Restaura el bundle regenerando el MCP local
 ancleto import --repair               Repara in place la config MCP rota`,
   export: 'ancleto export [--tar <file>]         Empaqueta lo portable del proyecto (bundle + manifest.json sin rutas)',
@@ -4526,6 +4530,9 @@ if (helpText) {
     break
   case 'check':
     await checkCommand()
+    break
+  case 'guard':
+    await guardCmd(rest)
     break
   case 'judge':
     await judgeCommand(rest)

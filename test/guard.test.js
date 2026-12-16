@@ -237,6 +237,18 @@ describe('guard core — regla 4: idioma y keywords de artifacts', () => {
     assert.equal(r.status, 'pass')
   })
 
+  it('no marca heading de prosa en espanol (Requisitos) en proposal como traducido', () => {
+    const r = evaluateArtifacts({
+      artifacts: [{
+        path: 'aspec/changes/x/proposal.md',
+        content: '# Proposal\n\n## Requisitos\n\nEl cambio agrega una regla determinista.\n'
+      }],
+      language: 'auto'
+    })
+    assert.equal(r.status, 'pass')
+    assert.equal(r.findings.some((f) => f.code === 'translated-keyword'), false)
+  })
+
   it('no exige encabezado de delta a specs no-delta', () => {
     const r = evaluateArtifacts({
       artifacts: [{

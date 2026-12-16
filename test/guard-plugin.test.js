@@ -40,12 +40,25 @@ describe('plugin OpenCode — opt-in y sin activacion por defecto', () => {
     })
   })
 
+  it('el README raiz documenta guard y el piloto opt-in no invasivo', () => {
+    const readme = readFileSync(join(ROOT, 'README.md'), 'utf8')
+    assert.match(readme, /ancleto guard/)
+    assert.match(readme, /--json/)
+    assert.match(readme, /--help/)
+    assert.match(readme, /Exit codes/i)
+    assert.match(readme, /plugins\/opencode\/README\.md/)
+    assert.match(readme, /prompt cache/)
+    assert.match(readme, /opt-in/i)
+    assert.match(readme, /Desactivaci[oó]n/i)
+  })
+
   it('el README del piloto documenta activacion explicita y como desactivarlo', () => {
     assert.match(PLUGIN_README, /opt-in/i)
     assert.match(PLUGIN_README, /"plugins":/)
     assert.match(PLUGIN_README, /\.\/plugins\/opencode/)
     assert.match(PLUGIN_README, /desactivarlo/i)
     assert.match(PLUGIN_README, /enabled.*false/)
+    assert.match(PLUGIN_README, /prompt\/tools|prompt cache/i)
   })
 })
 
@@ -120,6 +133,32 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     }
     assert.equal(warnings.length, 1)
     assert.match(warnings[0], /ancleto guard: evaluacion no disponible/)
+  })
+
+  it('options.enabled=false desactiva el piloto sin registrar hooks ni spawnear', async () => {
+    const calls = []
+    const hooks = { hook: async (name) => { calls.push(name) } }
+    await plugin.setup({ directory: ROOT, options: { enabled: false }, tool: hooks })
+    const serverHooks = await plugin.server({ directory: ROOT, options: { enabled: false } })
+    assert.deepEqual(calls, [])
+    assert.deepEqual(serverHooks, {})
+  })
+
+  it('evaluateCommand propaga el exit code bloqueante y tolera stdout no JSON', () => {
+    const blocked = evaluateCommand({
+      command: 'git push origin main',
+      spawn: () => ({ status: 1, stdout: BLOCK_REPORT })
+    })
+    assert.equal(blocked.blocked, true)
+    assert.equal(blocked.status, 1)
+    assert.match(blocked.reason, /git push bloqueado/)
+    const fallback = evaluateCommand({
+      command: 'rm -rf /',
+      spawn: () => ({ status: 2, stdout: 'no-json' })
+    })
+    assert.equal(fallback.blocked, true)
+    assert.equal(fallback.status, 2)
+    assert.match(fallback.reason, /exit 2/)
   })
 
   it('evaluateCommand informa unavailable sin lanzar y extractCommand solo aplica a bash/shell', () => {

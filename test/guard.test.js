@@ -44,9 +44,19 @@ El sistema SHALL evaluar.
 `
 
 describe('guard core — arquitectura determinista', () => {
+  it('el CLI reutiliza flagValue y el dispatch delega sin duplicar reglas', () => {
+    const cmd = readFileSync(join(ROOT, 'src', 'cli', 'commands', 'guard.js'), 'utf8')
+    const index = readFileSync(join(ROOT, 'src', 'cli', 'index.js'), 'utf8')
+    assert.match(cmd, /import\s*\{[^}]*\bflagValue\b[^}]*\}\s*from\s*'\.\.\/lib\/flags\.js'/)
+    assert.match(index, /import\s*\{[^}]*\bguardCmd\b[^}]*\}\s*from\s*'\.\/commands\/guard\.js'/)
+    assert.match(index, /case 'guard':\s*\n\s*await guardCmd\(rest\)/)
+    assert.doesNotMatch(index, /evaluateGuard|parseProjectCommands/)
+  })
+
   it('no importa nada ni accede a I/O', () => {
     const src = readFileSync(join(ROOT, 'src', 'core', 'guard.js'), 'utf8')
     assert.doesNotMatch(src, /^\s*import\s/m, 'guard.js no debe importar modulos externos')
+    assert.doesNotMatch(src, /^\s*export\s+\*?\s*from\s/m, 'guard.js no debe reexportar modulos externos')
     assert.doesNotMatch(src, /node:fs|node:child_process|node:http|fetch\(/)
   })
 

@@ -86,8 +86,10 @@ describe('CLI guard — contrato JSON y exit codes', () => {
   it('--json es parseable con status global y detalle por las 5 reglas', () => {
     withDir((dir) => {
       seedFixture(dir)
+      const before = snapshotTree(dir)
       const r = run(PASS_ARGS, dir)
       assert.equal(r.status, 0, r.stderr)
+      assert.deepEqual(snapshotTree(dir), before, 'guard no debe escribir archivos')
       const report = JSON.parse(r.stdout)
       assert.equal(report.version, 1)
       assert.equal(report.status, 'pass')

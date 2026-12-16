@@ -260,9 +260,12 @@ export function evaluateDestructive(input = {}) {
 }
 
 const TRANSLATED_PATTERNS = [
-  { re: /^#{1,6}\s*(?:Requisitos?\s+(?:agregados|modificados|eliminados|renombrados)|Requisitos?|Escenarios?)\s*:/im, label: 'heading traducido (Requirement/Scenario)' },
+  { re: /^#{1,6}\s*(?:Requisitos?\s+(?:agregados|modificados|eliminados|renombrados)|Requisitos?|Escenarios?)/im, label: 'heading traducido (Requirement/Scenario)' },
   { re: /\*\*\s*(?:CUANDO|ENTONCES|MIENTRAS|DEBE(?:R[AÁ])?|NO\s+DEBE|PUEDE)\s*\*\*/i, label: 'keyword traducido (WHEN/THEN/SHALL)' }
 ]
+
+const DELTA_PATH_RE = /(^|\/)aspec\/changes\/(?:.*\/)?specs\/(?:.*\/)?spec\.md$/i
+const DELTA_HEADING_RE = /^##\s+(?:ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\s*$/m
 
 const EN_STOPWORDS = new Set(['the', 'and', 'with', 'that', 'this', 'from', 'for', 'are', 'is', 'be', 'must', 'not', 'when', 'then', 'shall', 'of', 'to', 'in', 'on', 'by', 'as', 'it', 'or', 'an', 'a', 'should', 'will'])
 const ES_STOPWORDS = new Set(['el', 'la', 'los', 'las', 'de', 'del', 'que', 'y', 'en', 'un', 'una', 'por', 'para', 'con', 'no', 'se', 'como', 'cuando', 'entonces', 'debe', 'ser', 'este', 'esta', 'son', 'al', 'lo', 'su', 'sus', 'o', 'pero', 'más', 'mas', 'cada', 'solo', 'sólo'])
@@ -295,7 +298,7 @@ function analyzeArtifact(artifact, language) {
   }
   const isSpec = /(^|\/)spec\.md$/i.test(path) || /(^|\/)specs\/.*\.md$/i.test(path)
   if (isSpec) {
-    const isDelta = /^##\s+(?:ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\s*$/m.test(content)
+    const isDelta = DELTA_PATH_RE.test(path)
     const required = ['### Requirement:', '#### Scenario:', '**WHEN**', '**THEN**', 'SHALL']
     for (const keyword of required) {
       if (!content.includes(keyword)) {
@@ -303,7 +306,7 @@ function analyzeArtifact(artifact, language) {
           `archivo ${path}: falta keyword canonico '${keyword}'`, { file: path }))
       }
     }
-    if (isDelta && !/^##\s+(?:ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\s*$/m.test(content)) {
+    if (isDelta && !DELTA_HEADING_RE.test(content)) {
       findings.push(finding('block', 'missing-keyword',
         `archivo ${path}: delta sin encabezado '## ADDED/MODIFIED/REMOVED/RENAMED Requirements'`, { file: path }))
     }

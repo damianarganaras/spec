@@ -205,6 +205,49 @@ describe('guard core — regla 4: idioma y keywords de artifacts', () => {
     assert.ok(r.findings.some((f) => f.code === 'translated-keyword' && f.file.includes('spec.md')))
   })
 
+  it('bloquea delta sin encabezado canonico de seccion aunque tenga keywords validos', () => {
+    const r = evaluateArtifacts({
+      artifacts: [{
+        path: 'aspec/changes/x/specs/guard/spec.md',
+        content: '# Delta\n\n### Requirement: X\n\nEl sistema SHALL hacer.\n\n#### Scenario: Y\n- **WHEN** a\n- **THEN** b\n'
+      }],
+      language: 'auto'
+    })
+    assert.equal(r.status, 'block')
+    assert.ok(r.findings.some((f) => f.code === 'missing-keyword' && f.file === 'aspec/changes/x/specs/guard/spec.md' && f.message.includes('ADDED/MODIFIED/REMOVED/RENAMED Requirements')))
+  })
+
+  it('bloquea encabezado traducido sin dos puntos', () => {
+    const r = evaluateArtifacts({
+      artifacts: [{
+        path: 'aspec/changes/x/specs/guard/spec.md',
+        content: '# Delta\n\n## Requisitos agregados\n\n### Requirement: X\n\nEl sistema SHALL hacer.\n\n#### Scenario: Y\n- **WHEN** a\n- **THEN** b\n'
+      }],
+      language: 'auto'
+    })
+    assert.equal(r.status, 'block')
+    assert.ok(r.findings.some((f) => f.code === 'translated-keyword' && f.file === 'aspec/changes/x/specs/guard/spec.md'))
+  })
+
+  it('pasa delta valido con encabezado canonico', () => {
+    const r = evaluateArtifacts({
+      artifacts: [{ path: 'aspec/changes/x/specs/guard/spec.md', content: SPEC_OK }],
+      language: 'auto'
+    })
+    assert.equal(r.status, 'pass')
+  })
+
+  it('no exige encabezado de delta a specs no-delta', () => {
+    const r = evaluateArtifacts({
+      artifacts: [{
+        path: 'aspec/specs/guard/spec.md',
+        content: '# Guard\n\n### Requirement: X\n\nEl sistema SHALL hacer.\n\n#### Scenario: Y\n- **WHEN** a\n- **THEN** b\n'
+      }],
+      language: 'auto'
+    })
+    assert.equal(r.status, 'pass')
+  })
+
   it('bloquea idioma inconsistente respecto de .ancletorc', () => {
     const englishProse = 'The change must add the guard rule and should validate that this artifact is not written in the configured language because it needs to block.'
     const r = evaluateArtifacts({

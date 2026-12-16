@@ -2466,6 +2466,10 @@ async function checkCommand() {
       // faltante (✖): el exit code NO se ve alterado por divergencias (solo por faltantes).
       if (cat === 'agents') {
         agentWarnings.push(...await checkAgentsFrontmatter(cwd, dirRel, actual, expected, ext, modelCatalog))
+      } else if (cat === 'commands' && dirRel === AGENT_TARGETS.opencode.commands.dir) {
+        agentWarnings.push(...await checkOpencodeCommandsContent(cwd, dirRel, actual, expected, ext))
+      } else if (cat === 'skills' && dirRel === AGENT_TARGETS.opencode.skills.dir) {
+        agentWarnings.push(...await checkOpencodeSkillsContent(cwd, dirRel))
       }
       if (missingFiles.length === 0 && orphanFiles.length === 0) {
         console.log(`  ✔ ${dirRel} (${actual.length} archivos)`)
@@ -2522,6 +2526,60 @@ async function checkCommand() {
   console.log(`ancleto: check -> ${missing} faltantes, ${orphans} huerfanos`)
   for (const w of warnings) console.log(`  ⚠ ${w}`)
   process.exit(missing > 0 ? 1 : 0)
+}
+
+function mirrorContentDrift(dirRel, relPath) {
+  return `${dirRel}/${relPath} (contenido diverge de la fuente canónica; corré 'ancleto upgrade' para regenerarlo)`
+}
+
+// Mirrors `.opencode/` de commands y skills: compara cada archivo esperado contra la
+// misma transformacion que usa `installAgentAssets` (adaptFrontmatter para el host
+// activo; copia verbatim de no-markdown). Los huerfanos y archivos sin fuente
+// canonica comparable no se evaluan como drift de contenido.
+async function checkOpencodeCommandsContent(cwd, dirRel, actual, expected, fileExt) {
+  const warnings = []
+  const nameFromFile = (f) => fileExt ? f.slice(0, -fileExt.length) : f.replace(/\.md$/, '')
+  for (const f of actual) {
+    if (!expected.includes(f)) continue
+    const name = nameFromFile(f)
+    const srcPath = join(ROOT, 'commands', `${name}.md`)
+    if (!(await exists(srcPath))) continue
+    const source = await readFile(srcPath, 'utf8')
+    const esperado = adaptFrontmatter(source, 'opencode', 'commands', name)
+    const instalado = await readFile(join(cwd, dirRel, f), 'utf8')
+    if (instalado !== esperado) warnings.push(mirrorContentDrift(dirRel, f))
+  }
+  return warnings
+}
+
+async function listMirrorFiles(dir, base = dir) {
+  const files = []
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name)
+    if (e.isDirectory()) files.push(...await listMirrorFiles(p, base))
+    else if (e.isFile()) files.push(relative(base, p).replace(/\\/g, '/'))
+  }
+  return files
+}
+
+async function checkOpencodeSkillsContent(cwd, dirRel) {
+  const warnings = []
+  const destDir = join(cwd, dirRel)
+  for (const rel of await listMirrorFiles(destDir)) {
+    const srcPath = join(ROOT, 'skills', ...rel.split('/'))
+    if (!(await exists(srcPath))) continue
+    const mirrorPath = join(destDir, ...rel.split('/'))
+    if (rel.endsWith('.md')) {
+      const source = await readFile(srcPath, 'utf8')
+      const esperado = adaptFrontmatter(source, 'opencode', 'skills')
+      const instalado = await readFile(mirrorPath, 'utf8')
+      if (instalado !== esperado) warnings.push(mirrorContentDrift(dirRel, rel))
+    } else {
+      const [source, instalado] = await Promise.all([readFile(srcPath), readFile(mirrorPath)])
+      if (!source.equals(instalado)) warnings.push(mirrorContentDrift(dirRel, rel))
+    }
+  }
+  return warnings
 }
 
 // T3 (delta `frontmatter-adapters`): para cada `.md` de un directorio de agents
@@ -2648,6 +2706,7 @@ async function checkAgentsFrontmatter(cwd, dirRel, actual, expected, fileExt, mo
     }
     if (instalado !== esperado && !conTierEstados.includes(instalado)) {
       console.log(`  ⚠ ${dirRel}/${f} (frontmatter diverge del adaptador para host '${host}')`)
+      if (dirRel === AGENT_TARGETS.opencode.agents.dir) advisories.push(mirrorContentDrift(dirRel, f))
     }
   }
   if (tierDiff > 0) {

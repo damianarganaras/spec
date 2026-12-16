@@ -2,6 +2,14 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.45.1] - 2026-12-16
+
+### Docs
+- **README bilingüe en npm**: `README.md` en inglés y `README.es.md` en español (PR #46).
+
+### Notas
+- Patch release para que npm publique el README bilingüe.
+
 ## [0.45.0] - 2026-12-16
 
 ### Changed

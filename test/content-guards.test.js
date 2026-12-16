@@ -3096,3 +3096,59 @@ describe('content guards - política de test automation', () => {
     assert.match(t, /PRODUCT\.md/)
   })
 })
+
+describe('content guards - orquestador slim con skills on-demand (slim-orchestrator-on-demand-skills)', () => {
+  const ON_DEMAND_SKILLS = [
+    'ancleto-orchestrator-path-a',
+    'ancleto-orchestrator-path-b',
+    'ancleto-orchestrator-team-memory',
+    'ancleto-orchestrator-explore',
+    'ancleto-orchestrator-seed',
+    'ancleto-orchestrator-communication',
+    'ancleto-orchestrator-machine-env',
+    'ancleto-orchestrator-intake',
+    'ancleto-orchestrator-triage'
+  ]
+
+  it('el orquestador apunta de forma explicita a cada skill on-demand extraida', () => {
+    const orchestrator = readAgent('orchestrator')
+    const guard = (text) => {
+      for (const skill of ON_DEMAND_SKILLS) {
+        assert.ok(text.includes(`\`${skill}\``), `falta el puntero a la skill on-demand ${skill}`)
+      }
+    }
+    assert.doesNotThrow(() => guard(orchestrator))
+    assertMutationBreaks(guard, orchestrator, [
+      ['Load the `ancleto-orchestrator-path-a` skill for the full procedure.', 'Follow the procedure.'],
+      ['Load the `ancleto-orchestrator-intake` skill for full intake rules.', 'Follow the intake rules.']
+    ])
+  })
+
+  it('cada skill on-demand existe y cumple la convencion de frontmatter de skills', () => {
+    for (const skill of ON_DEMAND_SKILLS) {
+      const file = join(ROOT, 'skills', skill, 'SKILL.md')
+      assert.ok(existsSync(file), `falta skills/${skill}/SKILL.md`)
+      const text = readFileSync(file, 'utf8')
+      const guard = (raw) => {
+        const fm = raw.match(/^---\n([\s\S]*?)\n---\n/)
+        assert.ok(fm, `${skill}: falta el bloque de frontmatter`)
+        const lines = fm[1].split('\n')
+        const hasValue = (key) =>
+          lines.some((line) => line.startsWith(`${key}:`) && line.slice(key.length + 1).trim().length > 0)
+        for (const key of ['name', 'description', 'license', 'compatibility']) {
+          assert.ok(hasValue(key), `${skill}: frontmatter sin ${key}`)
+        }
+        assert.ok(lines.includes(`name: ${skill}`), `${skill}: name debe coincidir con el directorio`)
+        assert.ok(lines.includes('metadata:'), `${skill}: frontmatter sin metadata`)
+        assert.ok(lines.includes('  author: ancleto'), `${skill}: metadata sin author: ancleto`)
+        assert.ok(lines.includes("  version: '1.0'"), `${skill}: metadata sin version: '1.0'`)
+        assert.ok(raw.slice(fm[0].length).trim().length > 0, `${skill}: body vacio`)
+      }
+      assert.doesNotThrow(() => guard(text))
+      assertMutationBreaks(guard, text, [
+        [`name: ${skill}`, 'name: otro'],
+        ['license: MIT', 'license:']
+      ])
+    }
+  })
+})

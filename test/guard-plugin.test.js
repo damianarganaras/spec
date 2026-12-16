@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { run, withDir } from './support/cli.js'
-import plugin, { evaluateCommand, extractCommand } from '../plugins/opencode/ancleto-guard.js'
+import plugin, { evaluateCommand, extractCommand, resolveCliEntry } from '../plugins/opencode/ancleto-guard.js'
 
 const FORBIDDEN_DIRECTIVE = 'eslint' + '-disable'
 
@@ -67,7 +67,8 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     assert.doesNotMatch(PLUGIN_SRC, /rm\s+-rf|git\s+push|git\s+reset\s+--hard/)
     assert.doesNotMatch(PLUGIN_SRC, /PRODUCT\.md|Project Commands|SHA?LL/)
     assert.doesNotMatch(PLUGIN_SRC, /experimental\.chat\.system|tool\.definition|tool\.transform|chat\.message/)
-    assert.match(PLUGIN_SRC, /spawn\(executable, \['guard', '--json', '--command'/)
+    assert.match(PLUGIN_SRC, /spawn\(process\.execPath, \[cliEntry, 'guard', '--json', '--command'/)
+    assert.match(PLUGIN_SRC, /shell: false/)
   })
 
   it('solo registra el hook execute.before (sin transform de prompt/tools)', async () => {
@@ -88,9 +89,12 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
   })
 
   it('bloquea la tool cuando guard devuelve block y propaga el motivo', async () => {
-    const fakeSpawn = (bin, args) => {
-      assert.equal(bin, 'ancleto')
-      assert.deepEqual(args.slice(0, 2), ['guard', '--json'])
+    const fakeSpawn = (bin, args, opts) => {
+      assert.equal(bin, process.execPath)
+      assert.match(args[0], /src[\\/]cli[\\/]index\.js$/)
+      assert.deepEqual(args.slice(1, 4), ['guard', '--json', '--command'])
+      assert.equal(args[4], 'git push origin main')
+      assert.equal(opts.shell, false)
       return { status: 1, stdout: BLOCK_REPORT }
     }
     const hooks = await plugin.server({ directory: ROOT, options: { spawn: fakeSpawn } })
@@ -167,6 +171,34 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     assert.equal(out.unavailable, true)
     assert.equal(extractCommand({ tool: 'bash', input: { command: 'ls' } }), 'ls')
     assert.equal(extractCommand({ tool: 'edit', input: { command: 'ls' } }), '')
+  })
+
+  it('resolveCliEntry encuentra el entry JS del repo y respeta bin explicito', () => {
+    assert.match(resolveCliEntry({ cwd: ROOT }), /src[\\/]cli[\\/]index\.js$/)
+    const explicit = join(ROOT, 'src', 'cli', 'index.js')
+    assert.equal(resolveCliEntry({ cwd: ROOT, bin: explicit, env: {} }), explicit)
+  })
+
+  it('spawn real (sin fake) evalua el comando completo y no ejecuta el string en un shell', () => {
+    withDir((dir) => {
+      const push = evaluateCommand({ command: 'git push origin main', cwd: dir, env: {} })
+      assert.equal(push.blocked, true)
+      const pushRule = push.report.rules.find((r) => r.rule === 'commit-scope')
+      assert.equal(pushRule.status, 'block')
+      assert.ok(pushRule.findings.some((f) => f.code === 'push-blocked'))
+
+      const destructive = evaluateCommand({ command: 'rm -rf /', cwd: dir, env: {} })
+      assert.equal(destructive.blocked, true)
+      const deleteRule = destructive.report.rules.find((r) => r.rule === 'no-delete')
+      assert.equal(deleteRule.status, 'block')
+      assert.ok(deleteRule.findings.some((f) => f.code === 'destructive-command'))
+
+      const raw = evaluateCommand({ command: 'git status & echo pwn > marker', cwd: dir, env: {} })
+      assert.equal(existsSync(join(dir, 'marker')), false, 'el comando evaluado no debe ejecutarse')
+      assert.equal(raw.report.rules.find((r) => r.rule === 'commit-scope').status, 'pass')
+      assert.equal(raw.report.rules.find((r) => r.rule === 'no-delete').status, 'pass')
+      assert.equal(raw.report.rules.find((r) => r.rule === 'seed-freshness').status, 'block')
+    })
   })
 })
 

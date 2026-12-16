@@ -82,6 +82,15 @@ function seedFixture(dir) {
 
 const PASS_ARGS = ['guard', '--json', '--branch', 'feat/demo', '--change', 'demo', '--command', 'echo ok']
 
+function writeWorktreeGit(dir, branch) {
+  const gitDir = join(dir, 'src', '.git-worktree')
+  mkdirSync(gitDir, { recursive: true })
+  writeFileSync(join(gitDir, 'HEAD'), branch
+    ? `ref: refs/heads/${branch}\n`
+    : '0123456789abcdef0123456789abcdef01234567\n')
+  writeFileSync(join(dir, '.git'), 'gitdir: src/.git-worktree\n')
+}
+
 describe('CLI guard — contrato JSON y exit codes', () => {
   it('--json es parseable con status global y detalle por las 5 reglas', () => {
     withDir((dir) => {
@@ -148,6 +157,45 @@ describe('CLI guard — contrato JSON y exit codes', () => {
       assert.match(r.stdout, /ancleto guard: PASS/)
       assert.match(r.stdout, /declarative-validation: PASS/)
       assert.match(r.stdout, /seed-freshness: PASS/)
+    })
+  })
+})
+
+describe('CLI guard — worktree con .git file', () => {
+  it('resuelve gitdir relativo y bloquea commit en rama protegida', () => {
+    withDir((dir) => {
+      seedFixture(dir)
+      writeWorktreeGit(dir, 'main')
+      const r = run(['guard', '--json', '--change', 'demo', '--command', 'git commit -m demo'], dir)
+      assert.notEqual(r.status, 0)
+      const report = JSON.parse(r.stdout)
+      const commitRule = report.rules.find((x) => x.rule === 'commit-scope')
+      assert.equal(commitRule.status, 'block')
+      assert.ok(commitRule.findings.some((f) => f.code === 'protected-branch' && f.message.includes('main')))
+    })
+  })
+
+  it('permite commit en rama no protegida resuelta desde gitdir', () => {
+    withDir((dir) => {
+      seedFixture(dir)
+      writeWorktreeGit(dir, 'feat/demo')
+      const r = run(['guard', '--json', '--change', 'demo', '--command', 'git commit -m demo'], dir)
+      assert.equal(r.status, 0, r.stdout + r.stderr)
+      const report = JSON.parse(r.stdout)
+      assert.equal(report.rules.find((x) => x.rule === 'commit-scope').status, 'pass')
+    })
+  })
+
+  it('HEAD detached bloquea commit con branch-unknown', () => {
+    withDir((dir) => {
+      seedFixture(dir)
+      writeWorktreeGit(dir, null)
+      const r = run(['guard', '--json', '--change', 'demo', '--command', 'git commit -m demo'], dir)
+      assert.notEqual(r.status, 0)
+      const report = JSON.parse(r.stdout)
+      const commitRule = report.rules.find((x) => x.rule === 'commit-scope')
+      assert.equal(commitRule.status, 'block')
+      assert.ok(commitRule.findings.some((f) => f.code === 'branch-unknown' && f.level === 'block'))
     })
   })
 })

@@ -186,7 +186,8 @@ export function evaluateCommitScope(input = {}) {
   const isCommit = action === 'commit' || /\bgit\s+commit\b/i.test(command)
   if (isCommit) {
     if (!branch) {
-      findings.push(finding('info', 'branch-unknown', 'rama no informada; no se evalua rama protegida'))
+      findings.push(finding('block', 'branch-unknown',
+        'commit bloqueado: rama no determinable; no se puede verificar que no sea protegida'))
     } else if (protectedBranches.includes(branch)) {
       findings.push(finding('block', 'protected-branch',
         `commit bloqueado sobre rama protegida: ${branch}`))
@@ -209,7 +210,7 @@ function detectDestructiveCommand(command) {
   if (/\bgit\s+reset\s+--hard\b/i.test(command)) hits.push('git reset --hard')
   if (/\bgit\s+clean\b[^\n;&|]*/gi.test(command)) {
     for (const m of command.matchAll(/\bgit\s+clean\b([^\n;&|]*)/gi)) {
-      const flags = m[1].split(/\s+/).filter((t) => t.startsWith('-'))
+      const flags = m[1].split(/\s+/).filter((t) => t.startsWith('-')).map((f) => f.toLowerCase())
       const letters = flags.filter((f) => !f.startsWith('--')).join('')
       const hasForce = letters.includes('f') || flags.includes('--force')
       const hasDirs = letters.includes('d')
@@ -218,7 +219,7 @@ function detectDestructiveCommand(command) {
   }
   for (const m of command.matchAll(/\brm\b([^\n;&|]*)/gi)) {
     const tokens = m[1].trim().split(/\s+/).filter(Boolean)
-    const flags = tokens.filter((t) => t.startsWith('-'))
+    const flags = tokens.filter((t) => t.startsWith('-')).map((f) => f.toLowerCase())
     const letters = flags.filter((f) => !f.startsWith('--')).join('')
     const recursive = letters.includes('r') || flags.includes('--recursive')
     const force = letters.includes('f') || flags.includes('--force')
@@ -334,18 +335,25 @@ export function evaluateArtifacts(input = {}) {
   return result('artifacts-language-keywords', findings)
 }
 
+// La regla del guard es mas estricta que el gate de `discovery --check --gate`
+// (`isSeedGateBlocking` en discovery-freshness): aqui solo pasan READY o
+// STALE con impact minor; cualquier otro estado o impact bloquea. Se evalua
+// localmente para mantener este modulo puro sin imports; el estado e impact se
+// calculan reutilizando `src/core/discovery-freshness.js` via el comando CLI.
 export function evaluateSeedFreshness(input = {}) {
-  const state = String(input.state || '').toUpperCase()
-  const impact = String(input.impact || 'none').toLowerCase()
+  const state = String(input.state || '').trim().toUpperCase()
+  const impact = String(input.impact || '').trim().toLowerCase()
   const findings = []
   if (state === 'READY') {
     findings.push(finding('info', 'seed-ready', 'seed READY'))
-  } else if (state === 'STALE' && impact !== 'material') {
+  } else if (state === 'STALE' && impact === 'minor') {
     findings.push(finding('info', 'seed-stale-minor', `seed STALE con impact: ${impact}; se permite continuar`))
   } else if (state === 'MISSING') {
     findings.push(finding('block', 'seed-missing', 'seed MISSING: se requiere technical seed antes de continuar'))
-  } else if (state === 'STALE') {
+  } else if (state === 'STALE' && impact === 'material') {
     findings.push(finding('block', 'seed-stale-material', 'seed STALE con impact: material: se requiere regenerar (aprobacion explicita)'))
+  } else if (state === 'STALE') {
+    findings.push(finding('block', 'seed-unverified', `seed STALE con impact no verificable: '${impact || 'desconocido'}'`))
   } else {
     findings.push(finding('block', 'seed-unverified', `seed no verificable: estado '${state || 'desconocido'}'`))
   }

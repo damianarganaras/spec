@@ -128,6 +128,15 @@ export function computeImpact(stored, sources, fileHashes) {
   return { impact, changedAreas: [...changedAreas].sort(), materialReasons, notes }
 }
 
+// Predicado unico del gate `discovery --check --gate`: bloquea solo MISSING o
+// STALE con impact material. El guard (`src/core/guard.js`) aplica una regla
+// mas estricta (solo READY o STALE minor pasan) y la evalua sin imports.
+export function isSeedGateBlocking(state, impact = 'none') {
+  const normalizedState = String(state || '').trim().toUpperCase()
+  const normalizedImpact = String(impact || 'none').trim().toLowerCase()
+  return normalizedState === 'MISSING' || (normalizedState === 'STALE' && normalizedImpact === 'material')
+}
+
 // seed-map.json lo escribe la skill al generar: cada documento → areas de
 // primer nivel (o archivos raiz) de las que saco evidencia. Misma convencion que areaOf.
 export function affectedDocsFor(seedMap, changedAreas) {

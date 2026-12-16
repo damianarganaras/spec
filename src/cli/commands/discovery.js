@@ -12,7 +12,8 @@ import {
   isEphemeralSource,
   isEphemeralOnlyChange,
   computeImpact,
-  affectedDocsFor
+  affectedDocsFor,
+  isSeedGateBlocking
 } from '../../core/discovery-freshness.js'
 import { flagValue } from '../lib/flags.js'
 
@@ -220,7 +221,7 @@ async function checkDiscovery(flags = []) {
   }
   const gate = flags.includes('--gate')
   const allowStale = flags.includes('--allow-stale')
-  const blocking = state === 'MISSING' || (state === 'STALE' && impact === 'material')
+  const blocking = isSeedGateBlocking(state, impact)
   const acknowledged = gate && allowStale && blocking
   console.log(JSON.stringify({
     schemaVersion: 2,

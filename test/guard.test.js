@@ -13,6 +13,7 @@ import {
   evaluateSeedFreshness,
   evaluateGuard
 } from '../src/core/guard.js'
+import { isSeedGateBlocking } from '../src/core/discovery-freshness.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -129,6 +130,12 @@ describe('guard core — regla 2: commit acotado / no-push / ramas / file-set', 
     assert.ok(main.findings.some((f) => f.code === 'protected-branch'))
   })
 
+  it('bloquea commit si la rama no se puede determinar', () => {
+    const r = evaluateCommitScope({ action: 'commit' })
+    assert.equal(r.status, 'block')
+    assert.ok(r.findings.some((f) => f.code === 'branch-unknown' && f.level === 'block'))
+  })
+
   it('bloquea archivos fuera del file-set permitido', () => {
     const r = evaluateCommitScope({
       action: 'commit',
@@ -154,6 +161,14 @@ describe('guard core — regla 2: commit acotado / no-push / ramas / file-set', 
 describe('guard core — regla 3: destructivos y borrado protegido', () => {
   it('bloquea rm -rf, git reset --hard y git clean -fd', () => {
     for (const command of ['rm -rf tmp/build', 'git reset --hard HEAD~1', 'git clean -fd']) {
+      const r = evaluateDestructive({ command })
+      assert.equal(r.status, 'block', command)
+      assert.ok(r.findings.some((f) => f.code === 'destructive-command'), command)
+    }
+  })
+
+  it('detecta flags destructivos sin distinguir mayusculas', () => {
+    for (const command of ['rm -Rf tmp/build', 'rm -RF tmp/build', 'git clean -Fd', 'git reset --HARD']) {
       const r = evaluateDestructive({ command })
       assert.equal(r.status, 'block', command)
       assert.ok(r.findings.some((f) => f.code === 'destructive-command'), command)
@@ -284,7 +299,24 @@ describe('guard core — regla 5: frescura del seed', () => {
     assert.ok(stale.findings.some((f) => f.code === 'seed-stale-material'))
   })
 
+  it('bloquea STALE con impact none o invalido', () => {
+    for (const impact of ['none', 'desconocido', '']) {
+      const r = evaluateSeedFreshness({ state: 'STALE', impact })
+      assert.equal(r.status, 'block', impact)
+      assert.ok(r.findings.some((f) => f.code === 'seed-unverified'), impact)
+    }
+  })
+
   it('bloquea estado no verificable', () => {
     assert.equal(evaluateSeedFreshness({ state: 'UNVERIFIED', impact: 'none' }).status, 'block')
+  })
+
+  it('predicado compartido del gate de discovery conserva su contrato', () => {
+    assert.equal(isSeedGateBlocking('MISSING', 'none'), true)
+    assert.equal(isSeedGateBlocking('STALE', 'material'), true)
+    assert.equal(isSeedGateBlocking('READY', 'none'), false)
+    assert.equal(isSeedGateBlocking('STALE', 'minor'), false)
+    assert.equal(isSeedGateBlocking('STALE', 'none'), false)
+    assert.equal(isSeedGateBlocking('PARTIAL', 'none'), false)
   })
 })

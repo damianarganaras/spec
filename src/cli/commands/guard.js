@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync, existsSync } from 'node:fs'
-import { join, dirname, relative } from 'node:path'
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
+import { join, dirname, relative, resolve, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { flagValue } from '../lib/flags.js'
@@ -53,10 +53,28 @@ function readLanguage(cwd) {
   }
 }
 
-function readBranch(cwd) {
-  const head = readText(join(cwd, '.git', 'HEAD')).trim()
+function readHeadBranch(gitDir) {
+  const head = readText(join(gitDir, 'HEAD')).trim()
   const m = head.match(/^ref:\s+refs\/heads\/(.+)$/)
   return m ? m[1] : ''
+}
+
+function readBranch(cwd) {
+  const dotGit = join(cwd, '.git')
+  try {
+    const stat = statSync(dotGit)
+    if (stat.isFile()) {
+      const match = readText(dotGit).match(/^gitdir:\s*(.+?)\s*$/m)
+      if (!match) return ''
+      const raw = match[1].trim()
+      const gitDir = isAbsolute(raw) ? raw : resolve(cwd, raw)
+      return readHeadBranch(gitDir)
+    }
+    if (stat.isDirectory()) return readHeadBranch(dotGit)
+  } catch {
+    return ''
+  }
+  return ''
 }
 
 function collectFiles(dir, out = []) {

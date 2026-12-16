@@ -4,8 +4,38 @@
 // `ancleto guard`. Ante cualquier fallo del CLI, falla abierto (no bloquea) y
 // solo reporta el aviso, sin escribir archivos.
 import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const COMMAND_TOOLS = new Set(['bash', 'shell'])
+const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
+const CLI_ENTRY_REL = join('src', 'cli', 'index.js')
+const PACKAGE_ENTRY_REL = join('node_modules', '@ancleto', 'spec', CLI_ENTRY_REL)
+
+export function resolveCliEntry({ cwd = process.cwd(), bin, env = process.env } = {}) {
+  const candidates = []
+  const explicit = bin || env.ANCLETO_GUARD_BIN
+  if (explicit) {
+    const abs = resolve(cwd, String(explicit))
+    if (/\.(?:mjs|cjs|js)$/i.test(abs)) candidates.push(abs)
+    candidates.push(join(abs, CLI_ENTRY_REL))
+    candidates.push(join(dirname(abs), PACKAGE_ENTRY_REL))
+    candidates.push(join(dirname(abs), '..', 'lib', PACKAGE_ENTRY_REL))
+  }
+  candidates.push(join(PLUGIN_DIR, '..', '..', CLI_ENTRY_REL))
+  let dir = resolve(cwd)
+  for (let i = 0; i < 6; i += 1) {
+    candidates.push(join(dir, PACKAGE_ENTRY_REL))
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate
+  }
+  return null
+}
 
 export function extractCommand(event = {}) {
   const tool = event.tool || event.name || ''
@@ -16,13 +46,21 @@ export function extractCommand(event = {}) {
 
 export function evaluateCommand({ command, cwd = process.cwd(), bin, spawn = spawnSync, env = process.env } = {}) {
   if (!command || !String(command).trim()) return { blocked: false, status: 0 }
-  const executable = bin || env.ANCLETO_GUARD_BIN || 'ancleto'
+  const cliEntry = resolveCliEntry({ cwd, bin, env })
+  if (!cliEntry) {
+    return {
+      blocked: false,
+      status: null,
+      unavailable: true,
+      error: 'entry de ancleto guard no encontrado'
+    }
+  }
   let result
   try {
-    result = spawn(executable, ['guard', '--json', '--command', String(command)], {
+    result = spawn(process.execPath, [cliEntry, 'guard', '--json', '--command', String(command)], {
       cwd,
       encoding: 'utf8',
-      shell: process.platform === 'win32'
+      shell: false
     })
   } catch (error) {
     return { blocked: false, status: null, unavailable: true, error: String(error?.message || error) }

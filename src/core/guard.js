@@ -260,7 +260,7 @@ export function evaluateDestructive(input = {}) {
 }
 
 const TRANSLATED_PATTERNS = [
-  { re: /^#{1,6}\s*(?:Requisitos?\s+(?:agregados|modificados|eliminados|renombrados)|Requisitos?|Escenarios?)/im, label: 'heading traducido (Requirement/Scenario)' },
+  { re: /^#{1,6}\s*(?:Requisitos?\s+(?:agregados|modificados|eliminados|renombrados)|(?:Requisitos?|Escenarios?)\s*:)/im, label: 'heading traducido (Requirement/Scenario)' },
   { re: /\*\*\s*(?:CUANDO|ENTONCES|MIENTRAS|DEBE(?:R[AÁ])?|NO\s+DEBE|PUEDE)\s*\*\*/i, label: 'keyword traducido (WHEN/THEN/SHALL)' }
 ]
 

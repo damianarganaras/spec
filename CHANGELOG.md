@@ -2,6 +2,16 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.45.0] - 2026-12-16
+
+### Changed
+- **Ola 0 — Baseline e higiene**: script read-only `scripts/eval-baseline.mjs` para snapshot de métricas, corrección de docs sobre working-context (`README.md`, `optimizacion-de-tokens.md`) y mirrors/versión sincronizados.
+- **Ola 1 — Extracción y guards**: `discovery` extraído a comando propio con recalibración de freshness; `memory` extraído a `src/cli/commands/memory.js`, working-context compacto (críticas en prosa + índice) y comandos `memory search`/`memory record`; guards C2 migrados a anclas semánticas y `ancleto check` detecta drift de contenido en mirrors `.opencode/`.
+- **Ola 2 — Orquestador y guard**: orquestador simplificado con skills on-demand; `ancleto guard` determinístico y plugin OpenCode opt-in.
+
+### Notas
+- Release MINOR que cierra las Olas 0, 1 y 2 (PRs #39, #40, #41, #42, #43, #44).
+
 ## [0.44.1] - 2026-12-14
 
 ### Changed

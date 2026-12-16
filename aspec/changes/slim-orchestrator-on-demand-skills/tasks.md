@@ -19,7 +19,7 @@
 
 - [x] 2.1 Correr `node --test test/content-guards.test.js` y `node --test test/linter-config.test.js`; evaluar cada fallo para distinguir un contrato movido a skill on-demand de una regresión real.
 - [x] 2.2 Actualizar `test/content-guards.test.js` sólo para los asserts justificados por el delta (`Recorte de agents/orchestrator.md a skills on-demand`), conservando la salvaguarda y la prueba por mutación de cada guard y sin directivas `eslint-disable`.
-- [ ] 2.3 Si se actualiza algún guard, repetir la mutación en copia scratch para confirmar que el invariante ausente rompe y que el presente pasa; correr `node --test test/content-guards.test.js` y `node --test test/linter-config.test.js` en verde.
+- [x] 2.3 Si se actualiza algún guard, repetir la mutación en copia scratch para confirmar que el invariante ausente rompe y que el presente pasa; correr `node --test test/content-guards.test.js` y `node --test test/linter-config.test.js` en verde.
 
 ## 3. Entregable C — Mirrors, validación y Snapshot T5
 
@@ -34,7 +34,7 @@
 ## 4. Cierre, revisión, archive y handoff
 
 - [x] 4.1 Actualizar `aspec/backlog.md` registrando el cierre de Ola 2 Bloque 1 (`slim orchestrator.md`) con métricas, validaciones y pendientes (Bloque 2 sigue pendiente).
-- [ ] 4.2 Solicitar revisión completa con `@reviewer` y resolver hallazgos hasta obtener `APPROVE`.
+- [x] 4.2 Solicitar revisión completa con `@reviewer` y resolver hallazgos hasta obtener `APPROVE`.
 - [ ] 4.3 Archivar el change: sync del delta a `aspec/specs/prompt-contracts/spec.md`, mover a `aspec/changes/archive/{YYYY-MM-DD}-slim-orchestrator-on-demand-skills/` y verificar frescura del technical seed en read-only sin regenerarlo (si `STALE` con `impact: material`, avisar y no regenerar sin aprobación explícita).
 - [ ] 4.4 Re-ejecutar post-archive las validaciones del Entregable C (`lint`, suite completa con métricas, `check`, `specs check` y Snapshot T5 si aplica) y confirmar que no se tocaron paths fuera de autorización ni hubo push/release.
 - [ ] 4.5 Escribir el reporte de cierre en `C:/Users/damia/AppData/Local/Temp/ancleto-spec-ola2-slim/reporte.md` y el resumen ejecutivo denso (10–18 líneas) en `.../handoff.txt`.

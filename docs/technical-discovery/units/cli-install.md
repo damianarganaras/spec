@@ -4,8 +4,8 @@ kind: dossier
 read_when: "cómo el CLI inicializa e instala el framework, rutas por host, adaptación de frontmatter, MCP, tiers, capacidad Playwright, skill cleto-test, guard determinístico, plugin OpenCode, matriz offline de hosts y diagnósticos"
 covers: [instalación, hosts, frontmatter, MCP, tiers, Playwright, cleto-test, guard, plugin OpenCode, templates, import-export, import de memoria, matriz de hosts, check, doctor, judge, publicación, working-context]
 sources: ["src/cli/index.js", "src/cli/commands/memory.js", "src/cli/commands/discovery.js", "src/cli/commands/guard.js", "src/cli/lib/flags.js", "src/cli/ui.js", "src/core/adapters/frontmatter.js", "src/core/guard.js", "src/core/model-declarations.js", "src/core/model-catalog.js", "src/core/tier-models.js", "src/core/judge.js", "src/core/machine-env.js", "agents/**", "commands/**", "skills/**", "templates/**", "plugins/opencode/**", "aspec/specs/playwright/spec.md", "aspec/specs/test-automation/spec.md", "aspec/specs/guard/spec.md", "aspec/specs/opencode-guard-plugin/spec.md", "aspec/changes/archive/2026-11-30-test-automation-skill/**", "aspec/changes/archive/2026-11-30-remove-test-profile/**", "aspec/changes/archive/2026-12-16-ancleto-guard-cli-opencode-pilot/**", "opencode.json", "package.json", ".github/workflows/publish.yml", "test/host-matrix.test.js"]
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 
@@ -166,9 +166,11 @@ aplica el dry-run. Evidencia: `src/cli/commands/memory.js`, `src/core/memory/eng
 Un tag `v*` dispara `.github/workflows/publish.yml` (lint, tests, publish idempotente, Release y
 canary no bloqueante); desde 0.44.1 usa Trusted Publishing/OIDC sin token de npm
 (`aspec/specs/npm-publishing/spec.md`, `test/publish-workflow.test.js`). El árbol está en
-`0.45.1`; los tags locales `v0.45.0` (`564df57`) y `v0.45.1` (`d3ef8ef`) son del 2026-12-16 y
-`CHANGELOG.md` describe 0.45.0 como MINOR de las Olas 0–2 y 0.45.1 como patch del README bilingüe.
-La verificación del tarball en npm no se ejecutó en esta generación.
+`0.46.0` (MINOR del bootstrap de spec `ADDED`-only en `specs merge`). Los tags locales existentes
+son `v0.45.0` (`564df57`) y `v0.45.1` (`d3ef8ef`), del 2026-12-16; `CHANGELOG.md` describe 0.45.0
+como MINOR de las Olas 0–2, 0.45.1 como patch del README bilingüe y 0.46.0 como MINOR del
+bootstrap de specs. El tag de `0.46.0` queda pendiente; la verificación del tarball en npm no se
+ejecutó en esta generación.
 
 ## Reglas, contratos y riesgos
 

@@ -2,8 +2,8 @@
 node: inventory
 kind: inventory
 read_when: "verificar el alcance documentado de la semilla"
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 

@@ -2,8 +2,8 @@
 node: decisions
 kind: decisions
 read_when: "reglas, contratos, riesgos, deuda y acoplamiento que condicionan cambios"
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 
@@ -249,8 +249,16 @@ skillVersion: '2.3'
 | Secretos en configuración | Fuga en docs o bundles | Nombrar variable/archivo y omitir valor; rechazo en memoria |
 | Dependencia de `version` en `package.json` | Un bump no debe invalidar el seed | Centinela byte-preserving en `hashSources` |
 
-## Decisiones recientes relevantes (0.41.x–0.45.x)
+## Decisiones recientes relevantes (0.41.x–0.46.x)
 
+- **0.46.0 — README + seed alineados (2026-12-23)**: `README.md` y `README.es.md` muestran la
+  versión `0.46.0`, documentan `ancleto specs merge` y el bootstrap `ADDED`-only, corrigen la regla
+  `no-delete` en la tabla del guard y completan `--branch` en la lista de flags; el seed se
+  regenera a `0.46.0` con pack de 693 fuentes (~1.329.219 tokens) y `seed-map.json` actualizado.
+- **0.46.0 — `specs-merge-bootstrap-canonical` (2026-12-23)**: `ancleto specs merge` crea la spec
+  canónica de una capability nueva sólo con delta `ADDED`-only; `MODIFIED`/`REMOVED`/`RENAMED` o
+  vacío sobre capability ausente sigue fail-closed. Sincronizados `spec-sync` y `prompt-contracts`;
+  tests en `test/specs-merge.test.js`; `specs check` 26/0; suite completa verde en la sesión.
 - **0.45.1 — README bilingüe**: `README.md` en inglés y `README.es.md` en español (PR #46); patch
   para publicar el README en npm. Sin cambios de runtime.
 - **0.45.0 — Olas 0–2 (MINOR)**: baseline eval read-only (`scripts/eval-baseline.mjs`), extracción
@@ -260,10 +268,6 @@ skillVersion: '2.3'
   archivados: `ola1-discovery-extract-recalibrate`, `memory-extract-compact-context`,
   `ola1-guards-c2-mirrors-check`, `ancleto-guard-cli-opencode-pilot`,
   `slim-orchestrator-on-demand-skills` (todos 2026-12-15/16). PRs #39–#44.
-- **0.45.1 — `specs-merge-bootstrap-canonical` (2026-12-23)**: `ancleto specs merge` crea la spec
-  canónica de una capability nueva sólo con delta `ADDED`-only; `MODIFIED`/`REMOVED`/`RENAMED` o
-  vacío sobre capability ausente sigue fail-closed. Sincronizados `spec-sync` y `prompt-contracts`;
-  tests en `test/specs-merge.test.js`; `specs check` 26/0; suite completa verde en la sesión.
 - **0.44.1 — Trusted Publishing OIDC**: `.github/workflows/publish.yml` publica con `id-token:
   write`, sin `NPM_TOKEN`/`registry-url`; guard `test/publish-workflow.test.js`; change
   `2026-12-14-npm-trusted-publishing-oidc`.

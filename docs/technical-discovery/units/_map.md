@@ -2,8 +2,8 @@
 node: units/_map
 kind: inventory
 read_when: "qué unidades componen el repo, con propósito y entry point"
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 
@@ -58,7 +58,8 @@ skillVersion: '2.3'
 - Para impacto de un cambio, cruzá esta tabla con `seed-map.json` y `decisions.md`.
 - El único change activo es `ancleto-vscode-extension` (diferido); el cambio funcional más reciente
   (`2026-12-23-specs-merge-bootstrap-canonical`) está **archivado**.
-- `0.45.1` es la versión en árbol; los tags `v0.45.0` y `v0.45.1` existen en git. La verificación de
-  npm no se ejecutó en esta generación (ver `unknowns.md`).
+- `0.46.0` es la versión en árbol; los tags locales existentes son `v0.45.0` y `v0.45.1` (el tag de
+  `0.46.0` queda pendiente de release). La verificación de npm no se ejecutó en esta generación (ver
+  `unknowns.md`).
 - Los changes archivados no cambian runtime por sí mismos; sus carpetas son evidencia de la decisión.
 - `test/host-matrix.test.js` es la verificación ejecutable del ruteo de assets/MCP por host.

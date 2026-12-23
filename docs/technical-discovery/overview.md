@@ -2,8 +2,8 @@
 node: overview
 kind: overview
 read_when: "qué es el proyecto, cómo está armado, componentes y flujos principales"
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 
@@ -170,12 +170,13 @@ existe) → Release de GitHub → canary no bloqueante del tarball. Evidencia:
 
 ## Estado de release y del árbol
 
-`package.json` declara `0.45.1`. Los tags locales `v0.45.0` (`564df57`, 2026-12-16) y `v0.45.1`
-(`d3ef8ef`, 2026-12-16) existen; `CHANGELOG.md` describe 0.45.0 como MINOR que cierra las Olas
-0–2 (PRs #39–#44) y 0.45.1 como patch para publicar el README bilingüe (PR #46). La publicación
-en npm no se verificó en esta generación. El commit HEAD de referencia de esta regeneración es
-`c6aefbd` (`feat(specs): create canonical spec for ADDED-only new capability`). El único change
-activo es `ancleto-vscode-extension` (diferido); los changes funcionales recientes están
+`package.json` declara `0.46.0` (release MINOR con el bootstrap de spec canónica `ADDED`-only en
+`specs merge` y el seed regenerado). Los tags locales existentes son `v0.45.0` (`564df57`,
+2026-12-16) y `v0.45.1` (`d3ef8ef`, 2026-12-16); `CHANGELOG.md` describe 0.45.0 como MINOR de
+las Olas 0–2 (PRs #39–#44), 0.45.1 como patch del README bilingüe (PR #46) y 0.46.0 como MINOR
+del bootstrap de specs. La publicación en npm de `0.46.0` no se verificó en esta generación. El
+commit HEAD de referencia de esta regeneración es `2fc4074` (`chore(release): 0.46.0`). El único
+change activo es `ancleto-vscode-extension` (diferido); los changes funcionales recientes están
 archivados en `aspec/changes/archive/2026-12-*`.
 
 ## Límites y decisiones de frontera

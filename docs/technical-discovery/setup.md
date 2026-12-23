@@ -2,8 +2,8 @@
 node: setup
 kind: setup
 read_when: "preparar el entorno o ejecutar los comandos principales"
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 
@@ -188,6 +188,7 @@ el dry-run y en la escritura, con `entry[i].scope invalido`; el CLI reporta
   haya bypass silencioso.
 - **Secretos**: nunca copiar valores de `.ancletorc`, `opencode.json`, CI o Azure; nombrar la
   variable o el archivo y omitir el valor.
-- **Release**: `package.json` está en `0.45.1`; tags locales `v0.45.0` (`564df57`) y `v0.45.1`
-  (`d3ef8ef`) del 2026-12-16. La publicación usa Trusted Publishing (OIDC) desde 0.44.1; no se
-  verificó el tarball en npm en esta generación.
+- **Release**: `package.json` está en `0.46.0` (MINOR del bootstrap de specs; `CHANGELOG.md`); los
+  tags locales existentes son `v0.45.0` (`564df57`) y `v0.45.1` (`d3ef8ef`) del 2026-12-16. La
+  publicación usa Trusted Publishing (OIDC) desde 0.44.1; no se verificó el tarball en npm en esta
+  generación.

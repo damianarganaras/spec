@@ -4,7 +4,7 @@
 
 `@ancleto/spec` (CLI aliases: `ancleto`, `aspec`) is a lightweight orchestrator for AI-assisted software development under **SDD (Spec-Driven Development)**. It lives inside your coding host — OpenCode first-class, plus Claude, VS Code, Cursor, Roo, Antigravity, Copilot and Command Code — and installs the agents, skills, commands and templates needed to work with specs, persistent project memory and deterministic guardrails.
 
-Current release: **0.45.0** (Node.js >= 24).
+Current release: **0.46.0** (Node.js >= 24).
 
 ## Quick start (2 minutes)
 
@@ -26,13 +26,13 @@ When the host is selected with `--agent`, the CLI resolves the `layout nativo a 
 
 After updating the CLI, run `ancleto upgrade` inside each project to refresh templates, skills and host mirrors without overwriting your customizations.
 
-## What the 0.45.0 release gives you
+## What the 0.46.0 release gives you
 
 - **SDD flow with a lightweight orchestrator and 9 on-demand skills** (`ancleto-orchestrator-*`) in OpenCode. The orchestrator loads only the skill a step needs, keeping the prompt small and predictable.
 - **Persistent memory engine (SQLite + FTS5)** in `.ancleto/memory.db`, with local rules and decisions, `searchMemory` / `recordRule` / `recordDecision` MCP tools, and a compact `.ancleto/working-context.md`.
 - **Technical discovery seed** under `docs/technical-discovery/`, with freshness checks in `ancleto discovery --check` and opt-in gating via `--gate` / `--allow-stale`.
 - **Deterministic guard (Layer 1)** in the `ancleto guard` CLI plus an opt-in, non-invasive OpenCode plugin pilot under `plugins/opencode/`.
-- **Validation and diagnostics**: `ancleto check` verifies installed files, `.opencode/` mirrors and host drift; `ancleto specs check` validates canonical spec keywords.
+- **Validation and diagnostics**: `ancleto check` verifies installed files, `.opencode/` mirrors and host drift; `ancleto specs check` validates canonical spec keywords; `ancleto specs merge --change <name>` applies deltas and creates the canonical spec for a new capability whose delta is exclusively `ADDED`.
 - **8 supported hosts**: `opencode`, `claude`, `vscode`, `antigravity`, `cursor`, `roo`, `copilot` and `commandcode`, each with its native layout.
 - **Test automation capability** with the `cleto-test` skill and optional Playwright setup (`--with-playwright`).
 
@@ -109,11 +109,11 @@ It evaluates five rules:
 |---|---|
 | `declarative-validation` | The project declares validations in `PRODUCT.md` → `## Project Commands`; blocks missing configured checks and silent bypasses, recording omissions instead of inventing commands. |
 | `commit-scope` | Scoped commits, no push, protected branches (`main`, `master`) and allowed file set. |
-| `destructive-commands` | Destructive commands and deletion of protected specs or files. |
+| `no-delete` | Destructive commands and deletion of protected specs or files. |
 | `artifacts-language-keywords` | Artifact language (`.ancletorc` → `language`) and canonical literals (`Requirement`, `Scenario`, `WHEN`, `THEN`, `SHALL`, `ADDED/MODIFIED/REMOVED/RENAMED Requirements`). |
 | `seed-freshness` | Seed state: `READY` or minor `STALE` passes; `MISSING` or material `STALE` blocks. |
 
-**Exit codes**: `0` when the global status passes, non-zero when it blocks. With `--json` it emits parseable JSON (`version`, `status`, `rules[]` with `findings[]`); without it, a readable per-rule report. See `ancleto guard --help` for all flags (`--change`, `--action`, `--files`, `--allowed`, `--delete`, `--check`, `--bypass`, `--product`, `--lang`).
+**Exit codes**: `0` when the global status passes, non-zero when it blocks. With `--json` it emits parseable JSON (`version`, `status`, `rules[]` with `findings[]`); without it, a readable per-rule report. See `ancleto guard --help` for all flags (`--change`, `--command`, `--action`, `--branch`, `--files`, `--allowed`, `--delete`, `--check`, `--bypass`, `--product`, `--lang`).
 
 ### Opt-in OpenCode plugin pilot
 
@@ -122,7 +122,7 @@ Under `plugins/opencode/` there is a minimal **opt-in** shim that connects OpenC
 - **What it does**: a `tool.execute.before` hook on shell tools (`bash` / `shell`) delegates to `ancleto guard --json --command <command>`; if the guard blocks, it throws; if the CLI fails, it fails open with a warning.
 - **Non-invasive**: it does not reimplement rules, does not mutate the system prompt or tool definitions (preserving OpenCode's `prompt cache`) and writes no files.
 - **Explicit activation**: add `"./plugins/opencode"` to `plugins` in `opencode.json(c)`, or copy/symlink the directory under `.opencode/plugins/`.
-- **Desactivación**: remove the plugin entry from `opencode.json(c)` (or remove the copy under `.opencode/plugins/`). The CLI `ancleto guard` keeps working independently.
+- **Deactivation**: remove the plugin entry from `opencode.json(c)` (or remove the copy under `.opencode/plugins/`). The CLI `ancleto guard` keeps working independently.
 
 ## Validation and diagnostics
 
@@ -130,9 +130,10 @@ Under `plugins/opencode/` there is a minimal **opt-in** shim that connects OpenC
 ancleto check                       # installed files vs manifest; warnings for drift and broken MCP
 ancleto specs check                 # canonical keywords in SDD artifacts
 ancleto specs check --change <name> --json
+ancleto specs merge --change <name> [--dry-run] [--json]
 ```
 
-`ancleto check` verifies installed assets against the manifest, compares `.opencode/` mirrors with expected content and frontmatter and reports drift as a warning, flags `.ancletorc` version mismatches (suggesting `ancleto upgrade`), broken MCP commands and model catalog staleness. `ancleto specs check` validates canonical keyword literals (`### Requirement:`, `WHEN`, `THEN`, `SHALL`) and canonical delta headings.
+`ancleto check` verifies installed assets against the manifest, compares `.opencode/` mirrors with expected content and frontmatter and reports drift as a warning, flags `.ancletorc` version mismatches (suggesting `ancleto upgrade`), broken MCP commands and model catalog staleness. `ancleto specs check` validates canonical keyword literals (`### Requirement:`, `WHEN`, `THEN`, `SHALL`) and canonical delta headings. `ancleto specs merge --change <name>` applies the delta over the canonical specs idempotently and fail-closed; when the capability has no canonical spec and its delta is exclusively `ADDED`, it creates `aspec/specs/<capability>/spec.md`.
 
 ## Hosts and `--agent`
 
@@ -212,6 +213,7 @@ ancleto discovery --check [--gate] [--allow-stale]
 ancleto discovery [--compress] [--include <glob>] [--ignore <glob>] [--token-budget <n>]
 ancleto guard [--json] [--change <name>] [--command <text>] [--branch <name>]
 ancleto specs check [--change <name>] [--json]
+ancleto specs merge --change <name> [--dry-run] [--json]
 ancleto stats [--session <id>] [--since YYYY-MM-DD] / ancleto stats failures
 ```
 

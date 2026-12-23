@@ -4,7 +4,7 @@
 
 `@ancleto/spec` (alias de CLI: `ancleto`, `aspec`) es un orquestador liviano para desarrollo de software asistido por IA bajo el paradigma **SDD (Spec-Driven Development)**. Vive dentro de tu entorno de desarrollo — OpenCode como host principal, más Claude, VS Code, Cursor, Roo, Antigravity, Copilot y Command Code — e instala los agentes, skills, comandos y templates necesarios para trabajar con specs, memoria persistente del proyecto y barreras deterministas.
 
-Versión actual: **0.45.0** (Node.js >= 24).
+Versión actual: **0.46.0** (Node.js >= 24).
 
 ## Inicio rápido (2 minutos)
 
@@ -26,13 +26,13 @@ Cuando elegís el host con `--agent`, el CLI resuelve el layout nativo a materia
 
 Después de actualizar el CLI, corré `ancleto upgrade` en cada proyecto para refrescar templates, skills y mirrors del host sin pisar tus personalizaciones.
 
-## Qué trae la versión 0.45.0
+## Qué trae la versión 0.46.0
 
 - **Flujo SDD con un orquestador liviano y 9 skills on-demand** (`ancleto-orchestrator-*`) en OpenCode. El orquestador carga sólo la skill que el paso necesita, manteniendo el prompt chico y predecible.
 - **Motor de memoria persistente (SQLite + FTS5)** en `.ancleto/memory.db`, con reglas y decisiones locales, herramientas MCP `searchMemory` / `recordRule` / `recordDecision`, y un `.ancleto/working-context.md` compacto.
 - **Technical seed de descubrimiento** bajo `docs/technical-discovery/`, con chequeo de frescura en `ancleto discovery --check` y gating opt-in con `--gate` / `--allow-stale`.
 - **Guard determinista (Capa 1)** en el CLI `ancleto guard` más un piloto opt-in y no invasivo de plugin para OpenCode bajo `plugins/opencode/`.
-- **Validación y diagnóstico**: `ancleto check` verifica archivos instalados, mirrors de `.opencode/` y deriva del host; `ancleto specs check` valida keywords canónicos de specs.
+- **Validación y diagnóstico**: `ancleto check` verifica archivos instalados, mirrors de `.opencode/` y deriva del host; `ancleto specs check` valida keywords canónicos de specs; `ancleto specs merge --change <nombre>` aplica deltas y crea la spec canónica de una capability nueva cuyo delta es exclusivamente `ADDED`.
 - **8 hosts soportados**: `opencode`, `claude`, `vscode`, `antigravity`, `cursor`, `roo`, `copilot` y `commandcode`, cada uno con su layout nativo.
 - **Capacidad de test automation** con la skill `cleto-test` y configuración opcional de Playwright (`--with-playwright`).
 
@@ -109,11 +109,11 @@ Evalúa cinco reglas:
 |---|---|
 | `declarative-validation` | Que el proyecto declare sus validaciones en `PRODUCT.md` → `## Project Commands`; bloquea checks configurados ausentes y bypass silenciosos, registrando la omisión sin inventar comandos. |
 | `commit-scope` | Commits acotados, sin push, ramas protegidas (`main`, `master`) y file-set permitido. |
-| `destructive-commands` | Comandos destructivos y borrado de specs o archivos protegidos. |
+| `no-delete` | Comandos destructivos y borrado de specs o archivos protegidos. |
 | `artifacts-language-keywords` | Idioma de artifacts (`.ancletorc` → `language`) y literales canónicos (`Requirement`, `Scenario`, `WHEN`, `THEN`, `SHALL`, `ADDED/MODIFIED/REMOVED/RENAMED Requirements`). |
 | `seed-freshness` | Estado del seed: `READY` o `STALE` minor pasan; `MISSING` o `STALE` material bloquean. |
 
-**Exit codes**: `0` cuando el estado global pasa, no-cero cuando bloquea. Con `--json` emite JSON parseable (`version`, `status`, `rules[]` con `findings[]`); sin `--json`, un reporte legible por regla. Ver `ancleto guard --help` para todas las opciones (`--change`, `--action`, `--files`, `--allowed`, `--delete`, `--check`, `--bypass`, `--product`, `--lang`).
+**Exit codes**: `0` cuando el estado global pasa, no-cero cuando bloquea. Con `--json` emite JSON parseable (`version`, `status`, `rules[]` con `findings[]`); sin `--json`, un reporte legible por regla. Ver `ancleto guard --help` para todas las opciones (`--change`, `--command`, `--action`, `--branch`, `--files`, `--allowed`, `--delete`, `--check`, `--bypass`, `--product`, `--lang`).
 
 ### Piloto opt-in de plugin para OpenCode
 
@@ -130,9 +130,10 @@ Bajo `plugins/opencode/` existe un shim minimalista **opt-in** que conecta OpenC
 ancleto check                       # archivos instalados vs manifiesto; avisos por deriva y MCP roto
 ancleto specs check                 # keywords canónicos en artifacts SDD
 ancleto specs check --change <name> --json
+ancleto specs merge --change <name> [--dry-run] [--json]
 ```
 
-`ancleto check` verifica los assets instalados contra el manifiesto, compara los mirrors de `.opencode/` con el contenido y frontmatter esperados y reporta la deriva como warning, avisa si `.ancletorc` quedó atrás de la versión del CLI (sugiriendo `ancleto upgrade`), detecta comandos MCP rotos y catálogo de modelos desactualizado. `ancleto specs check` valida los literales canónicos de keywords (`### Requirement:`, `WHEN`, `THEN`, `SHALL`) y los encabezados canónicos de deltas.
+`ancleto check` verifica los assets instalados contra el manifiesto, compara los mirrors de `.opencode/` con el contenido y frontmatter esperados y reporta la deriva como warning, avisa si `.ancletorc` quedó atrás de la versión del CLI (sugiriendo `ancleto upgrade`), detecta comandos MCP rotos y catálogo de modelos desactualizado. `ancleto specs check` valida los literales canónicos de keywords (`### Requirement:`, `WHEN`, `THEN`, `SHALL`) y los encabezados canónicos de deltas. `ancleto specs merge --change <nombre>` aplica el delta sobre las specs canónicas de forma idempotente y fail-closed; cuando la capability no tiene spec canónica y su delta es exclusivamente `ADDED`, crea `aspec/specs/<capability>/spec.md`.
 
 ## Hosts y `--agent`
 
@@ -212,6 +213,7 @@ ancleto discovery --check [--gate] [--allow-stale]
 ancleto discovery [--compress] [--include <glob>] [--ignore <glob>] [--token-budget <n>]
 ancleto guard [--json] [--change <nombre>] [--command <texto>] [--branch <nombre>]
 ancleto specs check [--change <nombre>] [--json]
+ancleto specs merge --change <nombre> [--dry-run] [--json]
 ancleto stats [--session <id>] [--since YYYY-MM-DD] / ancleto stats failures
 ```
 

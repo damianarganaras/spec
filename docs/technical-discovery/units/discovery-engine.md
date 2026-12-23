@@ -4,8 +4,8 @@ kind: dossier
 read_when: "cómo se genera el mapa topológico, el pack Repomix, el impacto del seed, el affected-set, la selección de tests y la resolución de modelos"
 covers: [topología, empaquetado, tiers, estado del seed, impacted-set, selección de tests, catálogo de modelos, integridad de IDs]
 sources: ["src/core/discovery.js", "src/core/discovery-glob.js", "src/core/discovery-state.js", "src/core/discovery-freshness.js", "src/core/repomix-tier.js", "src/core/affected-set.js", "src/core/test-selection.js", "src/core/model-catalog.js", "src/core/model-catalog.json", "src/core/model-declarations.js", "src/core/tier-models.js", "src/cli/commands/discovery.js", "src/cli/index.js", "scripts/refresh-model-catalog.mjs", "scripts/test-affected.mjs", "scripts/eval-baseline.mjs", ".discovery-map.json", "test/affected-tests.json"]
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 
@@ -39,13 +39,14 @@ modelos por tier. Es una unidad de soporte a decisiones, no de producto visible.
    material (`materialReasons: ["area raiz eliminada: ..."]`).
 3. `discovery --compress` construye **un** pack Repomix con `buildRepomixArgs(flags, tier,
    exclude)`; el presupuesto de tokens depende del tier. El pack va a un archivo temporal y el
-   estado se guarda con `packTokens` y hashes. En esta generación: 693 fuentes (~1.320.794
+   estado se guarda con `packTokens` y hashes. En esta generación: 693 fuentes (~1.329.219
    tokens) y 633 entradas `<file path>`; incluyó `plugins/**` al existir el área nueva y excluyó
    `.opencode/**`, `.ancleto/**`, `documentation/**`, `node_modules/**`.
 4. `seed-map.json` mapea cada documento del seed a las áreas de las que sacó evidencia; el check lo
    usa para acotar la próxima regeneración (`affectedDocs`). Esta corrida fue una regeneración
    completa pedida por el usuario tras `STALE`/`impact: material` por el área raíz nueva
-   `plugins`; partió del working tree en `c6aefbd` con `package.json` `0.45.1`.
+   `plugins` y del refresh del README; partió del working tree en `2fc4074`
+   (`chore(release): 0.46.0`) con `package.json` `0.46.0`.
 5. **Gate del seed**: `--check` admite `--gate` (exit no-cero ante `MISSING` o `STALE` material) y
    `--allow-stale` (acusa `acknowledged: true` y sale 0 cuando habría bloqueado). Sin `--gate` el
    exit sigue siendo advisory 0. `ancleto guard` reutiliza esta clasificación sin recalcularla.

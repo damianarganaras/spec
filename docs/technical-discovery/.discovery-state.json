@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T14:48:50.468Z",
+  "generatedAt": "2026-12-23T15:04:35.465Z",
   "sources": [
     ".ancleto-writer.json",
     ".ancleto/machine-env.md",
@@ -704,7 +704,7 @@
     ".ancleto/memory.db-wal": "e3b0c44298fc1c14",
     ".ancleto/working-context.md": "becf9ab545bca7c9",
     ".ancletorc": "eb4229f339663066",
-    ".discovery-map.json": "a267c9795d7fb571",
+    ".discovery-map.json": "befdd2cb90a19586",
     ".gitattributes": "d60f352d0db1404c",
     ".github/workflows/publish.yml": "3de4157baf7c94f3",
     ".gitignore": "851805d264f984c2",
@@ -775,12 +775,12 @@
     ".opencode/skills/ancleto-workflow/SKILL.md": "8e075e49451a0204",
     ".opencode/skills/triage-clarifier/SKILL.md": "6ae5fdd2d1db35f4",
     "AGENTS.md": "cf71688639917ab6",
-    "CHANGELOG.md": "48ea5c2d2075c71d",
+    "CHANGELOG.md": "bb2a91f532da3938",
     "DESIGN-memory-engine-v0.2.0.md": "21b54d02afa8ab62",
     "LICENSE": "e220b0c2013be5c6",
     "PRODUCT.md": "53099af9977a36b6",
-    "README.es.md": "ce6b3ba1bb214490",
-    "README.md": "3e4519a4b416ad1f",
+    "README.es.md": "ad78212e01907916",
+    "README.md": "92dd6c7968927f97",
     "agents/coder.md": "655fde2182bad841",
     "agents/context-resolver.md": "ec26dccce012f000",
     "agents/documenter.md": "4318e09120b716fe",
@@ -791,7 +791,7 @@
     "agents/technical-discovery.md": "ec2f9093746a06f8",
     "agents/technical-seed-writer.md": "380d8a62c93dc006",
     "agents/tester.md": "c1150077b75c2607",
-    "aspec/backlog.md": "1e84f8f1a6359280",
+    "aspec/backlog.md": "1bee1751a3e9c170",
     "aspec/changes/ancleto-vscode-extension/design.md": "7c9463bc7f436e1b",
     "aspec/changes/ancleto-vscode-extension/proposal.md": "2c1a5b4f34084482",
     "aspec/changes/ancleto-vscode-extension/specs/vscode-distribution/spec.md": "fb2c7bb3ed161e75",
@@ -1252,8 +1252,8 @@
     "eslint.config.js": "7d78be10cad6930b",
     "opencode.json": "29f36fe1f3d04a49",
     "optimizacion-de-tokens.md": "b780466eb91637e6",
-    "package-lock.json": "516dd4ce8857a3b8",
-    "package.json": "55e04d6bd7c02829",
+    "package-lock.json": "0e8ae1a038046f12",
+    "package.json": "60d7eac72c906500",
     "plugins/opencode/README.md": "b4120b36a685e061",
     "plugins/opencode/ancleto-guard.js": "be9dccb4c31f9be3",
     "plugins/opencode/package.json": "4214194192dedb27",
@@ -1391,13 +1391,13 @@
     "test/working-context.test.js": "8257ec7ed8303b87",
     "untitled.ancleto": "1394e54b9dd96712"
   },
-  "hash": "fa0890a74c2eca2b752b6f51013c264f0a0bbf57ca27ddb58778d1ddbcd716a6",
+  "hash": "af22e1e73e45bdd9e790566a283fc244b1538a659a7fe6253b638f8c9cd6f6f8",
   "ruleVersion": 2,
   "semantic": {
-    "hash": "7d1e5bb4a7b3cc487705797dea944b7cff658596890ee49b6b8e4ebc5bde41fd",
+    "hash": "88d1fdb1abd96ca725697df7fb78a4c572fd7b88ad66aa09b253d8f3ece773ec",
     "fileHashes": {
       "package.json": "523a25099e878da7"
     }
   },
-  "packTokens": 1320794
+  "packTokens": 1329219
 }

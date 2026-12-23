@@ -4,8 +4,8 @@ kind: dossier
 read_when: "cómo funciona la memoria persistente, el recall BM25-first, el presupuesto configurable del working-context, la validación del import, las tools MCP, las refs y las operaciones de memoria"
 covers: [motor de memoria, tools MCP, recall BM25-first, presupuesto del working-context, validación de import, refs, secretos, export/import, gc, snapshot, merge, consolidate, curate, doctor, status, concurrencia]
 sources: ["src/core/memory/**", "src/cli/commands/memory.js", "src/cli/index.js", "aspec/changes/archive/2026-12-15-memory-extract-compact-context/**", "aspec/changes/archive/2026-11-20-memory-import-scope-string/**", "aspec/changes/archive/2026-11-20-memory-working-context-budget/**", "aspec/changes/archive/2026-11-20-memory-recall-bm25-first/**", "aspec/specs/memory-engine/spec.md", "aspec/specs/memory-ops/spec.md", "aspec/specs/prompt-contracts/spec.md", "CHANGELOG.md"]
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 
@@ -20,9 +20,10 @@ entrada vive en una sola memoria (`AGENTS.md` → `memory-boundary`). El working
 injecta reglas y topología en cada sesión; desde 0.42.0 su tamaño es configurable, desde 0.43.0
 el import valida `scope` como string y desde 0.45.0 el render es **compacto** (críticas en prosa +
 índice `- [memory_key]`) y los comandos `memory search`/`memory record` viven en
-`src/cli/commands/memory.js`. Las releases 0.44.1–0.45.1 no cambian el schema ni el contrato de
-persistencia: la extracción de `memory` y el working-context compacto son cambios de CLI/render.
-El breaking de 0.44.0 es de **CLI** (`--profile`, `profiles/`), no de persistencia.
+`src/cli/commands/memory.js`. Las releases 0.44.1–0.46.0 no cambian el schema ni el contrato de
+persistencia: la extracción de `memory`, el working-context compacto y el bootstrap de specs son
+cambios de CLI/render. El breaking de 0.44.0 es de **CLI** (`--profile`, `profiles/`), no de
+persistencia.
 
 ## Recorrido relevante
 
@@ -202,9 +203,9 @@ ancleto memory search` y `Subcomando CLI ancleto memory record`).
   del engine. Tests en `test/cli-memory.test.js` con couplings en `test/affected-tests.json`.
 - **Riesgo**: `src/cli/index.js` orquesta lifecycle; `src/cli/commands/memory.js` debe seguir
   siendo dueño solo de presentación/exit codes y el engine del SQL y las invariantes.
-- **Independencia del schema en 0.44.1–0.45.1**: ni la eliminación del perfil `test` ni la
-  extracción/compactación de 0.45.0 tocan el esquema; un binario 0.43.x lee el mismo estado
-  persistido.
+- **Independencia del schema en 0.44.1–0.46.0**: ni la eliminación del perfil `test`, ni la
+  extracción/compactación de 0.45.0, ni el bootstrap de specs de 0.46.0 tocan el esquema; un
+  binario 0.43.x lee el mismo estado persistido.
 
 ## Paths clave
 

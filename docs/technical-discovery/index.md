@@ -2,8 +2,8 @@
 node: index
 kind: router
 read_when: "punto de entrada del seed: elegir qué documento leer según la pregunta"
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 
@@ -18,9 +18,10 @@ recorrer todo el repositorio.
 | Dato | Valor | Evidencia |
 | --- | --- | --- |
 | Producto | Orquestador SDD liviano con subagentes optimizados para costo/tokens | `package.json`, `README.md` |
-| Versión en el árbol | `0.45.1` | `package.json`, `CHANGELOG.md` |
-| Tags locales recientes | `v0.45.0` (`564df57`, 2026-12-16) y `v0.45.1` (`d3ef8ef`, 2026-12-16) | `git tag -l 'v0.45*'` |
+| Versión en el árbol | `0.46.0` | `package.json`, `CHANGELOG.md` |
+| Tags locales recientes | `v0.45.0` (`564df57`, 2026-12-16) y `v0.45.1` (`d3ef8ef`, 2026-12-16); tag de `0.46.0` pendiente de release | `git tag -l 'v0.45*'` |
 | Novedad de 0.45.0 | Olas 0–2: baseline read-only (`scripts/eval-baseline.mjs`), extracción de `discovery`/`memory` a `src/cli/commands/`, guards C2 semánticos y drift de mirrors en `check`, orquestador slim con skills on-demand, `ancleto guard` determinístico y plugin OpenCode opt-in | `CHANGELOG.md`, `aspec/backlog.md` |
+| Novedad de 0.46.0 | `specs merge` crea `aspec/specs/<capability>/spec.md` para una capability nueva con delta `ADDED`-only (spec-sync + prompt-contracts); seed técnico regenerado | `CHANGELOG.md`, `aspec/changes/archive/2026-12-23-specs-merge-bootstrap-canonical/` |
 | Novedad de 0.45.1 | README bilingüe (`README.md` inglés, `README.es.md` español) | `CHANGELOG.md` |
 | Último cambio funcional | `specs merge` crea `aspec/specs/<capability>/spec.md` para una capability nueva con delta `ADDED`-only (spec-sync + prompt-contracts) | `aspec/changes/archive/2026-12-23-specs-merge-bootstrap-canonical/` |
 | Changes activos | `ancleto-vscode-extension` (diferido) | `aspec/changes/` |
@@ -61,7 +62,8 @@ El seed se genera desde un único pack Repomix y se valida con
 `node src/cli/index.js discovery --check`. Toda corrida de CLI en este repositorio debe usar
 `node src/cli/index.js ...`: el binario global puede estar rezagado. La topología vive en
 `.discovery-map.json`; el estado de frescura en `docs/technical-discovery/.discovery-state.json`;
-`seed-map.json` acota la próxima regeneración. Esta generación se disparó tras un check `STALE`
-con `impact: material` (área raíz nueva `plugins`); partió del working tree en `c6aefbd` con
-`package.json` `0.45.1`, pack de 693 fuentes (~1.320.794 tokens) y estampa `0.45.1` en los once
-documentos.
+`seed-map.json` acota la próxima regeneración. Esta generación se disparó tras `STALE`/
+`impact: minor` por el bump `0.46.0` y sus docs; partió del working tree en `2fc4074`
+(`chore(release): 0.46.0`) con `package.json` `0.46.0`, pack de 693 fuentes (~1.329.219 tokens) y
+estampa `0.46.0` en los once documentos; el README bilingüe quedó alineado (versión `0.46.0`,
+`specs merge` y regla `no-delete`).

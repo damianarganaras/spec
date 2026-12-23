@@ -2,8 +2,8 @@
 node: integrations
 kind: integrations
 read_when: "sistemas externos y dependencias privadas observables"
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 
@@ -128,9 +128,10 @@ que el núcleo de la CLI funcione.
   Release. Guard de regresión: `test/publish-workflow.test.js`.
 - Pasos: `npm ci`, `npm run lint`, tests, `npm publish --access public` (omite si la versión ya
   existe), creación del Release y canary no bloqueante del tarball.
-- Estado actual en el árbol: `package.json` `0.45.1`; tags locales `v0.45.0` (`564df57`, Release
-  0.45.0) y `v0.45.1` (`d3ef8ef`, Release 0.45.1), ambos del 2026-12-16. No se verificó en esta
-  generación el tarball de npm ni el run de `publish.yml`.
+- Estado actual en el árbol: `package.json` `0.46.0` (MINOR del bootstrap de specs). Los tags
+  locales existentes son `v0.45.0` (`564df57`) y `v0.45.1` (`d3ef8ef`), ambos del 2026-12-16; el
+  tag de `0.46.0` queda pendiente de release. No se verificó en esta generación el tarball de npm
+  ni el run de `publish.yml`.
 - Evidencia: `.github/workflows/publish.yml`, `package.json`, `CHANGELOG.md`,
   `aspec/specs/npm-publishing/spec.md`, `aspec/backlog.md`.
 

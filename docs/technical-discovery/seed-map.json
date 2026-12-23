@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T14:50:08.664Z",
+  "generatedAt": "2026-12-23T15:04:39.335Z",
   "docs": {
     "index.md": ["package.json", "src", "aspec", "docs", "test", ".discovery-map.json", "CHANGELOG.md", "plugins"],
     "overview.md": ["package.json", "src", "agents", "commands", "skills", "templates", "plugins", "aspec", "docs", "test", ".discovery-map.json", "CHANGELOG.md", "README.md"],

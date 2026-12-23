@@ -2,8 +2,8 @@
 node: unknowns
 kind: unknowns
 read_when: "qué no se pudo verificar y cómo afecta la confianza del seed"
-generatedAt: 2026-12-23T14:50:08.664Z
-pluginVersion: 0.45.1
+generatedAt: 2026-12-23T15:04:39.335Z
+pluginVersion: 0.46.0
 skillVersion: '2.3'
 ---
 
@@ -11,7 +11,7 @@ skillVersion: '2.3'
 
 ## Cobertura del pack de esta generación
 
-- El pack comprimido de esta corrida reportó **693 fuentes** (~1.320.794 tokens) y 633 entradas
+- El pack comprimido de esta corrida reportó **693 fuentes** (~1.329.219 tokens) y 633 entradas
   `<file path>`; el mapa topológico vigente (`.discovery-map.json`) resume **701 archivos**
   (`aspec` 430, `.opencode` 66, `test` 51, `skills` 45, `src` 31, `docs` 23, `commands` 17,
   `agents` 10, `plugins` 3, `scripts` 3, `templates` 2, `.github` 1, `documentation` 1). La
@@ -29,8 +29,9 @@ skillVersion: '2.3'
 ## No verificado por ausencia de evidencia directa
 
 - **Publicación npm**: los tags `v0.45.0` (`564df57`) y `v0.45.1` (`d3ef8ef`) existen en git y
-  `CHANGELOG.md` describe ambos releases, pero no se verificó en npm el tarball ni `gitHead`, ni el
-  resultado del workflow de publicación posterior a OIDC.
+  `CHANGELOG.md` describe ambos releases más `0.46.0`; el tag `v0.46.0` todavía no existe y no se
+  verificó en npm el tarball ni `gitHead`, ni el resultado del workflow de publicación posterior a
+  OIDC.
 - **Guard CLI**: se leyó `src/core/guard.js`, `src/cli/commands/guard.js` y las specs `guard` y
   `opencode-guard-plugin`; no se ejecutó el guard contra comandos reales ni se probó su salida
   humana/JSON en esta generación.
@@ -81,7 +82,7 @@ skillVersion: '2.3'
 
 ## Cómo reducir estos límites
 
-1. Verificar en npm el tarball de `0.45.0`/`0.45.1` y el run de `publish.yml` correspondiente.
+1. Verificar en npm el tarball de `0.45.0`/`0.45.1`/`0.46.0` y el run de `publish.yml` correspondiente.
 2. Ejecutar `npm run lint` y `npm test` en una corrida de validación separada de la generación.
 3. Ejecutar `node src/cli/index.js guard --json` y `guard --command "git push origin main"` sobre
    casos reales; si se quiere observar el plugin, cargarlo en una instancia OpenCode de prueba.

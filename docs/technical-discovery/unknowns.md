@@ -11,7 +11,7 @@ skillVersion: '2.3'
 
 ## Cobertura del pack de esta generación
 
-- El pack comprimido de esta corrida reportó **693 fuentes** (~1.329.219 tokens) y 633 entradas
+- El pack comprimido de esta corrida reportó **693 fuentes** (~1.329.584 tokens) y 633 entradas
   `<file path>`; el mapa topológico vigente (`.discovery-map.json`) resume **701 archivos**
   (`aspec` 430, `.opencode` 66, `test` 51, `skills` 45, `src` 31, `docs` 23, `commands` 17,
   `agents` 10, `plugins` 3, `scripts` 3, `templates` 2, `.github` 1, `documentation` 1). La

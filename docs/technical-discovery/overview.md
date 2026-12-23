@@ -164,8 +164,8 @@ preferencia por agente y falla explícitamente si ningún candidato está dispon
 ### 8. Publicar una release
 
 Un tag `v*` dispara `.github/workflows/publish.yml` (desde 0.44.1 con **Trusted Publishing/OIDC**,
-sin `NPM_TOKEN` ni `registry-url`): `npm ci` → lint → tests → `npm publish` (omite si la versión ya
-existe) → Release de GitHub → canary no bloqueante del tarball. Evidencia:
+sin credenciales de npm de larga vida ni `registry-url`): `npm ci` → lint → tests → `npm publish`
+(omite si la versión ya existe) → Release de GitHub → canary no bloqueante del tarball. Evidencia:
 `.github/workflows/publish.yml`, `aspec/specs/npm-publishing/spec.md`.
 
 ## Estado de release y del árbol

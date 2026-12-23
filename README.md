@@ -122,7 +122,7 @@ Under `plugins/opencode/` there is a minimal **opt-in** shim that connects OpenC
 - **What it does**: a `tool.execute.before` hook on shell tools (`bash` / `shell`) delegates to `ancleto guard --json --command <command>`; if the guard blocks, it throws; if the CLI fails, it fails open with a warning.
 - **Non-invasive**: it does not reimplement rules, does not mutate the system prompt or tool definitions (preserving OpenCode's `prompt cache`) and writes no files.
 - **Explicit activation**: add `"./plugins/opencode"` to `plugins` in `opencode.json(c)`, or copy/symlink the directory under `.opencode/plugins/`.
-- **Deactivation**: remove the plugin entry from `opencode.json(c)` (or remove the copy under `.opencode/plugins/`). The CLI `ancleto guard` keeps working independently.
+- **Desactivación**: remove the plugin entry from `opencode.json(c)` (or remove the copy under `.opencode/plugins/`). The CLI `ancleto guard` keeps working independently.
 
 ## Validation and diagnostics
 

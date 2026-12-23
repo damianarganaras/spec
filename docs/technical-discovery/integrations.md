@@ -123,8 +123,8 @@ que el núcleo de la CLI funcione.
 
 - `.github/workflows/publish.yml` se dispara con tags `v*` (o manualmente).
 - Desde 0.44.1 publica con **Trusted Publishing (OIDC)**: `permissions` con `contents: write` e
-  `id-token: write`, `actions/setup-node@v5` sin `registry-url`, sin `NPM_TOKEN`/`NODE_AUTH_TOKEN`
-  ni `--provenance` explícito (provenance automático); `GITHUB_TOKEN`/`GH_TOKEN` para crear el
+  `id-token: write`, `actions/setup-node@v5` sin `registry-url`, sin credenciales de npm de larga
+  vida ni `--provenance` explícito (provenance automático); `GITHUB_TOKEN`/`GH_TOKEN` para crear el
   Release. Guard de regresión: `test/publish-workflow.test.js`.
 - Pasos: `npm ci`, `npm run lint`, tests, `npm publish --access public` (omite si la versión ya
   existe), creación del Release y canary no bloqueante del tarball.

@@ -64,6 +64,6 @@ El seed se genera desde un único pack Repomix y se valida con
 `.discovery-map.json`; el estado de frescura en `docs/technical-discovery/.discovery-state.json`;
 `seed-map.json` acota la próxima regeneración. Esta generación se disparó tras `STALE`/
 `impact: minor` por el bump `0.46.0` y sus docs; partió del working tree en `2fc4074`
-(`chore(release): 0.46.0`) con `package.json` `0.46.0`, pack de 693 fuentes (~1.329.219 tokens) y
+(`chore(release): 0.46.0`) con `package.json` `0.46.0`, pack de 693 fuentes (~1.329.584 tokens) y
 estampa `0.46.0` en los once documentos; el README bilingüe quedó alineado (versión `0.46.0`,
 `specs merge` y regla `no-delete`).

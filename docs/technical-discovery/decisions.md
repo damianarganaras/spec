@@ -254,7 +254,7 @@ skillVersion: '2.3'
 - **0.46.0 — README + seed alineados (2026-12-23)**: `README.md` y `README.es.md` muestran la
   versión `0.46.0`, documentan `ancleto specs merge` y el bootstrap `ADDED`-only, corrigen la regla
   `no-delete` en la tabla del guard y completan `--branch` en la lista de flags; el seed se
-  regenera a `0.46.0` con pack de 693 fuentes (~1.329.219 tokens) y `seed-map.json` actualizado.
+  regenera a `0.46.0` con pack de 693 fuentes (~1.329.584 tokens) y `seed-map.json` actualizado.
 - **0.46.0 — `specs-merge-bootstrap-canonical` (2026-12-23)**: `ancleto specs merge` crea la spec
   canónica de una capability nueva sólo con delta `ADDED`-only; `MODIFIED`/`REMOVED`/`RENAMED` o
   vacío sobre capability ausente sigue fail-closed. Sincronizados `spec-sync` y `prompt-contracts`;
@@ -269,8 +269,8 @@ skillVersion: '2.3'
   `ola1-guards-c2-mirrors-check`, `ancleto-guard-cli-opencode-pilot`,
   `slim-orchestrator-on-demand-skills` (todos 2026-12-15/16). PRs #39–#44.
 - **0.44.1 — Trusted Publishing OIDC**: `.github/workflows/publish.yml` publica con `id-token:
-  write`, sin `NPM_TOKEN`/`registry-url`; guard `test/publish-workflow.test.js`; change
-  `2026-12-14-npm-trusted-publishing-oidc`.
+  write` y sin credenciales de npm de larga vida ni `registry-url`; guard
+  `test/publish-workflow.test.js`; change `2026-12-14-npm-trusted-publishing-oidc`.
 - **0.45.0 — guard determinístico y plugin**: 5 reglas puras en `src/core/guard.js`, comando
   `src/cli/commands/guard.js` con `--json` y exit codes; `--change`, `--command`, `--branch`,
   `--files`, `--allowed`, `--delete`, `--check`, `--bypass`, `--product`, `--lang`; plugin

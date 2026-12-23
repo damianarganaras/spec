@@ -39,7 +39,7 @@ modelos por tier. Es una unidad de soporte a decisiones, no de producto visible.
    material (`materialReasons: ["area raiz eliminada: ..."]`).
 3. `discovery --compress` construye **un** pack Repomix con `buildRepomixArgs(flags, tier,
    exclude)`; el presupuesto de tokens depende del tier. El pack va a un archivo temporal y el
-   estado se guarda con `packTokens` y hashes. En esta generación: 693 fuentes (~1.329.219
+   estado se guarda con `packTokens` y hashes. En esta generación: 693 fuentes (~1.329.584
    tokens) y 633 entradas `<file path>`; incluyó `plugins/**` al existir el área nueva y excluyó
    `.opencode/**`, `.ancleto/**`, `documentation/**`, `node_modules/**`.
 4. `seed-map.json` mapea cada documento del seed a las áreas de las que sacó evidencia; el check lo

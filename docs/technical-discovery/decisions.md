@@ -2,8 +2,8 @@
 node: decisions
 kind: decisions
 read_when: "reglas, contratos, riesgos, deuda y acoplamiento que condicionan cambios"
-generatedAt: 2026-12-01T02:12:04.000Z
-pluginVersion: 0.44.0
+generatedAt: 2026-12-23T14:50:08.664Z
+pluginVersion: 0.45.1
 skillVersion: '2.3'
 ---
 
@@ -33,6 +33,33 @@ skillVersion: '2.3'
   rechazan `--profile` (`rejectProfileFlag`, exit 1); el manifiesto y el bundle de export escriben
   siempre `profile: 'general'`; un `.ancletorc` legado con `profile: "test"` se normaliza a
   `general` con aviso y sin abortar.
+- **Guard puro sin I/O**: `src/core/guard.js` contiene la evaluación determinista de las 5 reglas
+  (`GUARD_RULES`: `declarative-validation`, `commit-scope`, `no-delete`,
+  `artifacts-language-keywords`, `seed-freshness`), sin dependencias ni efectos; el comando
+  `src/cli/commands/guard.js` solo lee archivos y arma el input. El guard no ejecuta los comandos
+  evaluados ni muta archivos.
+- **Plugin OpenCode opt-in y fail-open**: `plugins/opencode/ancleto-guard.js` no lo instalan
+  `install`/`update`/`upgrade`, no reimplementa reglas, no muta prompts/tools y no escribe; si el
+  entry de `ancleto guard` no está disponible o falla, avisa y deja pasar. El guard CLI sigue
+  funcionando aunque el plugin no se active.
+- **Modularización del CLI sin dependencias**: `memory`, `discovery` y `guard` viven en
+  `src/cli/commands/*.js` con 0 deps externas y comparten `src/cli/lib/flags.js`; `src/cli/index.js`
+  conserva dispatch, ayuda y lifecycle. `test/affected-tests.json` mapea cada comando extraído y
+  `src/core/discovery-freshness.js` hacia sus suites.
+- **Drift de mirrors en `check`**: `ancleto check` compara el contenido de los mirrors `.opencode/`
+  contra la adaptación de la fuente canónica (con su estado esperado de tier) y avisa de forma
+  advisory con `ancleto upgrade` sin cambiar el exit code; el estado `.opencode/` sigue siendo
+  mirror regenerable, nunca editado a mano.
+- **Bootstrap de spec canónica acotado**: `ancleto specs merge` crea
+  `aspec/specs/<capability>/spec.md` cuando la capability no existe y su delta es exclusivamente
+  `ADDED` con al menos un requirement (`# Spec: <capability>`, `## Purpose` = `TBD`,
+  `## Requirements`); `MODIFIED`/`REMOVED`/`RENAMED`, delta vacío o malformado sobre capability
+  ausente sigue fail-closed con `canonical spec not found`, y el plan conserva cero escrituras y
+  `--dry-run` sin tocar el filesystem.
+- **Working-context compacto** (0.45.0): las reglas críticas se renderizan en prosa completa y el
+  resto como índice `- [memory_key]` sin prosa ni `refs:`; el aviso de overflow y el corte aplican
+  solo cuando ni el índice compacto entra en el presupuesto. El MCP `ancleto-memory` conserva
+  compatibilidad con el formato compacto.
 - **Estado de discovery puro**: `src/core/discovery-state.js` arma y serializa sin tocar el
   filesystem ni reordenar; el orden de claves es contrato de bytes persistidos.
 - **Topología**: `src/core/discovery.js` es dueño del mapa; el resto consume su resumen.
@@ -110,6 +137,18 @@ skillVersion: '2.3'
 - **Migración aditiva**: `superseded_at` se agrega de forma guardada; una base legacy sigue
   midiendo elegibilidad por `created_at` sin migrar en dry-run.
 
+- **Working-context compacto (0.45.0)**: el render usa prosa completa solo para las reglas
+  críticas (`memory.criticalKeys`/`required`); las demás son entradas `- [memory_key]` del índice.
+  Mientras el índice quepa en el presupuesto resuelto no se omite ninguna regla; el aviso de
+  overflow solo aparece si ni el índice entra, y las críticas siguen fail-closed.
+- **CLI de memoria extraído (0.45.0)**: todos los handlers de `memory` y `MEMORY_USAGE` viven en
+  `src/cli/commands/memory.js`; `src/cli/index.js` solo despacha. `memory search` es read-only
+  (preview/`--expand`/`--keys`/`--required`/`--json`, sin crear `.ancleto/`); `memory record` es la
+  única vía CLI de escritura de nodo, con `source: "cli:record"`, refs fail-closed y refresh del
+  working-context.
+- **Migración de CLI sin cambio de persistencia**: 0.44.1–0.45.x no agrega columnas, índices,
+  PRAGMAs persistentes ni cambia `ruleVersion`; un binario 0.43.x lee el mismo estado persistido.
+
 ### Instalación, hosts y Playwright
 
 - **`.opencode/` es mirror**: se regenera; no se edita a mano. `ancleto upgrade` materializa la
@@ -153,10 +192,22 @@ skillVersion: '2.3'
   cobertura soportada, el destino MCP del host, la idempotencia/no destrucción y la preservación de
   `EXTENSIBLE`. `import --repair` sin bundle no reescribe assets ni templates.
 
-### Discovery y tests
+### Discovery, tests y specs
 
 - **Un pack**: la generación del seed usa un único pack Repomix comprimido; `--check` no crea
-  packs.
+  packs ni se corre un pack sin comprimir antes ni un segundo `--compress`.
+- **Frescura extraída (0.45.0)**: la lógica pura (`isMaterialFile`, `MATERIAL_FILE_RES`, `areaOf`,
+  `isStructuralArea`, `computeImpact`, `affectedDocsFor` y normalización del `package.json` raíz)
+  vive en `src/core/discovery-freshness.js`; el comando en `src/cli/commands/discovery.js`.
+  `isStructuralArea` trata un área raíz como estructural solo si `isMaterialFile(area)` y los
+  directorios raíz como estructurales salvo un set explícito que incluye `docs`.
+- **Gate del seed**: `discovery --check --gate` sale no-cero ante `MISSING` o `STALE` con
+  `impact: material`; `--gate --allow-stale` sale 0 y agrega `acknowledged: true` al JSON cuando
+  habría bloqueado. Sin `--gate` el exit sigue siendo advisory 0.
+- **Bootstrap de spec canónica**: sólo un delta `ADDED`-only con al menos un requirement puede
+  crear la spec de una capability nueva; `MODIFIED`/`REMOVED`/`RENAMED`, delta vacío o malformado
+  sobre capability ausente falla cerrado. La plantilla es determinística (`# Spec:<capability>`,
+  `## Purpose` `TBD`, `## Requirements`) y la segunda corrida es no-op (`changed:false`).
 - **Impacto**: el estado compara hashes por área; el bump de `version` de `package.json` se
   neutraliza con un centinela para no contar como cambio de contenido. `CHANGELOG.md` sí es un
   área raíz observable. `.ancletorc` también aparece como área raíz aunque sea local/gitignored.
@@ -176,7 +227,10 @@ skillVersion: '2.3'
 
 | Riesgo | Impacto | Mitigación / evidencia |
 | --- | --- | --- |
-| `src/cli/index.js` es un monolito de 5.983 líneas | Alto acoplamiento entre instalación, MCP, tiers, discovery, Playwright y memoria | Dueños por módulo en `src/core/**`; cambios acotados por subcomando |
+| `src/cli/index.js` es un monolito de 4.608 líneas | Alto acoplamiento entre instalación, MCP, tiers y diagnósticos | Dueños por módulo en `src/core/**` y `src/cli/commands/{memory,discovery,guard}.js` |
+| Guard como gate determinista de prosa | Una regla puede divergir de la spec o de `PRODUCT.md` | Reglas centralizadas en `src/core/guard.js`; specs `guard` y `prompt-contracts`; `ancleto guard --help` |
+| Plugin OpenCode fail-open | Un fallo del entry de `ancleto guard` no bloquea la tool | Aviso por `console.warn`; opt-in explícito; el guard CLI sigue disponible por separado |
+| Bootstrap de capability nueva | Un delta no-`ADDED` sobre capability ausente podría crear una spec incompleta | Sólo `ADDED`-only con al menos un requirement y sin duplicados; el resto sigue fail-closed y el plan es cero-escritura |
 | Superficie instalable duplicada por host | Un cambio en `agents/`/`commands/`/`skills/` afecta a todos los hosts | Adaptador único + matriz offline de hosts + `check` de frontmatter/huérfanos |
 | Migraciones de SQLite | Riesgo de pérdida de datos o bloqueo | Migración aditiva guardada, transacciones y `doctor` |
 | Refresco manual del catálogo | IDs declarados pueden faltar en el snapshot | Guard de integridad con quinta fuente (`opencode.json`) |
@@ -190,13 +244,41 @@ skillVersion: '2.3'
 | MCP `@playwright/mcp@latest` sin pin | Deriva de versión del MCP | Consistente con el MCP de Azure; pin futuro anotado |
 | **Ruptura de CLI en 0.44.0** | Proyectos que invocaban `--profile test` fallan con exit 1 | Mensaje que apunta a `/cleto-test`; migración de `.ancletorc` no destructiva; documentado como breaking en `CHANGELOG.md` |
 | **Deriva spec ↔ código tras eliminar `profiles/`** | `agent-model-tiers` declaraba `profiles/*/agents/*.md` como fuente de IDs, pero el collector ya no lee `profiles/` | **Resuelto en 0.44.0**: la spec se alineó al collector (`agents/*.md` + `opencode.json`) |
-| 0.44.0 publicada (workflow verificado) | El tarball puede tardar en propagar por el CDN de npm | PRs #34/#35 mergeados; tag `v0.44.0` → `468e542`; run `publish.yml` `46546319133` `success` (`+ @ancleto/spec@0.44.0`); GitHub Release creada; `npm view` 404 al verificar por propagación |
+| 0.44.0 publicada (workflow verificado) | El tarball puede tardar en propagar por el CDN de npm | PRs #34/#35 mergeados; tag `v0.44.0` → `468e542`; run de `publish.yml` `success`; publicación actual con OIDC desde 0.44.1 |
 | Matriz de hosts como verificación principal del ruteo | No prueba hosts reales, binarios de host ni red | Es una matriz de contrato de archivos/MCP; límites en `unknowns.md` |
 | Secretos en configuración | Fuga en docs o bundles | Nombrar variable/archivo y omitir valor; rechazo en memoria |
 | Dependencia de `version` en `package.json` | Un bump no debe invalidar el seed | Centinela byte-preserving en `hashSources` |
 
-## Decisiones recientes relevantes (0.41.x–0.44.0)
+## Decisiones recientes relevantes (0.41.x–0.45.x)
 
+- **0.45.1 — README bilingüe**: `README.md` en inglés y `README.es.md` en español (PR #46); patch
+  para publicar el README en npm. Sin cambios de runtime.
+- **0.45.0 — Olas 0–2 (MINOR)**: baseline eval read-only (`scripts/eval-baseline.mjs`), extracción
+  de `discovery`/`memory` a `src/cli/commands/`, guards C2 semánticos, drift de mirrors en `check`,
+  orquestador slim con skills on-demand (`skills/ancleto-orchestrator-*`), working-context
+  compacto, `memory search`/`memory record` y `ancleto guard` + plugin OpenCode opt-in. Changes
+  archivados: `ola1-discovery-extract-recalibrate`, `memory-extract-compact-context`,
+  `ola1-guards-c2-mirrors-check`, `ancleto-guard-cli-opencode-pilot`,
+  `slim-orchestrator-on-demand-skills` (todos 2026-12-15/16). PRs #39–#44.
+- **0.45.1 — `specs-merge-bootstrap-canonical` (2026-12-23)**: `ancleto specs merge` crea la spec
+  canónica de una capability nueva sólo con delta `ADDED`-only; `MODIFIED`/`REMOVED`/`RENAMED` o
+  vacío sobre capability ausente sigue fail-closed. Sincronizados `spec-sync` y `prompt-contracts`;
+  tests en `test/specs-merge.test.js`; `specs check` 26/0; suite completa verde en la sesión.
+- **0.44.1 — Trusted Publishing OIDC**: `.github/workflows/publish.yml` publica con `id-token:
+  write`, sin `NPM_TOKEN`/`registry-url`; guard `test/publish-workflow.test.js`; change
+  `2026-12-14-npm-trusted-publishing-oidc`.
+- **0.45.0 — guard determinístico y plugin**: 5 reglas puras en `src/core/guard.js`, comando
+  `src/cli/commands/guard.js` con `--json` y exit codes; `--change`, `--command`, `--branch`,
+  `--files`, `--allowed`, `--delete`, `--check`, `--bypass`, `--product`, `--lang`; plugin
+  `plugins/opencode/ancleto-guard.js` con hook `tool.execute.before`, fail-open y sin instalación
+  por defecto. Specs canónicas `guard` y `opencode-guard-plugin`.
+- **0.45.0 — discovery extraído y frescura recalibrada**: lógica pura movida a
+  `src/core/discovery-freshness.js`, comando a `src/cli/commands/discovery.js`; `isStructuralArea`
+  y flags `--gate`/`--allow-stale`; `discovery --check` sigue reportando `seedMapPresent` y
+  `affectedDocs`.
+- **0.45.0 — memoria compacta y CLI de memoria**: `memory` movido a
+  `src/cli/commands/memory.js`; working-context compacto (críticas en prosa + índice `- [key]`);
+  `memory search` read-only y `memory record` con `source: cli:record`; MCP compatible.
 - **0.44.0 — eliminar el perfil `test` (breaking)**: se borran `--profile`, `profiles/test/`,
   `scaffoldTestspec`, el overlay de tester/reviewer y los comandos `cleto-test-*`; `cleto-test`
   queda como único camino de automatización de tests. `.ancletorc` con `profile: "test"` se

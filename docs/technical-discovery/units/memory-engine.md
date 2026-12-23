@@ -3,9 +3,9 @@ node: units/memory-engine
 kind: dossier
 read_when: "cómo funciona la memoria persistente, el recall BM25-first, el presupuesto configurable del working-context, la validación del import, las tools MCP, las refs y las operaciones de memoria"
 covers: [motor de memoria, tools MCP, recall BM25-first, presupuesto del working-context, validación de import, refs, secretos, export/import, gc, snapshot, merge, consolidate, curate, doctor, status, concurrencia]
-sources: ["src/core/memory/**", "src/cli/index.js", "aspec/changes/archive/2026-11-20-memory-import-scope-string/**", "aspec/changes/archive/2026-11-20-memory-working-context-budget/**", "aspec/changes/archive/2026-11-20-memory-recall-bm25-first/**", "aspec/specs/memory-engine/spec.md", "aspec/specs/memory-ops/spec.md", "aspec/specs/prompt-contracts/spec.md", "CHANGELOG.md"]
-generatedAt: 2026-12-01T02:12:04.000Z
-pluginVersion: 0.44.0
+sources: ["src/core/memory/**", "src/cli/commands/memory.js", "src/cli/index.js", "aspec/changes/archive/2026-12-15-memory-extract-compact-context/**", "aspec/changes/archive/2026-11-20-memory-import-scope-string/**", "aspec/changes/archive/2026-11-20-memory-working-context-budget/**", "aspec/changes/archive/2026-11-20-memory-recall-bm25-first/**", "aspec/specs/memory-engine/spec.md", "aspec/specs/memory-ops/spec.md", "aspec/specs/prompt-contracts/spec.md", "CHANGELOG.md"]
+generatedAt: 2026-12-23T14:50:08.664Z
+pluginVersion: 0.45.1
 skillVersion: '2.3'
 ---
 
@@ -17,11 +17,12 @@ La memoria del proyecto guarda reglas y decisiones que deben sobrevivir a la ses
 con el equipo. Vive en `.ancleto/memory.db` (SQLite nativo + FTS5), no sale del repositorio y se
 consume por tools MCP y por subcomandos `memory`. No es la memoria de sesión del agente: una
 entrada vive en una sola memoria (`AGENTS.md` → `memory-boundary`). El working-context derivado
-inyecta reglas y topología en cada sesión; desde 0.42.0 su tamaño es configurable y desde 0.43.0
-el import valida `scope` como string. Las releases 0.43.1, 0.43.2 y 0.44.0 **no** cambian este
-motor: matriz de hosts (test + spec), cierre de backlog y superficie de test automation, sin
-alteraciones de runtime, schema ni contrato de memoria. El breaking de 0.44.0 es de **CLI**
-(`--profile`, `profiles/`), no de persistencia.
+injecta reglas y topología en cada sesión; desde 0.42.0 su tamaño es configurable, desde 0.43.0
+el import valida `scope` como string y desde 0.45.0 el render es **compacto** (críticas en prosa +
+índice `- [memory_key]`) y los comandos `memory search`/`memory record` viven en
+`src/cli/commands/memory.js`. Las releases 0.44.1–0.45.1 no cambian el schema ni el contrato de
+persistencia: la extracción de `memory` y el working-context compacto son cambios de CLI/render.
+El breaking de 0.44.0 es de **CLI** (`--profile`, `profiles/`), no de persistencia.
 
 ## Recorrido relevante
 
@@ -99,6 +100,13 @@ publicada: tag `v0.43.0` → `9a7220c`, run `44827344442`, npm `latest`).
   `renderWorkingContextBlock`, así que resuelven el mismo presupuesto y son determinísticos para
   configuración, entorno y BD fijos. Un cambio de configuración puede dejar el artefacto
   `desactualizado` hasta el próximo refresh.
+- **Formato compacto (0.45.0)**: las reglas críticas (`required`/`memory.criticalKeys`) se
+  renderizan en prosa completa; el resto, como índice `- [memory_key]` sin prosa ni `refs:`. Mientras
+  el índice quepa en el presupuesto no se omite ninguna regla; el aviso de overflow y el corte solo
+  aplican cuando ni el índice compacto entra. Las críticas siguen fail-closed.
+  Evidencia: `aspec/specs/memory-engine/spec.md` (`Working-context compacto con críticas en prosa e
+  índice de reglas activas`, `Compatibilidad del MCP ancleto-memory con el working-context
+  compacto`), `aspec/changes/archive/2026-12-15-memory-extract-compact-context/`.
 - **Motivación y evidencia**: con el presupuesto anterior (2.000 tokens / 8.000 chars) entraban
   11/50 reglas activas; las 7/7 críticas ya estaban pinneadas y las “viejas-25%” quedaban 0/11. El
   nuevo default duplica el techo y es reversible con `memory.maxTokens` o el entorno. Change
@@ -120,12 +128,23 @@ publicada: tag `v0.43.0` → `9a7220c`, run `44827344442`, npm `latest`).
   `44781865327`, `latest` en npm). El presupuesto del working-context **no** cambió en 0.41.0;
   cambia en 0.42.0.
 
-### Tools MCP
+### Tools MCP y CLI de memoria
 
 `createMemoryServer` implementa JSON-RPC por stdio y expone `searchMemory`, `recordRule` y
 `recordDecision`. El servidor se registra como `ancleto-memory`; `stdout` es el canal JSON-RPC y
 los diagnósticos van a `stderr`. Evidencia: `src/core/memory/mcp-server.js`,
 `src/core/memory/tools.js`.
+
+Desde 0.45.0 todos los handlers de `memory` y `MEMORY_USAGE` viven en
+`src/cli/commands/memory.js` (`src/cli/index.js` solo despacha y comparte `src/cli/lib/flags.js`):
+
+| Subcomando | Semántica |
+| --- | --- |
+| `memory search [consulta]` | Read-only sobre conexión `{readonly:true,migrate:false}`; `--query`, `--type rule\|decision`, `--limit`, `--expand`, `--keys`, `--required`, `--json`; preview de 240 chars; no crea `.ancleto/` |
+| `memory record <key>` | Única vía CLI de escritura de nodo; `--type rule\|decision`, `--content`, `--justification`, `--scope`, `--json`; `source: "cli:record"`, refs fail-closed, validación de secretos y refresh del working-context |
+
+Evidencia: `src/cli/commands/memory.js`, `aspec/specs/memory-ops/spec.md` (requisitos `Subcomando CLI
+ancleto memory search` y `Subcomando CLI ancleto memory record`).
 
 ### Operaciones
 
@@ -142,6 +161,8 @@ los diagnósticos van a `stderr`. Evidencia: `src/core/memory/mcp-server.js`,
 | `repair refs` | Dry-run default; remueve solo refs verificables con motivo `inexistente`; `--apply` escribe |
 | `doctor` | Cinco checks de integridad + frescura advisory del working-context; read-only salvo `--rebuild` |
 | `status` | Estado advisory del gap de memoria; exit 0 en los cuatro estados |
+| `search` | Read-only con preview/expand/keys/required; orden BM25-first; CLI extraído |
+| `record` | Escribe nodo por `memory_key` con `source: cli:record`, refs fail-closed y refresh del working-context |
 
 ## Reglas, contratos y riesgos
 
@@ -171,11 +192,19 @@ los diagnósticos van a `stderr`. Evidencia: `src/core/memory/mcp-server.js`,
 - **Snapshot**: no usa `openDatabase` (fijaría WAL y mutaría la fuente); `VACUUM INTO` lee el estado
   commiteado. En Windows el reemplazo aparta el destino, mueve la copia y restaura el backup si
   falla.
-- **Riesgo**: el monolito `src/cli/index.js` orquesta las superficies; el engine debe seguir siendo
-  el dueño de SQL e invariantes, y la CLI solo el dueño de la presentación/exit codes.
-- **Independencia de la release 0.44.0**: la eliminación del perfil `test` no toca `src/core/memory/**`
-  ni el esquema; la capacidad Playwright y la skill `cleto-test` son superficie de producto y de
-  CLI. Un binario 0.43.x lee el mismo estado persistido.
+- **Working-context**: dueño único del render/escritura y de la resolución del presupuesto; la
+  raíz se deriva de `.ancletorc` o de la ubicación de la DB, no del cwd. Sin base se renderiza la
+  topología (día-cero); sin topología ni reglas no se fabrica contenido. El render compacto evita
+  duplicar prosa: críticas completas e índice `- [memory_key]` para el resto; el aviso de overflow
+  es el último recurso.
+- **CLI extraído**: `src/cli/commands/memory.js` no tiene dependencias externas ni duplica la
+  lógica del engine; `memory search` abre read-only y `memory record` escribe por el camino único
+  del engine. Tests en `test/cli-memory.test.js` con couplings en `test/affected-tests.json`.
+- **Riesgo**: `src/cli/index.js` orquesta lifecycle; `src/cli/commands/memory.js` debe seguir
+  siendo dueño solo de presentación/exit codes y el engine del SQL y las invariantes.
+- **Independencia del schema en 0.44.1–0.45.1**: ni la eliminación del perfil `test` ni la
+  extracción/compactación de 0.45.0 tocan el esquema; un binario 0.43.x lee el mismo estado
+  persistido.
 
 ## Paths clave
 
@@ -190,7 +219,8 @@ los diagnósticos van a `stderr`. Evidencia: `src/core/memory/mcp-server.js`,
 | `src/core/memory/status.js` | Estado advisory del gap y detección de esquema |
 | `src/core/memory/snapshot.js` | Copia consistente de la base |
 | `src/core/memory/curation.js` | Curaduría read-only |
-| `src/cli/index.js` | Subcomandos `memory`, pre-validación del import, puerta de criticidad y exit codes |
+| `src/cli/commands/memory.js` | Comando `memory`: handlers, `MEMORY_USAGE`, `memory search`/`record`, pre-validación del import |
+| `src/cli/index.js` | Dispatch de `memory` y lifecycle |
 | `.ancletorc` | Configuración de proyecto: `memory.maxTokens` y `memory.criticalKeys` (valores omitidos) |
 | `aspec/changes/archive/2026-11-20-memory-import-scope-string/**` | Evidencia y delta del `scope` string en el import |
 | `aspec/changes/archive/2026-11-20-memory-working-context-budget/**` | Evidencia y contrato del presupuesto configurable |

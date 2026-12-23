@@ -1,11 +1,11 @@
 ---
 node: units/cli-install
 kind: dossier
-read_when: "cómo el CLI inicializa e instala el framework, rutas por host, adaptación de frontmatter, MCP, tiers, capacidad Playwright, skill cleto-test, matriz offline de hosts y diagnósticos"
-covers: [instalación, hosts, frontmatter, MCP, tiers, Playwright, cleto-test, templates, import-export, import de memoria, matriz de hosts, check, doctor, judge, publicación, working-context]
-sources: ["src/cli/index.js", "src/cli/ui.js", "src/core/adapters/frontmatter.js", "src/core/model-declarations.js", "src/core/model-catalog.js", "src/core/tier-models.js", "src/core/judge.js", "src/core/machine-env.js", "agents/**", "commands/**", "skills/**", "templates/**", "aspec/specs/playwright/spec.md", "aspec/specs/test-automation/spec.md", "aspec/changes/archive/2026-11-30-test-automation-skill/**", "aspec/changes/archive/2026-11-30-remove-test-profile/**", "opencode.json", "package.json", ".github/workflows/publish.yml", "test/host-matrix.test.js"]
-generatedAt: 2026-12-01T02:12:04.000Z
-pluginVersion: 0.44.0
+read_when: "cómo el CLI inicializa e instala el framework, rutas por host, adaptación de frontmatter, MCP, tiers, capacidad Playwright, skill cleto-test, guard determinístico, plugin OpenCode, matriz offline de hosts y diagnósticos"
+covers: [instalación, hosts, frontmatter, MCP, tiers, Playwright, cleto-test, guard, plugin OpenCode, templates, import-export, import de memoria, matriz de hosts, check, doctor, judge, publicación, working-context]
+sources: ["src/cli/index.js", "src/cli/commands/memory.js", "src/cli/commands/discovery.js", "src/cli/commands/guard.js", "src/cli/lib/flags.js", "src/cli/ui.js", "src/core/adapters/frontmatter.js", "src/core/guard.js", "src/core/model-declarations.js", "src/core/model-catalog.js", "src/core/tier-models.js", "src/core/judge.js", "src/core/machine-env.js", "agents/**", "commands/**", "skills/**", "templates/**", "plugins/opencode/**", "aspec/specs/playwright/spec.md", "aspec/specs/test-automation/spec.md", "aspec/specs/guard/spec.md", "aspec/specs/opencode-guard-plugin/spec.md", "aspec/changes/archive/2026-11-30-test-automation-skill/**", "aspec/changes/archive/2026-11-30-remove-test-profile/**", "aspec/changes/archive/2026-12-16-ancleto-guard-cli-opencode-pilot/**", "opencode.json", "package.json", ".github/workflows/publish.yml", "test/host-matrix.test.js"]
+generatedAt: 2026-12-23T14:50:08.664Z
+pluginVersion: 0.45.1
 skillVersion: '2.3'
 ---
 
@@ -13,10 +13,12 @@ skillVersion: '2.3'
 
 ## Propósito
 
-`src/cli/index.js` es el entry point único del paquete (5.983 líneas) y el dueño del ciclo de
+`src/cli/index.js` es el entry point único del paquete (4.608 líneas) y el dueño del ciclo de
 vida: inicializa un proyecto, instala o actualiza los assets en el layout nativo de cada host,
 configura el MCP, aplica el tier de modelos, resuelve la capacidad Playwright, importa/exporta
-proyectos y expone los diagnósticos. `src/cli/ui.js` aporta la UI de terminal.
+proyectos y expone los diagnósticos. `src/cli/commands/{memory,discovery,guard}.js` concentran los
+handlers de esos tres subcomandos (0.45.0), `src/cli/lib/flags.js` comparte el parseo de
+`--flag valor`, `src/cli/ui.js` aporta la UI de terminal.
 
 ## Recorrido relevante
 
@@ -84,6 +86,32 @@ Evidencia: `src/cli/index.js` (`scanPlaywrightFlag`, `scanPlaywrightBrowserFlag`
 `aspec/changes/archive/2026-11-30-test-automation-skill/`,
 `aspec/changes/archive/2026-11-30-remove-test-profile/`.
 
+### Guard determinístico y plugin OpenCode (0.45.0)
+
+- **Evaluación pura**: `src/core/guard.js` expone `evaluateGuard` y `GUARD_RULES` con 5 reglas
+  deterministas y sin I/O: `declarative-validation` (contra `PRODUCT.md` →
+  `## Project Commands`, sin bypass), `commit-scope` (file-set permitido, no-push, ramas
+  protegidas `main`/`master`), `no-delete` (comandos destructivos y paths protegidos como `specs`,
+  `AGENTS.md`, `PRODUCT.md`, `.ancletorc`, `aspec/**`), `artifacts-language-keywords` (idioma y
+  keywords canónicos) y `seed-freshness` (`READY`/`STALE minor` pasan; `MISSING`/`STALE
+  material` bloquean).
+- **Comando**: `src/cli/commands/guard.js` lee los archivos/estado necesarios, reutiliza
+  `src/cli/lib/flags.js` y emite `--json` (`version`, `status`, `rules[]` con `findings[]`) o texto
+  legible. Flags: `--change`, `--command`, `--action commit|push`, `--branch`, `--files`,
+  `--allowed`, `--delete`, `--check`, `--bypass`, `--product`, `--lang`. Exit `0` si pasa, no-cero
+  si bloquea; `--help` no ejecuta ni escribe.
+- **Plugin opt-in**: `plugins/opencode/ancleto-guard.js` no lo instala el CLI
+  (`install/update/upgrade` no copian `plugins/`). Se activa agregando `"./plugins/opencode"` a
+  `plugins` en `opencode.json(c)` o copiándolo bajo `.opencode/plugins/`. Hook
+  `tool.execute.before` (V1 `server()` / V2 `setup()`) sobre tools `bash`/`shell` → invoca
+  `ancleto guard --json --command <comando>` con `process.execPath` y `shell: false`; bloquea con
+  error si el guard falla, y es **fail-open** con `console.warn` si el entry no está disponible,
+  falla o devuelve salida inválida. No reimplementa reglas ni muta prompts/tools/archivos.
+- **Specs**: `aspec/specs/guard/spec.md` y `aspec/specs/opencode-guard-plugin/spec.md`; changes
+  archivados `2026-12-16-ancleto-guard-cli-opencode-pilot/**`.
+- Evidencia: `src/core/guard.js`, `src/cli/commands/guard.js`, `plugins/opencode/README.md`,
+  `test/guard.test.js`, `test/cli-guard.test.js`, `test/guard-plugin.test.js`.
+
 ### Matriz de hosts y ciclo de vida (0.43.1)
 
 `test/host-matrix.test.js` es una matriz determinista y **offline** sobre los 8 hosts declarados ×
@@ -115,30 +143,32 @@ aplicación de tier sea observable. Change archivado:
 
 ### `memory import` (0.43.0)
 
-`memoryImport` lee el JSON, ejecuta `validateImportEntries` como pre-check y recién después crea el
-engine. Un archivo inválido (incluido `scope` no-string) reporta `ancleto: import invalido: …` con
-exit 1 **sin abrir ni crear la base**; el mismo contrato lo aplica el dry-run. Evidencia:
-`src/cli/index.js`, `src/core/memory/engine.js`.
+`memoryImport` (en `src/cli/commands/memory.js`) lee el JSON, ejecuta `validateImportEntries` como
+pre-check y recién después crea el engine. Un archivo inválido (incluido `scope` no-string) reporta
+`ancleto: import invalido: …` con exit 1 **sin abrir ni crear la base**; el mismo contrato lo
+aplica el dry-run. Evidencia: `src/cli/commands/memory.js`, `src/core/memory/engine.js`.
 
 ### Diagnósticos
 
 - `check`: valida assets esperados, huérfanos, frontmatter contra el adaptador, deriva de tier,
-  catálogo de modelos, MCP del host, spec canónicas y entorno de máquina. Es advisory: las
-  divergencias no cambian el exit; los faltantes sí.
+  catálogo de modelos, MCP del host, spec canónicas y entorno de máquina. Desde 0.45.0 compara el
+  contenido de los mirrors `.opencode/` (agents/commands/skills) contra la adaptación de la fuente
+  canónica y emite un aviso advisory con `ancleto upgrade` sin cambiar el exit code
+  (`test/cli-check-mirrors.test.js`). Es advisory: las divergencias no cambian el exit; los
+  faltantes sí.
 - `doctor`: valida la configuración MCP del host activo y cae a la config global solo si no hay
   destino de proyecto.
 - `judge`: adaptador advisory a `jev-spec` (ver `integrations.md`).
+- `guard`: evaluación read-only de 5 reglas; ver sección anterior.
 
 ### Release
 
 Un tag `v*` dispara `.github/workflows/publish.yml` (lint, tests, publish idempotente, Release y
-canary no bloqueante). `0.44.0` (Playwright + `cleto-test` + eliminación del perfil) está
-**publicada**: `v0.44.0` → `468e542`, con PRs #34 y #35 mergeados; run de `publish.yml`
-`46546319133` `success` (`+ @ancleto/spec@0.44.0`) y GitHub Release creada; el tarball de npm
-puede tardar en propagar. La última release con tarball confirmado en una generación previa es
-`0.43.2`: tag anotado `v0.43.2` (objeto `7a2c5d9`) → `27a57cf`, npm `latest` con `gitHead`
-`27a57cf`, tarball HTTP 200; ramas niveladas en `ae17910`. Antes, `0.43.1` (matriz de hosts) y
-`0.43.0` (tag anotado `v0.43.0` → `9a7220c`, run `44827344442` `success`).
+canary no bloqueante); desde 0.44.1 usa Trusted Publishing/OIDC sin token de npm
+(`aspec/specs/npm-publishing/spec.md`, `test/publish-workflow.test.js`). El árbol está en
+`0.45.1`; los tags locales `v0.45.0` (`564df57`) y `v0.45.1` (`d3ef8ef`) son del 2026-12-16 y
+`CHANGELOG.md` describe 0.45.0 como MINOR de las Olas 0–2 y 0.45.1 como patch del README bilingüe.
+La verificación del tarball en npm no se ejecutó en esta generación.
 
 ## Reglas, contratos y riesgos
 
@@ -165,8 +195,18 @@ puede tardar en propagar. La última release con tarball confirmado en una gener
   vive en la skill `cleto-test` y la política en `LOCKED: test-automation`.
 - **Matriz offline**: cualquier cambio de ruteo debe pasar `test/host-matrix.test.js`; actualizar
   el oráculo `HOSTS` para “hacer pasar” una regresión rompe el contrato.
-- **Riesgo principal**: `src/cli/index.js` concentra demasiadas responsabilidades; los cambios
-  deben aislarse por subcomando y apoyarse en los módulos de `src/core/**`.
+- **Guard y plugin**: `src/core/guard.js` no tiene I/O ni dependencias y no ejecuta comandos; el
+  plugin `plugins/opencode/ancleto-guard.js` no reimplementa reglas, no se instala por defecto y es
+  fail-open con aviso. El entry JS de `ancleto` se resuelve por `ANCLETO_GUARD_BIN`, opción `bin`,
+  `node_modules/@ancleto/spec` o el repo.
+- **Modularización del CLI**: los handlers de `memory`, `discovery` y `guard` viven en
+  `src/cli/commands/*.js`; `src/cli/index.js` solo despacha. Cambios en esos archivos tienen
+  couplings propios en `test/affected-tests.json`.
+- **Drift de mirrors**: el contenido de `.opencode/` se regenera con `ancleto upgrade`; `check`
+  avisa si difiere de la adaptación esperada, sin bloquear.
+- **Riesgo principal**: `src/cli/index.js` sigue concentrando lifecycle e instalación (4.608
+  líneas); los cambios deben aislarse por subcomando y apoyarse en `src/core/**` y
+  `src/cli/commands/**`.
 - **Contrato alineado (resuelto en 0.44.0)**: la spec `agent-model-tiers` y
   `src/core/model-declarations.js` coinciden en que las fuentes de IDs declarados son sólo
   `agents/*.md` y `opencode.json`; ya no se nombra `profiles/` como fuente.
@@ -175,8 +215,12 @@ puede tardar en propagar. La última release con tarball confirmado en una gener
 
 | Path | Rol |
 | --- | --- |
-| `src/cli/index.js` | Dispatch, instalación, MCP, tiers, Playwright, import/export, `memory import` y diagnósticos |
+| `src/cli/index.js` | Dispatch, instalación, MCP, tiers, Playwright, import/export y diagnósticos |
+| `src/cli/commands/{memory,discovery,guard}.js` | Handlers de `memory`, `discovery` y `guard` extraídos en 0.45.0 |
+| `src/cli/lib/flags.js` | Parseo compartido de `--flag valor` |
 | `src/cli/ui.js` | Banner animado y menús TTY |
+| `src/core/guard.js` | Evaluación pura de las 5 reglas deterministas |
+| `plugins/opencode/ancleto-guard.js` | Plugin OpenCode opt-in que delega en `ancleto guard` |
 | `src/core/adapters/frontmatter.js` | Transformación de frontmatter por host |
 | `src/core/tier-models.js` | Tabla de tiers, cadenas y resolución |
 | `src/core/model-declarations.js` | Collector de declaraciones versionadas de modelo (sin `profiles/`) |

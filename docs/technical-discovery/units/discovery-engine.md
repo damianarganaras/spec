@@ -3,9 +3,9 @@ node: units/discovery-engine
 kind: dossier
 read_when: "cómo se genera el mapa topológico, el pack Repomix, el impacto del seed, el affected-set, la selección de tests y la resolución de modelos"
 covers: [topología, empaquetado, tiers, estado del seed, impacted-set, selección de tests, catálogo de modelos, integridad de IDs]
-sources: ["src/core/discovery.js", "src/core/discovery-glob.js", "src/core/discovery-state.js", "src/core/repomix-tier.js", "src/core/affected-set.js", "src/core/test-selection.js", "src/core/model-catalog.js", "src/core/model-catalog.json", "src/core/model-declarations.js", "src/core/tier-models.js", "scripts/refresh-model-catalog.mjs", "scripts/test-affected.mjs", "src/cli/index.js", ".discovery-map.json", "test/affected-tests.json"]
-generatedAt: 2026-12-01T02:12:04.000Z
-pluginVersion: 0.44.0
+sources: ["src/core/discovery.js", "src/core/discovery-glob.js", "src/core/discovery-state.js", "src/core/discovery-freshness.js", "src/core/repomix-tier.js", "src/core/affected-set.js", "src/core/test-selection.js", "src/core/model-catalog.js", "src/core/model-catalog.json", "src/core/model-declarations.js", "src/core/tier-models.js", "src/cli/commands/discovery.js", "src/cli/index.js", "scripts/refresh-model-catalog.mjs", "scripts/test-affected.mjs", "scripts/eval-baseline.mjs", ".discovery-map.json", "test/affected-tests.json"]
+generatedAt: 2026-12-23T14:50:08.664Z
+pluginVersion: 0.45.1
 skillVersion: '2.3'
 ---
 
@@ -23,27 +23,32 @@ modelos por tier. Es una unidad de soporte a decisiones, no de producto visible.
 
 1. `buildTopologyMap` recorre el repositorio, aplica los ignores y resume archivos por directorio.
    `writeDiscoveryMap` persiste `.discovery-map.json` (`last_updated`, `total_files`,
-   `tree_summary`, `root_files`). El mapa vigente resume **640 archivos** (`aspec` 400,
-   `.opencode` 66, `test` 41, `skills` 36, `src` 25, `docs` 23, `commands` 17, `agents` 10,
-   `templates` 2, `scripts` 2, `documentation` 1, `.github` 1). Ya **no** figura `profiles`.
-2. `discovery --check` calcula hashes por archivo y por área, compara con el estado almacenado y
-   deriva `state`/`impact`/`affectedDocs`. Los cambios efímeros (`.ancleto/**`,
-   `.discovery-map.json`) no generan áreas; el `outputDir` del seed se excluye del walk. El bump de
-   `version` de `package.json` se reemplaza por un centinela para no contar como cambio de
-   contenido; aun así, `CHANGELOG.md` es un área raíz observable y un cierre de release puede
-   producir `STALE/minor` sin cambiar el resultado del centinela. `.ancletorc` también se comporta
-   como archivo raíz observable, aunque sea local/gitignored. **La eliminación de un área raíz
-   (`profiles`) sí es material**: produce `materialReasons: ["area raiz eliminada: profiles"]` y
-   obliga a regenerar todo el seed, no sólo los documentos afectados.
+   `tree_summary`, `root_files`). El mapa vigente resume **701 archivos** (`aspec` 430,
+   `.opencode` 66, `test` 51, `skills` 45, `src` 31, `docs` 23, `commands` 17, `agents` 10,
+   `plugins` 3, `scripts` 3, `templates` 2, `.github` 1, `documentation` 1). Ya **no** figura
+   `profiles`.
+2. `discovery --check` (en `src/cli/commands/discovery.js`) calcula hashes por archivo y por área,
+   compara con el estado almacenado y deriva `state`/`impact`/`affectedDocs`. La lógica pura vive en
+   `src/core/discovery-freshness.js` (`isMaterialFile`, `MATERIAL_FILE_RES`, `areaOf`,
+   `isStructuralArea`, `computeImpact`, `affectedDocsFor` y normalización del `package.json`
+   raíz). Los cambios efímeros (`.ancleto/**`, `.discovery-map.json`) no generan áreas; el
+   `outputDir` del seed se excluye del walk. El bump de `version` de `package.json` se neutraliza
+   con un centinela; `CHANGELOG.md` y `.ancletorc` son áreas raíz observables. `isStructuralArea`
+   trata un área raíz como estructural solo si es material y los directorios raíz como
+   estructurales salvo un set explícito que incluye `docs`; la eliminación de un área raíz es
+   material (`materialReasons: ["area raiz eliminada: ..."]`).
 3. `discovery --compress` construye **un** pack Repomix con `buildRepomixArgs(flags, tier,
    exclude)`; el presupuesto de tokens depende del tier. El pack va a un archivo temporal y el
-   estado se guarda con `packTokens` y hashes. En esta generación: **630 archivos, ≈1.238.303
-   tokens**; el pack incluyó `test/**`, `docs/**` y `aspec/**` (archivados incluidos) y excluyó lo
-   gitignored (`.opencode/**`, `.ancleto/**`, `documentation/**`, `node_modules/**`).
+   estado se guarda con `packTokens` y hashes. En esta generación: 693 fuentes (~1.320.794
+   tokens) y 633 entradas `<file path>`; incluyó `plugins/**` al existir el área nueva y excluyó
+   `.opencode/**`, `.ancleto/**`, `documentation/**`, `node_modules/**`.
 4. `seed-map.json` mapea cada documento del seed a las áreas de las que sacó evidencia; el check lo
    usa para acotar la próxima regeneración (`affectedDocs`). Esta corrida fue una regeneración
-   **completa, pedida por el usuario**, sobre un estado `STALE`/`impact: minor`; el pack se tomó del
-   working tree en `468e542` (rama `docs/seed-0.44.0-backlog`, tag `v0.44.0`).
+   completa pedida por el usuario tras `STALE`/`impact: material` por el área raíz nueva
+   `plugins`; partió del working tree en `c6aefbd` con `package.json` `0.45.1`.
+5. **Gate del seed**: `--check` admite `--gate` (exit no-cero ante `MISSING` o `STALE` material) y
+   `--allow-stale` (acusa `acknowledged: true` y sale 0 cuando habría bloqueado). Sin `--gate` el
+   exit sigue siendo advisory 0. `ancleto guard` reutiliza esta clasificación sin recalcularla.
 
 ### Globs
 
@@ -71,8 +76,16 @@ interpreta la ausencia de plan como selección vacía.
 
 Desde 0.43.1, `test/host-matrix.test.js` entra por dos vías: el coupling de `src/cli/**` (todas las
 suites que spawnean el CLI sin importarlo) y un trigger `commands/**` + `templates/**`, porque la
-matriz lee esos assets como texto. Evidencia: `test/affected-tests.json`,
-`test/test-selection.test.js`.
+matriz lee esos assets como texto. En 0.45.0 se sumaron couplings explícitos para
+`src/cli/commands/discovery.js` y `src/core/discovery-freshness.js` hacia
+`test/cli-discovery.test.js` y `test/discovery-freshness.test.js`. Evidencia:
+`test/affected-tests.json`, `test/test-selection.test.js`.
+
+### Baseline eval
+
+`scripts/eval-baseline.mjs` produce un snapshot read-only de métricas (con `--out` JSON y
+`--markdown-out` Markdown) para evaluar optimizaciones sin tocar runtime; no es un comando del CLI.
+Evidencia: `scripts/eval-baseline.mjs`, `test/eval-baseline.test.js`.
 
 ### Catálogo y tiers
 
@@ -98,6 +111,10 @@ matriz lee esos assets como texto. Evidencia: `test/affected-tests.json`,
 - **Impacto por área**: un área es el directorio de primer nivel o un archivo raíz. Los cambios
   efímeros no deben producir `affectedDocs`; `CHANGELOG.md` y `.ancletorc` sí participan como
   archivos raíz. **Borrar un área raíz es material** y fuerza regeneración completa.
+- **Área raíz nueva**: la aparición de un directorio raíz nuevo (como `plugins` en 0.45.0) produce
+  `materialReasons` y `STALE` material; la regeneración del seed debe sumar el área a `seed-map.json`.
+- **Gate opt-in**: `--gate`/`--allow-stale` existen solo en `discovery --check`; el exit por defecto
+  sigue siendo 0 y `ancleto guard` replica la clasificación de frescura sin recalcularla.
 - **Grafo conservador**: `unresolved` no es un error fatal del comando, pero sí vuelve no confiable
   el cierre para la selección de tests.
 - **Manifiesto cerrado**: declarar un test fuera del universo o un coupling sin trigger/tests
@@ -117,7 +134,10 @@ matriz lee esos assets como texto. Evidencia: `test/affected-tests.json`,
 | `src/core/discovery.js` | Topología y mapa `.discovery-map.json` |
 | `src/core/discovery-glob.js` | Globs a regex con caché |
 | `src/core/discovery-state.js` | Armado/serialización pura del estado |
+| `src/core/discovery-freshness.js` | Lógica pura de frescura, impacto y `affectedDocs` |
+| `src/cli/commands/discovery.js` | Comando `discovery` y `--check --gate/--allow-stale` |
 | `src/core/repomix-tier.js` | Tier del proyecto, presupuesto y argumentos del pack |
+| `scripts/eval-baseline.mjs` | Snapshot read-only de métricas |
 | `src/core/affected-set.js` | Grafo de imports y clausura de dependientes |
 | `src/core/test-selection.js` | Plan de tests fail-closed |
 | `test/affected-tests.json` | Couplings y triggers del plan de tests |
@@ -127,4 +147,4 @@ matriz lee esos assets como texto. Evidencia: `test/affected-tests.json`,
 | `src/core/tier-models.js` | Tiers, cadenas y resolución |
 | `scripts/refresh-model-catalog.mjs` | Refresco manual del catálogo |
 | `scripts/test-affected.mjs` | Consumidor del plan de tests |
-| `src/cli/index.js` | Comandos `discovery`, `affected`, `check` y `stats` |
+| `src/cli/commands/discovery.js`, `src/cli/index.js` | Comandos `discovery`, `affected`, `check` y `stats` (dispatch) |

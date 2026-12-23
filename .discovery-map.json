@@ -1,20 +1,21 @@
 {
-  "last_updated": "2026-12-01T02:10:41.673Z",
-  "total_files": 640,
+  "last_updated": "2026-12-23T14:48:48.272Z",
+  "total_files": 701,
   "tree_summary": {
     ".agents": 0,
     ".github": 1,
     ".opencode": 66,
     "agents": 10,
-    "aspec": 400,
+    "aspec": 430,
     "commands": 17,
     "docs": 23,
     "documentation": 1,
-    "scripts": 2,
-    "skills": 36,
-    "src": 25,
+    "plugins": 3,
+    "scripts": 3,
+    "skills": 45,
+    "src": 31,
     "templates": 2,
-    "test": 41
+    "test": 51
   },
   "root_files": [
     ".ancleto-writer.json",
@@ -27,11 +28,13 @@
     "DESIGN-memory-engine-v0.2.0.md",
     "LICENSE",
     "PRODUCT.md",
+    "README.es.md",
     "README.md",
     "eslint.config.js",
     "opencode.json",
     "optimizacion-de-tokens.md",
     "package-lock.json",
-    "package.json"
+    "package.json",
+    "untitled.ancleto"
   ]
 }

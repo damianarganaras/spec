@@ -321,6 +321,24 @@ function operationReport(op) {
   return op.type === 'RENAMED' ? { type: op.type, requirement, from: op.from } : { type: op.type, requirement }
 }
 
+export function createCanonicalSpecText(deltaText, capability) {
+  const parsed = parseDeltaSpec(deltaText)
+  if (parsed.errors.length > 0) return null
+  if (parsed.operations.length === 0) return null
+  if (parsed.operations.some((op) => op.type !== 'ADDED')) return null
+  const titles = new Set()
+  for (const op of parsed.operations) {
+    if (titles.has(op.title)) return null
+    titles.add(op.title)
+  }
+  const lines = [`# Spec: ${capability}`, '', '## Purpose', '', 'TBD', '', '## Requirements']
+  for (const op of parsed.operations) lines.push('', ...op.block)
+  return {
+    output: `${lines.join('\n')}\n`,
+    operations: parsed.operations.map((op) => ({ type: op.type, requirement: op.title }))
+  }
+}
+
 export function mergeSpecText(deltaText, canonicalText) {
   const original = String(canonicalText)
   const deltaHeadings = findDeltaSectionHeadings(splitLines(original))

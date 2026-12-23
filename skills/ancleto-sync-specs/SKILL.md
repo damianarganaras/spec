@@ -55,7 +55,7 @@ Sync delta specs from a change to main specs.
 
    **RENAMED Requirements:** rename the FROM requirement to TO.
 
-   d. **Create the main spec** if the capability doesn't exist: `aspec/specs/<capability>/spec.md` with a brief Purpose (mark TBD if unknown) and the ADDED requirements.
+   d. **Create the main spec** if the capability doesn't exist: `aspec/specs/<capability>/spec.md` with a brief Purpose (mark TBD if unknown) and the ADDED requirements. In the archive flow, `ancleto specs merge` performs this same `ADDED`-only creation itself.
 
 4. **Show summary**
 

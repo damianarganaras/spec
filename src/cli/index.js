@@ -15,7 +15,7 @@ import { serveMemoryMcp } from '../core/memory/mcp-server.js'
 import { escapeRe } from '../core/discovery-glob.js'
 import { computeAffectedSet } from '../core/affected-set.js'
 import { planTestSelection } from '../core/test-selection.js'
-import { mergeSpecText } from '../core/specs-merge.js'
+import { mergeSpecText, createCanonicalSpecText } from '../core/specs-merge.js'
 import {
   PROBE_TIMEOUT_MS,
   JEV_SPEC_VERSION,
@@ -82,7 +82,8 @@ Uso:
                                    en aspec/specs y, con --change, en los deltas del change
   ancleto specs merge --change <slug> [--dry-run] [--json]
                                     Aplica el delta del change sobre los specs canonicos existentes
-                                    (ADDED/MODIFIED/REMOVED/RENAMED por titulo exacto; fail-closed)
+                                    (ADDED/MODIFIED/REMOVED/RENAMED por titulo exacto; fail-closed;
+                                    crea la spec canonica de una capability nueva con delta ADDED-only)
   ancleto affected [--cwd <dir>] [--json] [--tests] <archivo...>
                                    Computa el affected-set (clausura de dependientes por el grafo
                                    de imports) sembrado por los archivos dados (read-only; reporta
@@ -151,7 +152,8 @@ const INSTALL_USAGE = `ancleto install|update [--project <dir>] [--global]
 const SPECS_USAGE = `ancleto specs check [--change <name>] [--json]
   Valida keywords canonicos (### Requirement:, WHEN, THEN) en aspec/specs
 ancleto specs merge --change <slug> [--dry-run] [--json]
-  Aplica el delta del change sobre los specs canonicos existentes`
+  Aplica el delta del change sobre los specs canonicos existentes (crea la spec
+  canonica de una capability nueva solo con delta ADDED-only)`
 
 const JUDGE_USAGE = `ancleto judge [--json] [--require] [--dry-run] [--timeout <ms>]
   Corre el juez semantico externo jev-spec (opcional, advisory y opt-in).
@@ -2934,13 +2936,33 @@ async function specsMergeCommand(args) {
   try {
     for (const { capability, deltaPath } of await collectDeltaCapabilities(changeDir)) {
       const target = join(cwd, CHANGES_ROOT, 'specs', capability, 'spec.md')
+      const deltaText = await readFile(deltaPath, 'utf8')
       if (!(await exists(target))) {
-        errors.push({ capability, requirement: null, reason: 'canonical spec not found' })
+        const created = createCanonicalSpecText(deltaText, capability)
+        if (!created) {
+          errors.push({ capability, requirement: null, reason: 'canonical spec not found' })
+          continue
+        }
+        plans.push({
+          capability,
+          target,
+          output: created.output,
+          operations: created.operations,
+          changed: true,
+          create: true
+        })
         continue
       }
-      const merged = mergeSpecText(await readFile(deltaPath, 'utf8'), await readFile(target, 'utf8'))
+      const merged = mergeSpecText(deltaText, await readFile(target, 'utf8'))
       for (const error of merged.errors) errors.push({ capability, ...error })
-      plans.push({ capability, target, output: merged.output, operations: merged.operations, changed: merged.changed })
+      plans.push({
+        capability,
+        target,
+        output: merged.output,
+        operations: merged.operations,
+        changed: merged.changed,
+        create: false
+      })
     }
   } catch (error) {
     console.error(`ancleto: specs merge: ${error.message}`)
@@ -2973,7 +2995,9 @@ async function specsMergeCommand(args) {
   if (!dryRun) {
     try {
       for (const plan of plans) {
-        if (plan.changed) await writeFile(plan.target, plan.output)
+        if (!plan.changed) continue
+        if (plan.create) await mkdir(dirname(plan.target), { recursive: true })
+        await writeFile(plan.target, plan.output)
       }
     } catch (error) {
       console.error(`ancleto: specs merge: ${error.message}`)

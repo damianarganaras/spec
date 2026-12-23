@@ -14,12 +14,16 @@ The system SHALL aplicar el delta spec de un change sobre el spec canónico de l
 título exacto de `### Requirement:`. El comando `ancleto specs merge --change <slug>` SHALL soportar
 las operaciones `## ADDED Requirements`, `## MODIFIED Requirements`, `## REMOVED Requirements` y
 `## RENAMED Requirements`, NO SHALL modificar requirements no mencionados en el delta, y SHALL escribir
-únicamente `aspec/specs/<capability>/spec.md` cuando esa capability ya existe. `MODIFIED` SHALL
-reemplazar el bloque completo del requirement —cuerpo y escenarios— por el bloque del delta. `REMOVED`
-SHALL eliminar el bloque y SHALL ser no-op cuando el requirement ya no existe. `ADDED` SHALL insertar
-el bloque dentro de `## Requirements` y SHALL ser no-op cuando el título ya existe con el mismo
-contenido. `RENAMED` SHALL renombrar el heading de `FROM` a `TO` y SHALL ser no-op cuando el título
-nuevo ya existe.
+únicamente `aspec/specs/<capability>/spec.md` de las capabilities presentes en el delta. Cuando
+`aspec/specs/<capability>/spec.md` no existe y el delta de esa capability contiene al menos un
+requirement y todas sus operaciones son `ADDED`, el comando SHALL crear el spec canónico con la
+plantilla determinística `# Spec: <capability>`, `## Purpose` con `TBD`, `## Requirements` y los
+bloques `ADDED` del delta en el orden en que aparecen. En cualquier otro caso de capability ausente el
+comando SHALL fallar cerrado con `canonical spec not found`. `MODIFIED` SHALL reemplazar el bloque
+completo del requirement —cuerpo y escenarios— por el bloque del delta. `REMOVED` SHALL eliminar el
+bloque y SHALL ser no-op cuando el requirement ya no existe. `ADDED` SHALL insertar el bloque dentro de
+`## Requirements` y SHALL ser no-op cuando el título ya existe con el mismo contenido. `RENAMED` SHALL
+renombrar el heading de `FROM` a `TO` y SHALL ser no-op cuando el título nuevo ya existe.
 
 El delta SHALL poder comenzar con A LO SUMO un heading H1 a columna 0 al inicio del archivo, seguido de
 líneas en blanco opcionales y de la primera sección `## ` reconocida; ese H1 SHALL ignorarse. La regla
@@ -38,6 +42,19 @@ malformado.
 - **WHEN** el delta contiene requirements bajo `ADDED`, `MODIFIED`, `REMOVED` y `RENAMED`
 - **THEN** cada operación se aplica sobre el requirement cuyo heading `### Requirement:` coincide exactamente con el título indicado
 - **AND** los requirements del spec canónico que el delta no menciona quedan sin cambios
+
+#### Scenario: Capability nueva con delta ADDED-only crea la spec canónica
+
+- **WHEN** el delta corresponde a una capability sin `aspec/specs/<capability>/spec.md` y contiene al menos un requirement bajo `## ADDED Requirements` sin otras operaciones
+- **THEN** el comando termina con exit code 0 y crea `aspec/specs/<capability>/spec.md`
+- **AND** el archivo creado tiene `# Spec: <capability>`, `## Purpose` con `TBD`, `## Requirements` y los bloques `ADDED` del delta
+- **AND** el resto de `aspec/specs/**` queda sin cambios
+
+#### Scenario: Segunda corrida sobre la spec recién creada es idempotente
+
+- **WHEN** se repite el merge del mismo delta `ADDED`-only después de crear la spec canónica
+- **THEN** el comando reporta `changed:false` y no reescribe el archivo
+- **AND** el contenido y el `mtime` del `spec.md` creado permanecen inalterados
 
 #### Scenario: MODIFIED reescribe el cuerpo y los escenarios
 
@@ -99,10 +116,11 @@ ambigüedad, y SHALL reportar en el mensaje la capability, el requirement y el m
 fail-closed SHALL incluir: 0 o 2 o más requirements con el título exacto buscado; una entrada de
 requirement bajo `MODIFIED` o `RENAMED` sin bloque o cuerpo; `ADDED` de un título existente con
 contenido distinto; `RENAMED` con ambos títulos presentes o con ninguno presente; `FROM`/`TO`
-faltantes; capability sin spec canónico; 0 o ≥2 directorios de change para el slug; y bloque de delta
-malformado. Una sección de operación reconocida y vacía (`## MODIFIED Requirements` o `## RENAMED
-Requirements` sin entradas) SHALL ser un no-op válido, no un bloque malformado. Si cualquier
-capability del change falla, el comando NO SHALL escribir ninguna de las restantes.
+faltantes; capability sin spec canónico cuyo delta no sea exclusivamente `ADDED` con al menos un
+requirement; 0 o ≥2 directorios de change para el slug; y bloque de delta malformado. Una sección de
+operación reconocida y vacía (`## MODIFIED Requirements` o `## RENAMED Requirements` sin entradas)
+SHALL ser un no-op válido, no un bloque malformado. Si cualquier capability del change falla, el
+comando NO SHALL escribir ninguna de las restantes.
 
 **Guard de heading de delta en la spec canónica.** Toda spec canónica que el comando pudiera
 modificar (`aspec/specs/<capability>/spec.md`) NO SHALL contener un heading ATX de sección de delta en
@@ -160,11 +178,16 @@ NO SHALL prometer ninguna garantía de atomicidad fuera del plan.
 - **WHEN** un `RENAMED` tiene presente tanto el título `FROM` como el `TO`, o no tiene presente ninguno de los dos
 - **THEN** el comando termina con exit code 2 sin escribir ningún archivo
 
-#### Scenario: Capability destino inexistente
+#### Scenario: Capability destino inexistente con delta no-ADDED
 
-- **WHEN** el delta corresponde a una capability que no tiene `aspec/specs/<capability>/spec.md`
-- **THEN** el comando termina con exit code 2 nombrando la capability
+- **WHEN** el delta corresponde a una capability que no tiene `aspec/specs/<capability>/spec.md` e incluye `MODIFIED`, `REMOVED`, `RENAMED` o no tiene operaciones `ADDED`
+- **THEN** el comando termina con exit code 2 nombrando la capability y `canonical spec not found`
 - **AND** no crea el spec canónico faltante ni escribe otros specs
+
+#### Scenario: Capability destino inexistente con delta ADDED y otra operación
+
+- **WHEN** el delta corresponde a una capability sin spec canónico y mezcla `ADDED` con `MODIFIED`, `REMOVED` o `RENAMED`
+- **THEN** el comando termina con exit code 2 sin crear el spec canónico ni escribir otros specs
 
 #### Scenario: Bloque de delta malformado
 
@@ -176,6 +199,7 @@ NO SHALL prometer ninguna garantía de atomicidad fuera del plan.
 - **WHEN** un change contiene deltas para varias capabilities y al menos uno falla fail-closed
 - **THEN** ninguno de los `aspec/specs/<capability>/spec.md` del change se escribe
 - **AND** el contenido y el `mtime` de todos los specs canónicos involucrados permanecen inalterados
+- **AND** no se crea el directorio de una capability nueva planificada para creación
 
 #### Scenario: Resolución del change fail-closed
 
@@ -240,6 +264,12 @@ el resultado en formato legible por máquina.
 - **THEN** se reporta el plan por capability y operación sin escribir ningún archivo
 - **AND** el contenido y el `mtime` de todos los `aspec/specs/<capability>/spec.md` permanecen inalterados
 
+#### Scenario: Dry-run de creación de capability nueva no escribe
+
+- **WHEN** se ejecuta `ancleto specs merge --change <slug> --dry-run` con un delta `ADDED`-only para una capability sin spec canónico
+- **THEN** el comando termina con exit code 0 y reporta la creación planificada
+- **AND** no crea `aspec/specs/<capability>/spec.md` ni el directorio de la capability
+
 #### Scenario: Dry-run con condición fail-closed
 
 - **WHEN** el plan contiene una condición fail-closed
@@ -254,11 +284,13 @@ el resultado en formato legible por máquina.
 
 ### Requirement: Alcance acotado del comando specs merge
 
-The system SHALL limitar las escrituras a `aspec/specs/<capability>/spec.md` de capabilities ya
-existentes y presentes en el delta del change. El comando NO SHALL modificar los archivos delta, la
-carpeta del change, la memoria, el seed de discovery, la versión del paquete, `specs check`,
-`mergeLocked` ni el affected-set. NO SHALL crear capabilities nuevas y NO SHALL modificar el
-comportamiento de `specs check` ni del comando `specs` sin argumentos.
+The system SHALL limitar las escrituras a `aspec/specs/<capability>/spec.md` de las capabilities
+presentes en el delta del change, creando únicamente la spec de una capability ausente cuando su
+delta es exclusivamente `ADDED` con al menos un requirement. El comando NO SHALL modificar los
+archivos delta, la carpeta del change, la memoria, el seed de discovery, la versión del paquete,
+`specs check`, `mergeLocked` ni el affected-set. NO SHALL crear capabilities nuevas fuera del caso
+`ADDED`-only y NO SHALL modificar el comportamiento de `specs check` ni del comando `specs` sin
+argumentos.
 
 #### Scenario: Escritura limitada a los specs canónicos del delta
 
@@ -271,9 +303,15 @@ comportamiento de `specs check` ni del comando `specs` sin argumentos.
 - **WHEN** se ejecuta `ancleto specs check` o `ancleto specs` sin el token `merge`
 - **THEN** el comportamiento y los códigos de salida son los mismos que antes de este change
 
-#### Scenario: Ninguna capability nueva se crea
+#### Scenario: Capability nueva solo se crea con delta ADDED-only
 
-- **WHEN** el delta nombra una capability sin spec canónico
+- **WHEN** el delta nombra una capability sin spec canónico y es exclusivamente `ADDED` con al menos un requirement
+- **THEN** el comando crea únicamente `aspec/specs/<capability>/spec.md`
+- **AND** el resto de `aspec/specs/` conserva el mismo conjunto de archivos que antes de la invocación
+
+#### Scenario: Capability nueva no se crea fuera de ADDED-only
+
+- **WHEN** el delta nombra una capability sin spec canónico e incluye `MODIFIED`, `REMOVED`, `RENAMED` o no tiene requirements
 - **THEN** el comando no crea `aspec/specs/<capability>/spec.md` ni ningún otro archivo
 - **AND** `aspec/specs/` conserva el mismo conjunto de archivos que antes de la invocación
 

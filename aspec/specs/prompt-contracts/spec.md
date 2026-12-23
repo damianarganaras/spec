@@ -1298,10 +1298,12 @@ SHALL detenerse (STOP) y reportar el bloqueo; NO SHALL aplicar un fallback manua
 
 Durante el flujo de archive —`ancleto-archive`, `ancleto-bulk-archive` y `agents/documenter.md` en modo
 Change Archive—, `ancleto specs merge --change <slug>` SHALL ser la única vía de escritura sobre
-`aspec/specs/**`: un delta que nombra una capability sin `aspec/specs/<capability>/spec.md` SHALL
-fallar fail-closed, la capability NO SHALL crearse y el change NO SHALL moverse. Una segunda corrida
-del mismo merge SHALL reportar `changed:false` y NO SHALL duplicar ni reordenar requirements; el
-archive SHALL continuar normalmente.
+`aspec/specs/**`. Cuando el delta de una capability sin `aspec/specs/<capability>/spec.md` es
+exclusivamente `ADDED` con al menos un requirement, `ancleto specs merge` SHALL crear la spec canónica
+y el archive SHALL continuar. Cuando ese delta incluye `MODIFIED`, `REMOVED`, `RENAMED` o no tiene
+requirements `ADDED`, el merge SHALL fallar fail-closed, la capability NO SHALL crearse y el change NO
+SHALL moverse. Una segunda corrida del mismo merge SHALL reportar `changed:false` y NO SHALL duplicar
+ni reordenar requirements; el archive SHALL continuar normalmente.
 
 Este requirement SHALL regir exclusivamente el flujo de archive. La skill standalone
 `ancleto-sync-specs` y el modo `Standalone Source-of-Truth Update` de `agents/documenter.md` quedan
@@ -1333,9 +1335,15 @@ mencionados: el merge canónico reemplaza el bloque completo —cuerpo y escenar
 - **THEN** el archive no ejecuta preflight ni promoción y no mueve el directorio
 - **AND** reporta la capability, el requirement y el motivo del fail-closed
 
-#### Scenario: Delta de capability nueva no crea la capability
+#### Scenario: Delta ADDED-only de capability nueva crea la spec y archiva
 
-- **WHEN** el delta nombra una capability sin `aspec/specs/<capability>/spec.md`
+- **WHEN** el delta nombra una capability sin `aspec/specs/<capability>/spec.md` y contiene sólo requirements bajo `## ADDED Requirements`
+- **THEN** `ancleto specs merge` crea `aspec/specs/<capability>/spec.md` con exit code 0
+- **AND** el archive continúa con preflight, promoción y move
+
+#### Scenario: Delta de capability nueva no-ADDED no crea la capability
+
+- **WHEN** el delta nombra una capability sin `aspec/specs/<capability>/spec.md` e incluye `MODIFIED`, `REMOVED`, `RENAMED` o no tiene requirements `ADDED`
 - **THEN** `ancleto specs merge` falla fail-closed y no crea la capability
 - **AND** el archive reporta el conflicto y no mueve el change
 

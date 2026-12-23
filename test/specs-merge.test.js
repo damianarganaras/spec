@@ -16,7 +16,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseCanonicalSpec, parseDeltaSpec, mergeSpecText } from '../src/core/specs-merge.js'
+import { parseCanonicalSpec, parseDeltaSpec, createCanonicalSpecText, mergeSpecText } from '../src/core/specs-merge.js'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const CLI = join(TEST_DIR, '..', 'src', 'cli', 'index.js')
@@ -383,7 +383,7 @@ describe('specs merge â€” fail-closed con exit 2 y cero escrituras', () => 
       const base = canon('alpha', requirement('A', 'A body.'))
       writeSpec(dir, specRel('alpha'), base)
       writeSpec(dir, deltaRel('ch', 'alpha'), '## ADDED Requirements\n\n### Requirement: New\n\nNew body.\n')
-      writeSpec(dir, deltaRel('ch', 'ghost'), '## ADDED Requirements\n\n### Requirement: G\n\nG body.\n')
+      writeSpec(dir, deltaRel('ch', 'ghost'), '## MODIFIED Requirements\n\n### Requirement: G\n\nG body.\n')
 
       const stamp = setOldMtime(dir, specRel('alpha'))
       const r = run(['specs', 'merge', '--change', 'ch', '--json'], dir)
@@ -1521,5 +1521,134 @@ describe('specs merge - guard de heading de delta en la canónica (specs-merge-c
       merged.errors.every((error) => error.reason.includes(GUARD_REASON)),
       `errors: ${JSON.stringify(merged.errors)}`
     )
+  })
+})
+
+describe('specs merge - bootstrap de spec canonica para capability nueva ADDED-only', () => {
+  const expectedSpec = (capability, ...blocks) =>
+    `# Spec: ${capability}\n\n## Purpose\n\nTBD\n\n## Requirements\n\n${blocks.join('\n\n')}\n`
+
+  it('createCanonicalSpecText arma la plantilla deterministica con uno o varios ADDED', () => {
+    const delta = [
+      '## ADDED Requirements',
+      '',
+      '### Requirement: Alpha',
+      '',
+      'Alpha body.',
+      '',
+      '### Requirement: Beta',
+      '',
+      'Beta body.',
+      ''
+    ].join('\n')
+    const first = createCanonicalSpecText(delta, 'cap')
+    const second = createCanonicalSpecText(delta, 'cap')
+    assert.deepEqual(first, second)
+    assert.equal(
+      first.output,
+      expectedSpec('cap', '### Requirement: Alpha\n\nAlpha body.', '### Requirement: Beta\n\nBeta body.')
+    )
+    assert.deepEqual(first.operations, [
+      { type: 'ADDED', requirement: 'Alpha' },
+      { type: 'ADDED', requirement: 'Beta' }
+    ])
+  })
+
+  it('createCanonicalSpecText rechaza delta no-ADDED-only, vacio, malformado o con titulos duplicados', () => {
+    const cases = [
+      '## MODIFIED Requirements\n\n### Requirement: A\n\nBody.\n',
+      '## REMOVED Requirements\n\n### Requirement: A\n\n',
+      '## RENAMED Requirements\n\n- FROM: `### Requirement: A`\n- TO: `### Requirement: B`\n',
+      '## ADDED Requirements\n\n### Requirement: A\n\nBody.\n\n## MODIFIED Requirements\n\n### Requirement: B\n\nBody.\n',
+      '## ADDED Requirements\n',
+      '## ADDED Requirements\n\nmalformado\n',
+      '## ADDED Requirements\n\n### Requirement: A\n\nBody.\n\n### Requirement: A\n\nOther.\n'
+    ]
+    for (const delta of cases) {
+      assert.equal(createCanonicalSpecText(delta, 'cap'), null, `delta debia rechazarse: ${delta}`)
+    }
+  })
+
+  it('capability nueva ADDED-only crea la spec y una segunda corrida es idempotente', () => {
+    withDir((dir) => {
+      writeSpec(dir, deltaRel('ch', 'nueva'), '## ADDED Requirements\n\n### Requirement: New\n\nNew body.\n')
+
+      const first = run(['specs', 'merge', '--change', 'ch', '--json'], dir)
+      assert.equal(first.status, 0, `stderr: ${first.stderr}`)
+      const firstJson = JSON.parse(first.stdout)
+      assert.equal(firstJson.ok, true)
+      assert.equal(firstJson.changed, true)
+      assert.deepEqual(firstJson.capabilities, [
+        { capability: 'nueva', operations: [{ type: 'ADDED', requirement: 'New' }], changed: true }
+      ])
+      const created = join(dir, specRel('nueva'))
+      assert.equal(
+        readFileSync(created, 'utf8'),
+        expectedSpec('nueva', '### Requirement: New\n\nNew body.')
+      )
+
+      const stamp = setOldMtime(dir, specRel('nueva'))
+      const second = run(['specs', 'merge', '--change', 'ch', '--json'], dir)
+      assert.equal(second.status, 0, `stderr: ${second.stderr}`)
+      const secondJson = JSON.parse(second.stdout)
+      assert.equal(secondJson.ok, true)
+      assert.equal(secondJson.changed, false)
+      assert.equal(mtimeOf(dir, specRel('nueva')), stamp)
+    })
+  })
+
+  it('--dry-run de capability nueva reporta el plan y no crea archivo ni directorio', () => {
+    withDir((dir) => {
+      writeSpec(dir, deltaRel('ch', 'nueva'), '## ADDED Requirements\n\n### Requirement: New\n\nNew body.\n')
+
+      const r = run(['specs', 'merge', '--change', 'ch', '--dry-run', '--json'], dir)
+      assert.equal(r.status, 0, `stderr: ${r.stderr}`)
+      const json = JSON.parse(r.stdout)
+      assert.equal(json.ok, true)
+      assert.equal(json.dryRun, true)
+      assert.equal(json.changed, true)
+      assert.equal(json.capabilities[0].capability, 'nueva')
+      assert.equal(existsSync(join(dir, specRel('nueva'))), false)
+      assert.equal(existsSync(join(dir, 'aspec', 'specs', 'nueva')), false)
+    })
+  })
+
+  it('capability nueva con delta no-ADDED-only o vacio sale 2 sin crear nada', () => {
+    const deltas = [
+      '## MODIFIED Requirements\n\n### Requirement: A\n\nBody.\n',
+      '## REMOVED Requirements\n\n### Requirement: A\n\n',
+      '## RENAMED Requirements\n\n- FROM: `### Requirement: A`\n- TO: `### Requirement: B`\n',
+      '## ADDED Requirements\n'
+    ]
+    for (const delta of deltas) {
+      withDir((dir) => {
+        writeSpec(dir, deltaRel('ch', 'nueva'), delta)
+        const r = run(['specs', 'merge', '--change', 'ch', '--json'], dir)
+        assert.equal(r.status, 2, `stderr: ${r.stderr}`)
+        const json = JSON.parse(r.stdout)
+        assert.equal(json.ok, false)
+        assert.ok(json.errors.some((e) => /canonical spec not found/.test(e.reason)))
+        assert.equal(existsSync(join(dir, specRel('nueva'))), false)
+        assert.equal(existsSync(join(dir, 'aspec', 'specs', 'nueva')), false)
+      })
+    }
+  })
+
+  it('un fallo en otra capability impide crear la capability nueva del lote', () => {
+    withDir((dir) => {
+      const alphaBase = canon('alpha', requirement('A', 'A body.'))
+      writeSpec(dir, specRel('alpha'), alphaBase)
+      writeSpec(dir, deltaRel('ch', 'alpha'), '## ADDED Requirements\n\n### Requirement: New\n\nNew body.\n')
+      writeSpec(dir, deltaRel('ch', 'nueva'), '## ADDED Requirements\n\n### Requirement: Brand New\n\nBody.\n')
+      writeSpec(dir, deltaRel('ch', 'beta'), '## MODIFIED Requirements\n\n### Requirement: Missing\n\nBody.\n')
+
+      const stamp = setOldMtime(dir, specRel('alpha'))
+      const r = run(['specs', 'merge', '--change', 'ch', '--json'], dir)
+      assert.equal(r.status, 2, `stderr: ${r.stderr}`)
+      assert.equal(readFileSync(join(dir, specRel('alpha')), 'utf8'), alphaBase)
+      assert.equal(mtimeOf(dir, specRel('alpha')), stamp)
+      assert.equal(existsSync(join(dir, specRel('nueva'))), false)
+      assert.equal(existsSync(join(dir, 'aspec', 'specs', 'nueva')), false)
+    })
   })
 })

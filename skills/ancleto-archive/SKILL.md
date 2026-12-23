@@ -43,7 +43,7 @@ Check `aspec/changes/<name>/specs/` for a delta requirement block: any `## ADDED
 
 - Diff each delta against its main spec at `aspec/specs/<capability>/spec.md`; show a combined summary of adds/modifications/removals/renames.
 - Prompt: "Sync now (recommended)" vs "Archive without syncing" (or "Archive now" / "Sync anyway" / "Cancel" when already synced).
-- If the user chooses sync, run `ancleto specs merge --change <name> --json`. That command is the only writer of the canonical specs during the archive/bulk-archive: never edit `aspec/specs/<capability>/spec.md` by hand and never apply `ADDED`, `MODIFIED`, `REMOVED` or `RENAMED` yourself.
+- If the user chooses sync, run `ancleto specs merge --change <name> --json`. That command is the only writer of the canonical specs during the archive/bulk-archive: never edit `aspec/specs/<capability>/spec.md` by hand and never apply `ADDED`, `MODIFIED`, `REMOVED` or `RENAMED` yourself. When the capability has no canonical spec yet and its delta is exclusively `ADDED`, that same command creates `aspec/specs/<capability>/spec.md`; any `MODIFIED`, `REMOVED` or `RENAMED` over a missing capability stays fail-closed.
   - **Exit code 0**: sync succeeded (`changed:false` on a re-run means it was already applied); continue with the preflight, the promotion and the move.
   - **Any non-zero exit code** (in particular 2 for a fail-closed conflict): ABORT the archive of this change. Do not run the preflight, do not promote, do not move the directory, and report the capability, the requirement and the reason returned by the command.
   - **CLI unavailable**: STOP and report the blockage. Never fall back to editing the canonical spec by hand.

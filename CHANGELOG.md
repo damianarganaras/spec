@@ -2,6 +2,14 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.46.0] - 2026-12-23
+
+### Added
+- **Bootstrap de spec canónica en `ancleto specs merge`**: crea `aspec/specs/<capability>/spec.md` cuando la capability no existe y su delta es exclusivamente `ADDED` con al menos un requirement, con plantilla determinística (`# Spec: <capability>`, `## Purpose` `TBD`, `## Requirements`). `MODIFIED`/`REMOVED`/`RENAMED` o delta vacío sobre capability ausente sigue fail-closed con `canonical spec not found`; `--dry-run` y la atomicidad del plan se conservan. Archive y bulk-archive rutean por el merge también para capability nueva.
+
+### Docs
+- **Seed técnico regenerado** desde el pack único: incorpora `plugins/opencode/`, `ancleto guard`, comandos extraídos (`memory`, `discovery`, `guard`), working-context compacto, `memory search`/`memory record`, publicación OIDC y el bootstrap de specs.
+
 ## [0.45.1] - 2026-12-16
 
 ### Docs

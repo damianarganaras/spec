@@ -228,6 +228,40 @@ describe('content guards - matriz de permisos de agentes (issue #13)', () => {
     assert.match(t, /does not replace/i)
     assert.match(t, /@tester/)
   })
+
+  it('agentes habilitados permiten ancleto pack* sin romper denies last-match-wins', () => {
+    const allowed = {
+      'technical-discovery': [],
+      coder: ['*az *', '*git push*', '*git reset*', '*git checkout*', '*git rebase*', '*rm -rf*', '*npm publish*'],
+      tester: ['*az *', '*git push*'],
+      documenter: ['*az *', '*git push*'],
+      'technical-seed-writer': ['*git push*']
+    }
+    for (const [name, denies] of Object.entries(allowed)) {
+      const t = readAgent(name)
+      assert.match(t, /'ancleto pack\*': allow/, `${name} permite ancleto pack*`)
+      const packIdx = t.indexOf("'ancleto pack*': allow")
+      if (name === 'technical-discovery') {
+        assert.ok(t.indexOf("'*': deny") < packIdx, 'technical-discovery: pack allow despues de *: deny')
+      } else if (name !== 'technical-seed-writer') {
+        const base = t.indexOf("'*': allow")
+        assert.ok(base >= 0 && packIdx > base, `${name}: pack allow despues de *: allow`)
+      }
+      for (const denied of denies) {
+        const denyIdx = t.indexOf(`'${denied}': deny`)
+        assert.ok(denyIdx > packIdx, `${name}: deny ${denied} sigue siendo la ultima coincidencia`)
+      }
+    }
+  })
+
+  it('agentes sin bash no reciben allowlist de ancleto pack', () => {
+    const dir = join(ROOT, 'agents')
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+      const t = readFileSync(join(dir, file), 'utf8')
+      if (/^tools:\n(?:.*\n)*?  bash: true$/m.test(t)) continue
+      assert.equal(t.includes("'ancleto pack*': allow"), false, `${file} no tiene bash: true y no debe permitir pack`)
+    }
+  })
 })
 
 describe('content guards - tope de output y destilado del retorno (issues #25 y #26)', () => {
@@ -1151,8 +1185,8 @@ describe('content guards - contrato de delegación (agent-delegation-contract)',
         guardPushDeniedAcrossDefinitions(
           mutateAgent(
             'tester',
-            "    '*': allow\n    '*az *': deny\n    '*git push*': deny\n",
-            "    '*git push*': deny\n    '*': allow\n    '*az *': deny\n"
+            "    '*': allow\n    'ancleto pack*': allow\n    '*az *': deny\n    '*git push*': deny\n",
+            "    '*git push*': deny\n    '*': allow\n    'ancleto pack*': allow\n    '*az *': deny\n"
           )
         ),
       'mover el deny de push arriba del allow global debe romper el guard'
@@ -1647,13 +1681,13 @@ describe('content guards - intake de sesion, techo de lecturas y recall accionab
     assert.doesNotMatch(recall, /Pass only `query`\./, 'el recall no debe quedar en previews')
   })
 
-  it('la superficie de privilegio de technical-discovery queda acotada a dos literales allow', () => {
+  it('la superficie de privilegio de technical-discovery queda acotada a tres literales allow', () => {
     const t = readAgent('technical-discovery').replace(/\r\n/g, '\n')
     const block = t.match(/^permission:\n  bash:\n((?: {4}.*\n)+)/m)
     assert.ok(block, 'falta el bloque permission.bash')
     assert.match(block[1], /^ {4}'\*': deny$/m, 'la base sigue denegada')
     const allows = [...block[1].matchAll(/^ {4}'([^']+)': allow$/gm)].map((m) => m[1])
-    assert.deepEqual(allows, ['ancleto discovery --check', 'git status --short'])
+    assert.deepEqual(allows, ['ancleto pack*', 'ancleto discovery --check', 'git status --short'])
     // la clausula de comando: exactamente uno, read-only, desde la raiz del repo
     assert.match(t, /run exactly `git status --short` once from the repository root/)
     assert.match(t, /return its output unchanged/)

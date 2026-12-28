@@ -31,7 +31,7 @@ After updating the CLI, run `ancleto upgrade` inside each project to refresh tem
 - **SDD flow with a lightweight orchestrator and 9 on-demand skills** (`ancleto-orchestrator-*`) in OpenCode. The orchestrator loads only the skill a step needs, keeping the prompt small and predictable.
 - **Persistent memory engine (SQLite + FTS5)** in `.ancleto/memory.db`, with local rules and decisions, `searchMemory` / `recordRule` / `recordDecision` MCP tools, and a compact `.ancleto/working-context.md`.
 - **Technical discovery seed** under `docs/technical-discovery/`, with freshness checks in `ancleto discovery --check` and opt-in gating via `--gate` / `--allow-stale`.
-- **Deterministic guard (Layer 1)** in the `ancleto guard` CLI plus an opt-in, non-invasive OpenCode plugin pilot under `plugins/opencode/`.
+- **Deterministic guard (Layer 1)** in the `ancleto guard` CLI plus an always-on, non-invasive OpenCode plugin under `plugins/opencode/`, and a deterministic `ancleto pack` context compiler (fixed sections, explicit budget).
 - **Validation and diagnostics**: `ancleto check` verifies installed files, `.opencode/` mirrors and host drift; `ancleto specs check` validates canonical spec keywords; `ancleto specs merge --change <name>` applies deltas and creates the canonical spec for a new capability whose delta is exclusively `ADDED`.
 - **8 supported hosts**: `opencode`, `claude`, `vscode`, `antigravity`, `cursor`, `roo`, `copilot` and `commandcode`, each with its native layout.
 - **Test automation capability** with the `cleto-test` skill and optional Playwright setup (`--with-playwright`).
@@ -115,14 +115,13 @@ It evaluates five rules:
 
 **Exit codes**: `0` when the global status passes, non-zero when it blocks. With `--json` it emits parseable JSON (`version`, `status`, `rules[]` with `findings[]`); without it, a readable per-rule report. See `ancleto guard --help` for all flags (`--change`, `--command`, `--action`, `--branch`, `--files`, `--allowed`, `--delete`, `--check`, `--bypass`, `--product`, `--lang`).
 
-### Opt-in OpenCode plugin pilot
+### Always-on OpenCode plugin
 
-Under `plugins/opencode/` there is a minimal **opt-in** shim that connects OpenCode with `ancleto guard`. It is not enabled or installed by default: `ancleto install` / `upgrade` do not copy or reference it. See [`plugins/opencode/README.md`](plugins/opencode/README.md).
+Under `plugins/opencode/` there is a minimal **always-on** shim that connects OpenCode with `ancleto guard`. The repository config references it in `opencode.json` (`"plugins": ["./plugins/opencode"]`), and `ancleto install` / `ancleto upgrade` for the `opencode` host materialize it idempotently at `.opencode/plugins/ancleto-guard.js`; `ancleto check` reports its absence or content drift. See [`plugins/opencode/README.md`](plugins/opencode/README.md).
 
-- **What it does**: a `tool.execute.before` hook on shell tools (`bash` / `shell`) delegates to `ancleto guard --json --command <command>`; if the guard blocks, it throws; if the CLI fails, it fails open with a warning.
+- **What it does**: a `tool.execute.before` hook on shell tools (`bash` / `shell`) delegates to `ancleto guard --json --command <command>`; if the guard blocks, it throws a structured error with the blocking rules and evaluated command; if the CLI fails, it fails open with a warning.
 - **Non-invasive**: it does not reimplement rules, does not mutate the system prompt or tool definitions (preserving OpenCode's `prompt cache`) and writes no files.
-- **Explicit activation**: add `"./plugins/opencode"` to `plugins` in `opencode.json(c)`, or copy/symlink the directory under `.opencode/plugins/`.
-- **Desactivación**: remove the plugin entry from `opencode.json(c)` (or remove the copy under `.opencode/plugins/`). The CLI `ancleto guard` keeps working independently.
+- **Deactivation**: remove the plugin entry from `opencode.json(c)` (or remove the copy under `.opencode/plugins/`), or set `options.enabled: false` on the plugin entry. The CLI `ancleto guard` keeps working independently.
 
 ## Validation and diagnostics
 

@@ -1,15 +1,16 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { run, withDir } from './support/cli.js'
+import { run, withDir, readRc } from './support/cli.js'
 import plugin, { evaluateCommand, extractCommand, resolveCliEntry } from '../plugins/opencode/ancleto-guard.js'
 
 const FORBIDDEN_DIRECTIVE = 'eslint' + '-disable'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PLUGIN_SRC = readFileSync(join(ROOT, 'plugins', 'opencode', 'ancleto-guard.js'), 'utf8')
+const PLUGIN_SRC_PATH = join(ROOT, 'plugins', 'opencode', 'ancleto-guard.js')
+const PLUGIN_SRC = readFileSync(PLUGIN_SRC_PATH, 'utf8')
 const PLUGIN_README = readFileSync(join(ROOT, 'plugins', 'opencode', 'README.md'), 'utf8')
 
 const BLOCK_REPORT = JSON.stringify({
@@ -24,23 +25,88 @@ const BLOCK_REPORT = JSON.stringify({
   ]
 })
 
-describe('plugin OpenCode — opt-in y sin activacion por defecto', () => {
-  it('install/upgrade no referencian ni copian el piloto (ASSETS sin plugins)', () => {
-    const index = readFileSync(join(ROOT, 'src', 'cli', 'index.js'), 'utf8')
-    assert.match(index, /const ASSETS = \['agents', 'commands', 'skills'\]/)
-    assert.doesNotMatch(index, /plugins\/opencode|ancleto-guard\.js/)
+function isolatedEnv(dir) {
+  return {
+    ANCLETO_PROJECTS_FILE: join(dir, 'registry.json'),
+    ANCLETO_SKIP_PLAYWRIGHT_INSTALL: '1'
+  }
+}
+
+describe('plugin OpenCode — always-on cableado por config e install/upgrade/check', () => {
+  it('la config del repositorio referencia el plugin y package.json publica plugins', () => {
+    const cfg = JSON.parse(readFileSync(join(ROOT, 'opencode.json'), 'utf8'))
+    assert.ok(Array.isArray(cfg.plugins), 'opencode.json declara plugins')
+    assert.ok(cfg.plugins.includes('./plugins/opencode'), 'opencode.json referencia ./plugins/opencode')
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+    assert.ok(pkg.files.includes('plugins'), 'package.json publica plugins/')
   })
 
-  it('install en proyecto temporal no crea plugins ni activa el piloto', () => {
+  it('install materializa el plugin para opencode de forma idempotente y lo registra', () => {
     withDir((dir) => {
-      const r = run(['init', '--agent', 'opencode'], dir)
-      assert.equal(r.status, 0, r.stderr)
-      assert.equal(existsSync(join(dir, 'plugins')), false)
-      assert.equal(existsSync(join(dir, '.opencode', 'plugins')), false)
+      const env = isolatedEnv(dir)
+      const first = run(['install', '--project', dir, '--no-mcp', '--tier', 'minimo'], dir, env)
+      assert.equal(first.status, 0, first.stderr)
+      const dest = join(dir, '.opencode', 'plugins', 'ancleto-guard.js')
+      assert.equal(existsSync(dest), true, 'plugin materializado en .opencode/plugins')
+      const bytes = readFileSync(dest)
+      assert.equal(bytes.equals(readFileSync(PLUGIN_SRC_PATH)), true, 'bytes iguales al asset del paquete')
+      const rc = readRc(dir)
+      assert.deepEqual(rc.installedPaths.plugins, ['.opencode/plugins'])
+
+      const second = run(['install', '--project', dir, '--no-mcp', '--tier', 'minimo'], dir, env)
+      assert.equal(second.status, 0, second.stderr)
+      assert.equal(readFileSync(dest).equals(bytes), true, 'segunda ejecucion no cambia bytes')
     })
   })
 
-  it('el README raiz documenta guard y el piloto opt-in no invasivo', () => {
+  it('upgrade materializa el plugin para opencode y lo registra en el manifiesto', () => {
+    withDir((dir) => {
+      const env = isolatedEnv(dir)
+      const init = run(['init', '--agent', 'opencode'], dir, env)
+      assert.equal(init.status, 0, init.stderr)
+      const dest = join(dir, '.opencode', 'plugins', 'ancleto-guard.js')
+      assert.equal(existsSync(dest), false, 'init no materializa el plugin hasta install/upgrade')
+      const up = run(['upgrade', '--agent', 'opencode'], dir, env)
+      assert.equal(up.status, 0, up.stderr)
+      assert.equal(existsSync(dest), true)
+      assert.equal(readFileSync(dest).equals(readFileSync(PLUGIN_SRC_PATH)), true)
+      assert.deepEqual(readRc(dir).installedPaths.plugins, ['.opencode/plugins'])
+    })
+  })
+
+  it('otros hosts no reciben el plugin', () => {
+    withDir((dir) => {
+      const env = isolatedEnv(dir)
+      const r = run(['install', '--project', dir, '--no-mcp', '--tier', 'minimo', '--agent', 'claude'], dir, env)
+      assert.equal(r.status, 0, r.stderr)
+      assert.equal(existsSync(join(dir, '.opencode', 'plugins')), false)
+      const rc = readRc(dir)
+      assert.equal(rc.installedPaths.plugins, undefined)
+    })
+  })
+
+  it('check reporta ausencia y drift de contenido del plugin materializado', () => {
+    withDir((dir) => {
+      const env = isolatedEnv(dir)
+      assert.equal(run(['install', '--project', dir, '--no-mcp', '--tier', 'minimo'], dir, env).status, 0)
+      const ok = run(['check'], dir, env)
+      assert.equal(ok.status, 0, ok.stdout + ok.stderr)
+      assert.match(ok.stdout, /✔ \.opencode\/plugins/)
+
+      const dest = join(dir, '.opencode', 'plugins', 'ancleto-guard.js')
+      writeFileSync(dest, 'DRIFT_SENTINEL\n')
+      const drift = run(['check'], dir, env)
+      assert.equal(drift.status, 0, 'el drift es warning, no faltante')
+      assert.match(drift.stdout, /\.opencode\/plugins\/ancleto-guard\.js \(contenido diverge/)
+
+      rmSync(dest)
+      const missing = run(['check'], dir, env)
+      assert.notEqual(missing.status, 0, 'falta el plugin => faltante')
+      assert.match(missing.stdout, /\.opencode\/plugins\/ancleto-guard\.js \(faltante\)/)
+    })
+  })
+
+  it('los README documentan guard y el plugin always-on con opt-out', () => {
     const readme = readFileSync(join(ROOT, 'README.md'), 'utf8')
     assert.match(readme, /ancleto guard/)
     assert.match(readme, /--json/)
@@ -48,17 +114,30 @@ describe('plugin OpenCode — opt-in y sin activacion por defecto', () => {
     assert.match(readme, /Exit codes/i)
     assert.match(readme, /plugins\/opencode\/README\.md/)
     assert.match(readme, /prompt cache/)
-    assert.match(readme, /opt-in/i)
-    assert.match(readme, /Desactivaci[oó]n/i)
-  })
+    assert.match(readme, /always-on/i)
+    assert.doesNotMatch(readme, /opt-in.*plugin|plugin.*opt-in/i)
+    assert.match(readme, /Deactivation/i)
+    assert.match(readme, /options\.enabled: false/)
 
-  it('el README del piloto documenta activacion explicita y como desactivarlo', () => {
-    assert.match(PLUGIN_README, /opt-in/i)
+    const readmeEs = readFileSync(join(ROOT, 'README.es.md'), 'utf8')
+    assert.match(readmeEs, /ancleto guard/)
+    assert.match(readmeEs, /--json/)
+    assert.match(readmeEs, /Exit codes/i)
+    assert.match(readmeEs, /plugins\/opencode\/README\.md/)
+    assert.match(readmeEs, /prompt cache/)
+    assert.match(readmeEs, /always-on|siempre activo/i)
+    assert.doesNotMatch(readmeEs, /opt-in.*plugin|plugin.*opt-in/i)
+    assert.match(readmeEs, /Desactivaci[oó]n/i)
+    assert.match(readmeEs, /options\.enabled: false/)
+
+    assert.match(PLUGIN_README, /always-on/i)
     assert.match(PLUGIN_README, /"plugins":/)
     assert.match(PLUGIN_README, /\.\/plugins\/opencode/)
     assert.match(PLUGIN_README, /desactivarlo/i)
     assert.match(PLUGIN_README, /enabled.*false/)
     assert.match(PLUGIN_README, /prompt\/tools|prompt cache/i)
+    assert.match(PLUGIN_README, /--json/)
+    assert.match(PLUGIN_README, /Exit codes/i)
   })
 })
 
@@ -88,7 +167,7 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     assert.deepEqual(Object.keys(hooks), ['tool.execute.before'])
   })
 
-  it('bloquea la tool cuando guard devuelve block y propaga el motivo', async () => {
+  it('bloquea la tool con error estructurado (reglas y comando) y propaga el motivo', async () => {
     const fakeSpawn = (bin, args, opts) => {
       assert.equal(bin, process.execPath)
       assert.match(args[0], /src[\\/]cli[\\/]index\.js$/)
@@ -104,7 +183,14 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     const outputSnapshot = JSON.stringify(output)
     await assert.rejects(
       () => hooks['tool.execute.before'](input, output),
-      /ancleto guard: git push bloqueado/
+      (error) => {
+        assert.match(error.message, /ancleto guard: git push bloqueado/)
+        assert.equal(error.code, 'ANCLETO_GUARD_BLOCKED')
+        assert.equal(error.command, 'git push origin main')
+        assert.deepEqual(error.rules, [{ rule: 'commit-scope', messages: ['git push bloqueado: los agentes no hacen push'] }])
+        assert.equal(error.report.status, 'block')
+        return true
+      }
     )
     assert.equal(JSON.stringify(input), inputSnapshot, 'no muta input')
     assert.equal(JSON.stringify(output), outputSnapshot, 'no muta args')
@@ -139,7 +225,7 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     assert.match(warnings[0], /ancleto guard: evaluacion no disponible/)
   })
 
-  it('options.enabled=false desactiva el piloto sin registrar hooks ni spawnear', async () => {
+  it('options.enabled=false desactiva el plugin sin registrar hooks ni spawnear', async () => {
     const calls = []
     const hooks = { hook: async (name) => { calls.push(name) } }
     await plugin.setup({ directory: ROOT, options: { enabled: false }, tool: hooks })
@@ -156,6 +242,7 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     assert.equal(blocked.blocked, true)
     assert.equal(blocked.status, 1)
     assert.match(blocked.reason, /git push bloqueado/)
+    assert.equal(blocked.rules[0].rule, 'commit-scope')
     const fallback = evaluateCommand({
       command: 'rm -rf /',
       spawn: () => ({ status: 2, stdout: 'no-json' })

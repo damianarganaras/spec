@@ -16,6 +16,7 @@ tools:
 permission:
   bash:
     '*': deny
+    'ancleto pack*': allow
     'ancleto discovery --check': allow
     'git status --short': allow
 ---

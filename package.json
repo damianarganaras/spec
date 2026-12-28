@@ -12,6 +12,7 @@
     "commands",
     "skills",
     "templates",
+    "plugins",
     "src"
   ],
   "publishConfig": {

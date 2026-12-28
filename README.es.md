@@ -31,7 +31,7 @@ Después de actualizar el CLI, corré `ancleto upgrade` en cada proyecto para re
 - **Flujo SDD con un orquestador liviano y 9 skills on-demand** (`ancleto-orchestrator-*`) en OpenCode. El orquestador carga sólo la skill que el paso necesita, manteniendo el prompt chico y predecible.
 - **Motor de memoria persistente (SQLite + FTS5)** en `.ancleto/memory.db`, con reglas y decisiones locales, herramientas MCP `searchMemory` / `recordRule` / `recordDecision`, y un `.ancleto/working-context.md` compacto.
 - **Technical seed de descubrimiento** bajo `docs/technical-discovery/`, con chequeo de frescura en `ancleto discovery --check` y gating opt-in con `--gate` / `--allow-stale`.
-- **Guard determinista (Capa 1)** en el CLI `ancleto guard` más un piloto opt-in y no invasivo de plugin para OpenCode bajo `plugins/opencode/`.
+- **Guard determinista (Capa 1)** en el CLI `ancleto guard`, un plugin siempre activo y no invasivo de OpenCode en `plugins/opencode/`, y un compilador de contexto determinista `ancleto pack` (secciones fijas, presupuesto explícito).
 - **Validación y diagnóstico**: `ancleto check` verifica archivos instalados, mirrors de `.opencode/` y deriva del host; `ancleto specs check` valida keywords canónicos de specs; `ancleto specs merge --change <nombre>` aplica deltas y crea la spec canónica de una capability nueva cuyo delta es exclusivamente `ADDED`.
 - **8 hosts soportados**: `opencode`, `claude`, `vscode`, `antigravity`, `cursor`, `roo`, `copilot` y `commandcode`, cada uno con su layout nativo.
 - **Capacidad de test automation** con la skill `cleto-test` y configuración opcional de Playwright (`--with-playwright`).
@@ -115,14 +115,13 @@ Evalúa cinco reglas:
 
 **Exit codes**: `0` cuando el estado global pasa, no-cero cuando bloquea. Con `--json` emite JSON parseable (`version`, `status`, `rules[]` con `findings[]`); sin `--json`, un reporte legible por regla. Ver `ancleto guard --help` para todas las opciones (`--change`, `--command`, `--action`, `--branch`, `--files`, `--allowed`, `--delete`, `--check`, `--bypass`, `--product`, `--lang`).
 
-### Piloto opt-in de plugin para OpenCode
+### Plugin always-on para OpenCode
 
-Bajo `plugins/opencode/` existe un shim minimalista **opt-in** que conecta OpenCode con `ancleto guard`. No se activa ni se instala por defecto: `ancleto install` / `upgrade` no lo copian ni lo referencian. Ver [`plugins/opencode/README.md`](plugins/opencode/README.md).
+Bajo `plugins/opencode/` existe un shim minimalista **siempre activo** que conecta OpenCode con `ancleto guard`. La configuración del repositorio lo referencia en `opencode.json` (`"plugins": ["./plugins/opencode"]`), y `ancleto install` / `ancleto upgrade` del host `opencode` lo materializan de forma idempotente en `.opencode/plugins/ancleto-guard.js`; `ancleto check` reporta su ausencia o drift de contenido. Ver [`plugins/opencode/README.md`](plugins/opencode/README.md).
 
-- **Qué hace**: hook `tool.execute.before` sobre tools de shell (`bash` / `shell`) que delega en `ancleto guard --json --command <comando>`; si el guard bloquea, lanza el error; si el CLI falla, hace fail-open con aviso.
+- **Qué hace**: hook `tool.execute.before` sobre tools de shell (`bash` / `shell`) que delega en `ancleto guard --json --command <comando>`; si el guard bloquea, lanza un error estructurado con las reglas bloqueantes y el comando evaluado; si el CLI falla, hace fail-open con aviso.
 - **No invasivo**: no reimplementa reglas, no muta el system prompt ni las definiciones de tools (preserva el prompt cache de OpenCode) y no escribe archivos.
-- **Activación explícita**: agregar `"./plugins/opencode"` en `plugins` de `opencode.json(c)`, o copiar/enlazar el directorio bajo `.opencode/plugins/`.
-- **Desactivación**: quitar la entrada del plugin de `opencode.json(c)` (o borrar la copia bajo `.opencode/plugins/`). El CLI `ancleto guard` sigue funcionando de forma independiente.
+- **Desactivación**: quitar la entrada del plugin de `opencode.json(c)` (o borrar la copia bajo `.opencode/plugins/`), o configurar `options.enabled: false` en la entrada del plugin. El CLI `ancleto guard` sigue funcionando de forma independiente.
 
 ## Validación y diagnóstico
 

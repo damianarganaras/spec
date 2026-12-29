@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "change": "contract-slim-json-returns",
+  "state": "archived",
+  "events": [
+    {
+      "event": "archive",
+      "from": "proposed",
+      "to": "archived",
+      "approved": true
+    }
+  ]
+}

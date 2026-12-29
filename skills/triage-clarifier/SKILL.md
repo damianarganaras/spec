@@ -60,7 +60,7 @@ Classify without asking whenever possible:
 
 ## Conformity change
 
-A change is a **change de conformidad** if and only if (i) its `proposal.md` cites a `spec:<capability>#<requirement>` that resolves against `aspec/specs/<capability>/spec.md`, and (ii) its `specs/` has no `ADDED Requirements`, `MODIFIED Requirements`, `REMOVED Requirements`, or `RENAMED Requirements` block. The mere absence of `specs/` does NOT prove conformity: no delta plus no resolvable citation is an explicit error (`se rechaza`; add the delta or fix the citation), never a silent archive. If the spec is missing or contradicts the expected behavior, classify the change as `spec-required` with a mandatory delta. A functional change without a delta requires a delta (`spec-required`).
+See `agents/orchestrator.md` → `## Triage Rules` for the single definition and routing of a **change de conformidad**; do not restate it here. Citation resolution is verified with `ancleto specs check` and the archive's fail-closed preflight.
 
 ## Single-question policy
 

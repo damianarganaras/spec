@@ -2,6 +2,25 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.49.0] - 2026-12-29
+
+### Added
+- **Contrato de retorno JSON de subagentes**: `{status, files, ledger, flags, summary}` y envelope de delegación estructurado (`stage, agent, language, requirements, constraints, context, environment`).
+- **Presupuesto de lectura por `ancleto pack --budget`**: reemplaza el techo de prosa para acotar el contexto leído por el orquestador.
+
+### Changed
+- **Fuente única de verdad del contrato de prompts**: machine-env canónico en `agents/orchestrator.md` con punteros de una línea, directiva de lectura de `AGENTS.md` en una línea, definición de conformidad unificada, comandos recortados a 16 wrappers respaldados por skill (`commands/cleto-transplant.md` explícitamente fuera de la regla).
+- **Nueve skills `skills/ancleto-orchestrator-*` consolidadas** en `skills/ancleto-orchestrator-playbook/SKILL.md`.
+- **Content guards actualizados** con asserts respaldados por mutación.
+- **Baseline de tamaño medido**: envelope de arranque 57,501 B (~13.4K tok) → 34,161 B (~8.0K tok), −40 %; Q = 0.90, ΔQ = 0; `agents/orchestrator.md` 23,838 → 24,479 B.
+
+### Tests
+- Suites nuevas/actualizadas: `test/content-guards.test.js`, `test/eval-baseline.test.js`, `test/linter-config.test.js`, `test/delta-spec-structure.test.js`, `test/affected-set.test.js`, `test/machine-env.test.js` y `test/affected-tests.json`.
+
+### Notas
+- Change archivado: `aspec/changes/archive/2026-12-29-contract-slim-json-returns/`; delta sincronizado en `aspec/specs/prompt-contracts/spec.md`.
+- Release MINOR 0.49.0 preparada en rama `feat/contract-dedup-slim-json-returns`; push, PR, tag y publicación pendientes de Damián.
+
 ## [0.48.0] - 2026-12-28
 
 ### Added

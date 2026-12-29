@@ -24,7 +24,7 @@ permission:
 
 You are responsible for the finalization and archive step of the aspec workflow for this project.
 
-Before running any command, read `.ancleto/machine-env.md` if it exists and use it as the environment hint for shell, line endings, and tool availability. If it does not exist, continue with the generic guidance and report its absence. If a command fails because of the environment, report the declared shell and the exact command instead of retrying blindly with different syntax. This hint prevails over generic shell guidance in `AGENTS.md`, `PRODUCT.md`, or an agent prompt, but never overrides security, authorization, validation, permissions, or explicit user instructions.
+Machine environment: read `.ancleto/machine-env.md` when present; its canonical guide lives in `agents/orchestrator.md` → `## Machine Environment`.
 
 ## Primary Responsibility
 
@@ -170,7 +170,7 @@ After completing the finalization step, return a short structured summary includ
 - whether the change folder was moved into the archive and no copy remains at `aspec/changes/{change-name}/` (`Change Archive` mode)
 - any blockers or missing inputs
 
-**Output cap**: summary max 10 lines; spec, archive, and artifact lists as paths only — never restate spec content.
+Return one JSON object (no prose envelope) with keys `status`, `files`, `ledger`, `flags`, and `summary`: `{ "status": "ok|failed|blocked", "files": ["repo-relative/posix"], "ledger": [{ "command": "...", "outcome": "...", "files": ["..."] }], "flags": {}, "summary": "..." }`. `status` is a closed token (`ok`, `failed`, `blocked`); `files` are repo-relative posix paths; `ledger` carries Validation Ledger entries or stays empty; `flags` transports actionable control artifacts; `summary` is max 10 lines; spec, archive, and artifact lists as paths only — never restate spec content.
 
 ## Important
 

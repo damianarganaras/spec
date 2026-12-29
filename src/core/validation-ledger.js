@@ -25,14 +25,20 @@ export function ledgerPath({ rootDir, change }) {
   return join(rootDir, CHANGE_ROOT, change, 'validation-ledger.json')
 }
 
+const VALIDATION_KEYS = new Set(['lint', 'tests', 'format', 'typecheck', 'build'])
+
 export function declaredValidationCommands(productText = '') {
   const entries = parseProjectCommands(productText)
   const commands = []
   for (const entry of entries) {
-    if (entry.omitted) continue
-    for (const command of entry.commands) {
-      commands.push({ name: entry.name, key: entry.key, command })
+    if (!VALIDATION_KEYS.has(entry.key)) continue
+    if (entry.omitted) {
+      commands.push({ name: entry.name, key: entry.key, command: 'not-configured' })
+      continue
     }
+    const command = entry.commands[0]
+    if (!command) continue
+    commands.push({ name: entry.name, key: entry.key, command })
   }
   return commands
 }
@@ -59,12 +65,6 @@ export function collectChangedFiles({ rootDir, runGit, deps = {} } = {}) {
     if (code.includes('R') || code.includes('C')) i += 1
   }
   return [...files].sort()
-}
-
-function defaultRunner(command, { cwd }) {
-  const result = spawnSync(command, { cwd, shell: true, encoding: 'utf8' })
-  const exitCode = typeof result.status === 'number' ? result.status : 1
-  return { exitCode }
 }
 
 function normalizeResult(result, error) {
@@ -98,6 +98,12 @@ export function selectTestsForChangedFiles({ rootDir, changedFiles, deps = {} } 
   }
 }
 
+function overallStatus(entries) {
+  if (entries.some((entry) => entry.status === 'fail')) return 'fail'
+  if (entries.every((entry) => entry.status === 'pass' || entry.status === 'not-configured')) return 'pass'
+  return 'pending'
+}
+
 function writeJsonAtomic(file, value) {
   const serialized = `${JSON.stringify(value, null, 2)}\n`
   const tmp = `${file}.tmp-${process.pid}`
@@ -126,14 +132,26 @@ export function buildValidationLedger({
   }
   const files = changedFiles !== undefined ? changedFiles.map(toPosix).sort() : collectChangedFiles({ rootDir, deps })
   const selection = selectTestsForChangedFiles({ rootDir, changedFiles: files, deps })
-  const run = runner || deps.runner || defaultRunner
+  const run = runner || deps.runner
   const entries = []
   for (const item of declared) {
-    let normalized
-    try {
-      normalized = normalizeResult(awaitlessRun(run, item, rootDir))
-    } catch (error) {
-      normalized = normalizeResult(null, error)
+    if (item.command === 'not-configured') {
+      entries.push({
+        name: item.name,
+        command: item.command,
+        status: 'not-configured',
+        exitCode: null,
+        tests: []
+      })
+      continue
+    }
+    let normalized = { status: 'pending', exitCode: null }
+    if (run) {
+      try {
+        normalized = normalizeResult(awaitlessRun(run, item, rootDir))
+      } catch (error) {
+        normalized = normalizeResult(null, error)
+      }
     }
     const entry = {
       name: item.name,
@@ -152,7 +170,7 @@ export function buildValidationLedger({
     schemaVersion: 1,
     change,
     commands: entries,
-    status: entries.every((entry) => entry.status === 'pass') ? 'pass' : 'fail'
+    status: overallStatus(entries)
   }
   if (persist) {
     if (!existsSync(changeDir)) mkdirSync(changeDir, { recursive: true })
@@ -221,7 +239,7 @@ export function recordValidationResult({
     schemaVersion: 1,
     change: targetChange,
     commands,
-    status: commands.every((entry) => entry.status === 'pass') ? 'pass' : 'fail'
+    status: overallStatus(commands)
   }
   writeJsonAtomic(ledgerPath({ rootDir, change: targetChange }), ledger)
   return { recorded: true, change: targetChange, ledger }

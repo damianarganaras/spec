@@ -81,7 +81,7 @@
 - [x] 11.2 Ejecutar `node src/cli/index.js specs check --change deterministic-control-plane-state-archive`.
 - [x] 11.3 Ejecutar `npm run lint` y `npm test` (suite declarada completa) en verde.
 - [x] 11.4 Ejecutar `node src/cli/index.js check` y `npm pack --dry-run` en verde.
-- [ ] 11.5 Ejecutar `node src/cli/index.js verify --ledger --change deterministic-control-plane-state-archive --json` y verificar el ledger generado.
+- [x] 11.5 Ejecutar `node src/cli/index.js verify --ledger --change deterministic-control-plane-state-archive --json` y verificar el ledger generado.
 
 ## 12. Archive del change y release prep `0.48.0`
 

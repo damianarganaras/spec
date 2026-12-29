@@ -95,39 +95,39 @@ change activo ajeno `aspec/changes/ancleto-vscode-extension/`.
   **Descartado:** implementar la lógica dentro de `src/cli/index.js` junto a `stats failures`.
   **Justificación:** permite test determinista del núcleo con fixtures SQLite sin invocar el CLI, mantiene el módulo libre de `node:child_process` y no acopla la lectura nueva al camino legacy de `stats`.
   **Refs:** `spec:telemetry#Comando ancleto telemetry determinista y lectura segura de la base opencode`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** telemetry-copy-to-temp-readonly
   **Elección:** copiar `opencode.db` (y `-wal`/`-shm` si existen) a un directorio temporal propio antes de abrirla, también con `--db`; abrir la copia con `readOnly: true` y `PRAGMA query_only = ON`; eliminar el temporal en `finally`.
   **Descartado:** abrir la base viva directamente en read-only o copiar sólo el archivo principal sin WAL/SHM.
   **Justificación:** la base real pesa ~18.5 GB y está en uso; copiar el conjunto principal + WAL/SHM da consistencia de lectura y garantiza que nunca se abre la fuente ni se dejan artefactos temporales. El mismo camino con `--db` hace uniformes los tests y fixtures.
   **Refs:** `spec:telemetry#Comando ancleto telemetry determinista y lectura segura de la base opencode`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** tier-routing-pure-module
   **Elección:** módulo puro `src/core/tier-routing.js` que mapea riesgo + tipo de paso a tier 0..3 y delega la resolución de modelos concretos en `resolveTierModels`/`model-catalog`; no declara `TIERS` ni `TIER_CHAINS` y no importa `node:child_process`.
   **Descartado:** extender `src/core/risk-scorer.js` con tablas de modelos o duplicar `TIERS`/`TIER_CHAINS` dentro del scorer o del comando.
   **Justificación:** `tier-models.js` sigue siendo el dueño único de las tablas de modelos y `model-catalog.js` del snapshot; el scorer permanece puro y sólo de rutas. Menor complejidad y cumple los guards de `agent-model-tiers` que prohíben `child_process` en módulos puros.
   **Refs:** `spec:tier-routing#Recomendación pura de tier de modelo en src/core/tier-routing.js`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** additive-routing-exposure
   **Elección:** exponer la recomendación como campo `routing` nuevo en `ancleto risk --json` y en `ancleto state next --json`; conservar intactos todos los campos y tipos existentes, y en `state next` no leer el catálogo para sostener la latencia < 50 ms.
   **Descartado:** cambiar `recommendedPath`/`next` a un objeto con tier, agregar campos con tipos nuevos a los existentes o crear un comando `tier` separado.
   **Justificación:** el contrato actual está cubierto por tests de forma exacta y por el orquestador; un campo aditivo es compatible y auditable. Resolver modelos en `state next` agregaría I/O de disco a un camino medido.
   **Refs:** `spec:tier-routing#Exposición aditiva del ruteo de tier en ancleto risk y ancleto state next`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** telemetry-allowlist-role-scoped
   **Elección:** agregar `ancleto telemetry*` a las allowlists de `@coder`, `@tester` y `@documenter`; `@technical-discovery` mantiene su deny-list endurecida y rechaza `telemetry*`; mirrors sincronizados sólo vía `ancleto upgrade`.
   **Descartado:** habilitar `ancleto telemetry*` a todos los agentes con bash o dejarlo sólo en el orquestador.
   **Justificación:** sigue el patrón de `ancleto risk*` (comando read-only de diagnóstico) y mantiene el principio de menor privilegio; el agente endurecido no gana comandos nuevos.
   **Refs:** `spec:agent-command-allowlists#Allowlists de comandos state verify y archive en agentes habilitados`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** windows-hide-all-subprocesses
   **Elección:** pasar `windowsHide: true` en todas las llamadas `spawn`/`spawnSync`/`execFile`/`execFileSync` del plugin, `src/**`, `scripts/**` y `test/support/**`, con un guard estático en tests que falla si algún call site de esos árboles no lo incluye.
   **Descartado:** arreglar sólo el plugin o sólo el comando `guard`.
   **Justificación:** cualquier subproceso de la CLI, scripts o helpers puede abrir una consola negra en Windows; cubrir todos los call sites elimina el parpadeo de raíz sin cambiar comportamiento ni requerir dependencias.
   **Refs:** `spec:windows-subprocess-hide#windowsHide en todo subproceso hijo de ancleto`
-  **Estado:** propuesto
+  **Estado:** aprobado

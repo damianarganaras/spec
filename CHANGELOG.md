@@ -2,6 +2,22 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.51.0] - 2026-12-29
+
+### Added
+- **`ancleto telemetry` (CASD)**: comando determinista `--since <N>d --db <path> --prune-days <N> --json` que copia `opencode.db` (con `-wal`/`-shm`) y `.ancleto/memory.db` a un temporal propio read-only y limpia al terminar; agrega métricas por proyecto/change (sesiones root/hijas, turnos assistant, tool calls, tokens, costo, duración p50/p90, cache hit), minería read-only de memoria con candidatos de poda y bloque `casd.baselineComparable`/`reviewQueue`; allowlist `ancleto telemetry*` en `@coder`, `@tester` y `@documenter`.
+- **Routing adaptativo por tiers de modelo**: `src/core/tier-routing.js` puro (`recommendTier`/`resolveTierRouting`) con tiers 0..3 por riesgo y paso, delegando la resolución de modelos en `tier-models`/`model-catalog`; campo aditivo `routing` en `ancleto risk --json` y `ancleto state next --json` (`models: null` en control plane) sin cambiar campos existentes.
+
+### Fixed
+- **Ventanas de consola en Windows**: `windowsHide: true` en todos los call sites de `spawn`/`spawnSync`/`execFile`/`execFileSync` del plugin OpenCode, `src/**`, `scripts/**` y `test/support/**`, conservando las demás opciones y la inyección de `spawn` de los helpers testeables.
+
+### Tests
+- Suites nuevas/actualizadas: `test/telemetry.test.js`, `test/cli-telemetry.test.js`, `test/tier-routing.test.js`, `test/windows-hide.test.js`, `test/support/telemetry-fixture.js`, `test/cli-risk.test.js`, `test/cli-state.test.js`, `test/content-guards.test.js`, `test/model-catalog.test.js` y `test/affected-tests.json`.
+
+### Notas
+- Change cerrado: `aspec/changes/casd-telemetry-model-tiers/`; deltas sincronizados en `aspec/specs/**`.
+- Release MINOR 0.51.0 preparada en rama `feat/casd-telemetry-model-tiers`; push, PR, tag y publicación pendientes de Damián.
+
 ## [0.50.0] - 2026-12-29
 
 ### Added

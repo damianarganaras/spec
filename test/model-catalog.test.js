@@ -380,9 +380,11 @@ describe('resolver puro de cadenas', () => {
   })
 
   it('los módulos puros de tiers y catálogo no importan node:child_process', () => {
-    for (const file of ['tier-models.js', 'model-catalog.js']) {
+    for (const file of ['tier-models.js', 'model-catalog.js', 'tier-routing.js', 'telemetry.js']) {
       const source = readFileSync(join(ROOT, 'src', 'core', file), 'utf8')
       assert.equal(source.includes('child_process'), false, `${file} no importa child_process`)
+      const calls = source.match(/\b(?:spawn|spawnSync|execFile|execFileSync)\s*\(/g) || []
+      assert.deepEqual(calls, [], `${file} no contiene llamadas de spawn`)
     }
   })
 })

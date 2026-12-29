@@ -29,7 +29,7 @@ function parseArgs(argv) {
 }
 
 function run(args, cwd) {
-  const result = spawnSync(process.execPath, args, { cwd, stdio: 'inherit' })
+  const result = spawnSync(process.execPath, args, { cwd, stdio: 'inherit', windowsHide: true })
   if (result.error) {
     console.error(`ancleto: test-affected: ${result.error.message}`)
     return 1

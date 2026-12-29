@@ -44,7 +44,7 @@ export function declaredValidationCommands(productText = '') {
 }
 
 function defaultRunGit(rootDir, args) {
-  const result = spawnSync('git', args, { cwd: rootDir, encoding: 'utf8' })
+  const result = spawnSync('git', args, { cwd: rootDir, encoding: 'utf8', windowsHide: true })
   if (result.error || result.status !== 0) return { ok: false, stdout: '' }
   return { ok: true, stdout: result.stdout || '' }
 }

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { scoreRisk } from '../../core/risk-scorer.js'
+import { resolveTierRouting } from '../../core/tier-routing.js'
 
 export const RISK_USAGE = `ancleto risk [--files <csv>] [--base <ref>] [--json]
   Clasifica el riesgo de las rutas cambiadas para el ruteo determinista Path B.
@@ -58,7 +59,7 @@ function failWith(parsed, code, message, exitCode) {
 }
 
 function runGit(args, label) {
-  const result = spawnSync('git', args, { cwd: process.cwd(), encoding: 'utf8' })
+  const result = spawnSync('git', args, { cwd: process.cwd(), encoding: 'utf8', windowsHide: true })
   if (result.error) return { ok: false, message: result.error.message }
   if (result.status !== 0) {
     const stderr = String(result.stderr || '').trim()
@@ -107,13 +108,16 @@ export async function riskCmd(args = []) {
     paths = git.paths
   }
   const scored = scoreRisk({ paths })
+  const step = scored.recommendedPath === 'fast-lane' ? 'general' : 'implementation'
+  const routing = resolveTierRouting({ risk: scored.risk, step, withModels: true })
   if (parsed.json) {
     printJson({
       ok: true,
       risk: scored.risk,
       recommendedPath: scored.recommendedPath,
       paths: scored.normalizedPaths,
-      signals: scored.signals
+      signals: scored.signals,
+      routing
     })
     return
   }

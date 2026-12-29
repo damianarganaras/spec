@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "change": "casd-telemetry-model-tiers",
+  "state": "archived",
+  "events": [
+    {
+      "event": "archive",
+      "from": "proposed",
+      "to": "archived",
+      "approved": true
+    }
+  ]
+}

@@ -7,6 +7,20 @@ import {
   isValidChangeSlug,
   stateFileExists
 } from '../../core/state.js'
+import { resolveTierRouting } from '../../core/tier-routing.js'
+
+const NEXT_STEP_BY_ACTION = {
+  'approve-contract': 'spec-authoring',
+  'commit-checkpoint': 'implementation',
+  'tester-pass': 'tests',
+  'reviewer-verdict': 'review',
+  archive: 'archive'
+}
+
+function routingForView(view) {
+  const step = view.next ? (NEXT_STEP_BY_ACTION[view.next.action] || 'state') : 'state'
+  return resolveTierRouting({ risk: 'high', step, withModels: false })
+}
 
 export const STATE_USAGE = `ancleto state [--change <slug>] [--json]
   ancleto state next [--change <slug>] [--json]
@@ -88,7 +102,7 @@ export async function stateCmd(args = []) {
     }
     const doc = readState({ rootDir, change })
     const view = nextAction({ change, state: doc.state })
-    const payload = { ...view, events: doc.events, inferred: !stateFileExists({ rootDir, change }) }
+    const payload = { ...view, events: doc.events, inferred: !stateFileExists({ rootDir, change }), routing: routingForView(view) }
     if (asJson) printJson(payload)
     else printStateView(view)
   } catch (error) {

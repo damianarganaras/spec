@@ -24,6 +24,13 @@ describe('CLI state — contrato JSON, transiciones y fail-closed', () => {
       assert.equal(payload.state, 'proposed')
       assert.ok(payload.pendingGates.includes('approve-contract'))
       assert.equal(payload.inferred, true)
+      assert.deepEqual(payload.routing, {
+        tier: 2,
+        step: 'spec-authoring',
+        risk: 'high',
+        reason: 'tier-2-default',
+        models: null
+      })
       assert.equal(existsSync(join(dir, 'aspec', 'changes', 'demo', '.state.json')), false)
     })
   })
@@ -38,6 +45,13 @@ describe('CLI state — contrato JSON, transiciones y fail-closed', () => {
       assert.ok(payload.pendingGates.includes('approve-contract'))
       assert.match(payload.next.suggestedCommand, /ancleto state transition approve-contract/)
       assert.match(payload.next.suggestedCommand, /--approve/)
+      assert.deepEqual(payload.routing, {
+        tier: 2,
+        step: 'spec-authoring',
+        risk: 'high',
+        reason: 'tier-2-default',
+        models: null
+      })
     })
   })
 
@@ -123,6 +137,13 @@ describe('CLI state — contrato JSON, transiciones y fail-closed', () => {
       assert.deepEqual(proposed.pendingGates, ['approve-contract'])
       assert.equal(proposed.next.event, 'approve-contract')
       assert.deepEqual(proposed.parallelActions, [])
+      assert.deepEqual(proposed.routing, {
+        tier: 2,
+        step: 'spec-authoring',
+        risk: 'high',
+        reason: 'tier-2-default',
+        models: null
+      })
       assert.deepEqual(snapshotTree(dir), before, 'state next no debe escribir .state.json')
 
       const approved = run(
@@ -137,6 +158,13 @@ describe('CLI state — contrato JSON, transiciones y fail-closed', () => {
       assert.equal(contracted.state, 'contracted')
       assert.deepEqual(contracted.pendingGates, [])
       assert.equal(contracted.next.event, 'commit-checkpoint')
+      assert.deepEqual(contracted.routing, {
+        tier: 2,
+        step: 'implementation',
+        risk: 'high',
+        reason: 'tier-2-default',
+        models: null
+      })
       assert.deepEqual(
         contracted.parallelActions.map((action) => action.id),
         ['coder-implementation', 'tester-tests', 'seed-check']
@@ -179,6 +207,13 @@ describe('CLI state — contrato JSON, transiciones y fail-closed', () => {
       assert.equal(implementingRun.status, 0, implementingRun.stderr)
       const implementing = JSON.parse(implementingRun.stdout)
       assert.equal(implementing.state, 'implementing')
+      assert.deepEqual(implementing.routing, {
+        tier: 2,
+        step: 'tests',
+        risk: 'high',
+        reason: 'tier-2-default',
+        models: null
+      })
       assert.deepEqual(
         implementing.parallelActions.map((action) => action.id),
         ['coder-implementation', 'tester-tests', 'seed-check', 'reviewer-checkpoint']

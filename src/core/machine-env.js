@@ -162,16 +162,17 @@ function comspecCommand(candidate) {
 // Invocacion real del candidato. Los candidatos `.cmd`/`.bat` en win32 pasan por ComSpec;
 // el resto se lanza directo, sin shell.
 function spawnProbe(candidate, platform) {
-  const options = { encoding: 'utf8', timeout: TOOL_PROBE_TIMEOUT_MS, windowsHide: true }
+  const options = { encoding: 'utf8', timeout: TOOL_PROBE_TIMEOUT_MS }
   try {
     if (platform === 'win32' && isBatchShim(candidate)) {
       const comspec = process.env.ComSpec || 'cmd.exe'
       return spawnSync(comspec, ['/d', '/s', '/c', comspecCommand(candidate)], {
         ...options,
-        windowsVerbatimArguments: true
+        windowsVerbatimArguments: true,
+        windowsHide: true
       })
     }
-    return spawnSync(candidate, TOOL_PROBE_ARGS, options)
+    return spawnSync(candidate, TOOL_PROBE_ARGS, { ...options, windowsHide: true })
   } catch (error) {
     return { error, status: null, stdout: '', stderr: '' }
   }

@@ -253,7 +253,7 @@ async function runRepomix(flags, tmpFile, resolveBin) {
   if (!local) args.push('-y', 'repomix@1.18.0')
   args.push('--output', tmpFile, ...buildRepomixArgs(flags, tier, exclude))
   const cmd = local || 'npx'
-  const r = spawnSync(cmd, args, { encoding: 'utf8', cwd: process.cwd(), shell: true })
+  const r = spawnSync(cmd, args, { encoding: 'utf8', cwd: process.cwd(), shell: true, windowsHide: true })
   if (r.error) {
     console.error(`ancleto: no se pudo ejecutar repomix: ${r.error.message}`)
     process.exit(1)

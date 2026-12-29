@@ -428,7 +428,8 @@ function segmentCommand(segment) {
   let i = 0
   while (i < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i])) i++
   if (i >= tokens.length) return null
-  const executable = tokens[i].split(/[\\/]/).pop().toLowerCase()
+  const basename = tokens[i].split(/[\\/]/).pop().toLowerCase()
+  const executable = basename.replace(/\.(?:exe|cmd|bat)$/i, '')
   return { executable, args: tokens.slice(i + 1) }
 }
 

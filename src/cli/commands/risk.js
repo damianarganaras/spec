@@ -57,13 +57,12 @@ function failWith(parsed, code, message, exitCode) {
   process.exitCode = exitCode
 }
 
-function gitChangedPaths(base) {
-  const args = base ? ['diff', '--name-only', base, '--'] : ['diff', '--name-only', 'HEAD', '--']
+function runGit(args, label) {
   const result = spawnSync('git', args, { cwd: process.cwd(), encoding: 'utf8' })
   if (result.error) return { ok: false, message: result.error.message }
   if (result.status !== 0) {
     const stderr = String(result.stderr || '').trim()
-    return { ok: false, message: stderr || `git diff fallo (status ${result.status})` }
+    return { ok: false, message: stderr || `${label} fallo (status ${result.status})` }
   }
   return {
     ok: true,
@@ -72,6 +71,15 @@ function gitChangedPaths(base) {
       .map((line) => line.trim())
       .filter(Boolean)
   }
+}
+
+function gitChangedPaths(base) {
+  const diffArgs = base ? ['diff', '--name-only', base, '--'] : ['diff', '--name-only', 'HEAD', '--']
+  const diff = runGit(diffArgs, 'git diff')
+  if (!diff.ok) return diff
+  const untracked = runGit(['ls-files', '--others', '--exclude-standard'], 'git ls-files')
+  if (!untracked.ok) return untracked
+  return { ok: true, paths: [...new Set([...diff.paths, ...untracked.paths])] }
 }
 
 export async function riskCmd(args = []) {

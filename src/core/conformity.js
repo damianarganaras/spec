@@ -1,7 +1,7 @@
 // Fast-lane de conformidad: valida cita + slug y genera de forma atomica
 // `aspec/changes/<slug>/proposal.md` y `.state.json` en estado `proposed`.
 
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInitialState, isValidChangeSlug, writeState } from './state.js'
 import { CitationError, resolveSpecCitation } from './spec-citations.js'
@@ -45,24 +45,54 @@ export function createConformityChange({ rootDir, ref, slug } = {}) {
     if (error instanceof CitationError) throw new ConformityError(error.message, error.code)
     throw error
   }
-  const changeDir = join(rootDir, 'aspec', 'changes', slug)
-  if (existsSync(changeDir)) {
-    throw new ConformityError(`el change "${slug}" ya existe en aspec/changes/`, 'CHANGE_EXISTS')
-  }
+  const changesRoot = join(rootDir, 'aspec', 'changes')
+  const changeDir = join(changesRoot, slug)
+  const proposalPath = join(changeDir, 'proposal.md')
+  const tmpProposal = join(changeDir, '.proposal.md.tmp')
+  const stateTmp = join(changeDir, `.state.json.tmp-${process.pid}`)
   const proposal = conformityProposal(slug, resolved)
   const doc = createInitialState(slug)
+  let createdDir = false
+  let proposalCreated = false
   try {
-    mkdirSync(changeDir, { recursive: true })
-    const tmpProposal = join(changeDir, '.proposal.md.tmp')
+    mkdirSync(changesRoot, { recursive: true })
+    try {
+      mkdirSync(changeDir)
+    } catch (error) {
+      if (error?.code === 'EEXIST') {
+        throw new ConformityError(`el change "${slug}" ya existe en aspec/changes/`, 'CHANGE_EXISTS')
+      }
+      throw error
+    }
+    createdDir = true
     writeFileSync(tmpProposal, proposal, 'utf8')
-    renameSync(tmpProposal, join(changeDir, 'proposal.md'))
+    renameSync(tmpProposal, proposalPath)
+    proposalCreated = true
     writeState({ rootDir, change: slug, doc })
   } catch (error) {
-    try {
-      rmSync(changeDir, { recursive: true, force: true })
-    } catch {
-      // sin escritura parcial recuperable
+    if (createdDir) {
+      try {
+        if (proposalCreated) rmSync(proposalPath, { force: true })
+      } catch {
+        // sin escritura parcial recuperable
+      }
+      try {
+        rmSync(tmpProposal, { force: true })
+      } catch {
+        // sin escritura parcial recuperable
+      }
+      try {
+        rmSync(stateTmp, { force: true })
+      } catch {
+        // sin escritura parcial recuperable
+      }
+      try {
+        rmdirSync(changeDir)
+      } catch {
+        // el directorio conserva contenido ajeno
+      }
     }
+    if (error instanceof ConformityError) throw error
     throw new ConformityError(`no se pudo escribir el change: ${error?.message || error}`, 'WRITE_FAILED')
   }
   return {

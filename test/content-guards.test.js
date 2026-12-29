@@ -264,6 +264,29 @@ describe('content guards - matriz de permisos de agentes (issue #13)', () => {
     }
   })
 
+  it('allowlists de control plane se insertan antes de las deny-lists y conservan push/publish', () => {
+    const expectations = {
+      coder: { allows: ['ancleto state*', 'ancleto verify*'], denies: ['*az *', '*git push*', '*git reset*', '*git checkout*', '*git rebase*', '*rm -rf*', '*npm publish*'] },
+      tester: { allows: ['ancleto state*', 'ancleto verify*'], denies: ['*az *', '*git push*'] },
+      documenter: { allows: ['ancleto state*', 'ancleto archive*'], denies: ['*az *', '*git push*'] }
+    }
+    for (const [name, { allows, denies }] of Object.entries(expectations)) {
+      const t = readAgent(name)
+      const baseIdx = t.indexOf("'*': allow")
+      assert.ok(baseIdx >= 0, `${name}: base allow`)
+      let allowIdx = baseIdx
+      for (const allow of allows) {
+        const idx = t.indexOf(`'${allow}': allow`)
+        assert.ok(idx > baseIdx, `${name}: ${allow} allow presente`)
+        allowIdx = idx
+      }
+      for (const deny of denies) {
+        const idx = t.indexOf(`'${deny}': deny`)
+        assert.ok(idx > allowIdx, `${name}: deny ${deny} posterior a los allows (last-match-wins)`)
+      }
+    }
+  })
+
   it('agentes sin bash no reciben allowlist de ancleto pack', () => {
     const dir = join(ROOT, 'agents')
     for (const file of readdirSync(dir).filter((f) => f.endsWith('.md'))) {
@@ -1195,8 +1218,8 @@ describe('content guards - contrato de delegación (agent-delegation-contract)',
         guardPushDeniedAcrossDefinitions(
           mutateAgent(
             'tester',
-            "    '*': allow\n    'ancleto pack*': allow\n    '*az *': deny\n    '*git push*': deny\n",
-            "    '*git push*': deny\n    '*': allow\n    'ancleto pack*': allow\n    '*az *': deny\n"
+            "    '*': allow\n    'ancleto pack*': allow\n    'ancleto state*': allow\n    'ancleto verify*': allow\n    '*az *': deny\n    '*git push*': deny\n",
+            "    '*git push*': deny\n    '*': allow\n    'ancleto pack*': allow\n    'ancleto state*': allow\n    'ancleto verify*': allow\n    '*az *': deny\n"
           )
         ),
       'mover el deny de push arriba del allow global debe romper el guard'
@@ -1691,13 +1714,31 @@ describe('content guards - intake de sesion, techo de lecturas y recall accionab
     assert.doesNotMatch(recall, /Pass only `query`\./, 'el recall no debe quedar en previews')
   })
 
-  it('la superficie de privilegio de technical-discovery queda acotada a tres literales allow', () => {
+  it('la superficie de privilegio de technical-discovery queda acotada a literales allow read-only', () => {
     const t = readAgent('technical-discovery').replace(/\r\n/g, '\n')
     const block = t.match(/^permission:\n  bash:\n((?: {4}.*\n)+)/m)
     assert.ok(block, 'falta el bloque permission.bash')
     assert.match(block[1], /^ {4}'\*': deny$/m, 'la base sigue denegada')
     const allows = [...block[1].matchAll(/^ {4}'([^']+)': allow$/gm)].map((m) => m[1])
-    assert.deepEqual(allows, ['ancleto pack*', 'ancleto discovery --check', 'git status --short'])
+    assert.deepEqual(allows, [
+      'ancleto pack*',
+      'ancleto state',
+      'ancleto state next*',
+      'ancleto discovery --check',
+      'git status --short'
+    ])
+    // Comandos de escritura/transicion quedan fuera de la allowlist (siguen denegados por '*': deny).
+    for (const command of [
+      'ancleto state transition approve-contract --approve',
+      'ancleto verify --ledger',
+      'ancleto archive demo --approve'
+    ]) {
+      const allowed = allows.some((pattern) => {
+        const glob = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')
+        return new RegExp(`^${glob}$`).test(command)
+      })
+      assert.equal(allowed, false, `technical-discovery no debe permitir ${command}`)
+    }
     // la clausula de comando: exactamente uno, read-only, desde la raiz del repo
     assert.match(t, /run exactly `git status --short` once from the repository root/)
     assert.match(t, /return its output unchanged/)

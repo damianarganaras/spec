@@ -158,6 +158,41 @@ describe('CLI pack — contrato de flags y salida', () => {
     }, FIXTURE)
   })
 
+  it('--change con .state.json incluye estado, gates y proxima accion en STATE', () => {
+    withTree((dir) => {
+      const r = run(['pack', '--topic', 'context-pack', '--change', 'foo', '--json'], dir)
+      assert.equal(r.status, 0, r.stderr)
+      const parsed = JSON.parse(r.stdout)
+      assert.match(parsed.content, /change: foo/)
+      assert.match(parsed.content, /state: contracted/)
+      assert.match(parsed.content, /pending gates: \(ninguna\)/)
+      assert.match(parsed.content, /next: commit-checkpoint .*ancleto state transition commit-checkpoint --change foo/)
+    }, {
+      ...FIXTURE,
+      'aspec/changes/foo/proposal.md': '# Proposal foo\n',
+      'aspec/changes/foo/.state.json': JSON.stringify({
+        schemaVersion: 1,
+        change: 'foo',
+        state: 'contracted',
+        events: [{ event: 'approve-contract', from: 'proposed', to: 'contracted', approved: true }]
+      })
+    })
+  })
+
+  it('--change sin .state.json muestra estado inicial inferido sin escribir', () => {
+    withTree((dir) => {
+      const r = run(['pack', '--topic', 'context-pack', '--change', 'foo', '--json'], dir)
+      assert.equal(r.status, 0, r.stderr)
+      const parsed = JSON.parse(r.stdout)
+      assert.match(parsed.content, /state: proposed \(inicial inferido\)/)
+      assert.match(parsed.content, /pending gates: approve-contract/)
+      assert.equal(existsSync(join(dir, 'aspec', 'changes', 'foo', '.state.json')), false)
+    }, {
+      ...FIXTURE,
+      'aspec/changes/foo/proposal.md': '# Proposal foo\n'
+    })
+  })
+
   it('degrada sin git, memoria, env ni seed sin romper', () => {
     withTree((dir) => {
       const r = run(['pack', '--topic', 'vacio'], dir)

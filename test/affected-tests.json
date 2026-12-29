@@ -9,6 +9,9 @@
         "test/cli-check-mirrors.test.js",
         "test/cli-discovery.test.js",
         "test/cli-memory.test.js",
+        "test/cli-state.test.js",
+        "test/cli-verify.test.js",
+        "test/cli-archive.test.js",
         "test/cli.test.js",
         "test/discovery-freshness.test.js",
         "test/curation.test.js",
@@ -181,6 +184,21 @@
       "trigger": ["src/core/context-pack.js", "src/cli/commands/pack.js", "src/cli/index.js"],
       "tests": ["test/context-pack.test.js", "test/cli-pack.test.js"],
       "reason": "context-pack and cli-pack exercise the pack compiler and CLI entrypoint; cli-pack spawns the CLI without importing it"
+    },
+    {
+      "trigger": ["src/core/state.js", "src/cli/commands/state.js", "src/cli/index.js"],
+      "tests": ["test/state.test.js", "test/cli-state.test.js"],
+      "reason": "state and cli-state cover the deterministic state machine and its CLI contract"
+    },
+    {
+      "trigger": ["src/core/validation-ledger.js", "src/cli/commands/verify.js", "src/cli/index.js"],
+      "tests": ["test/validation-ledger.test.js", "test/cli-verify.test.js"],
+      "reason": "validation-ledger and cli-verify cover ledger compilation and the verify --ledger CLI"
+    },
+    {
+      "trigger": ["src/core/archive.js", "src/cli/commands/archive.js", "src/cli/index.js"],
+      "tests": ["test/archive.test.js", "test/cli-archive.test.js"],
+      "reason": "archive and cli-archive cover the fail-closed archive pipeline and its CLI"
     }
   ]
 }

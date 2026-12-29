@@ -11,7 +11,8 @@ import {
   evaluateDestructive,
   evaluateArtifacts,
   evaluateSeedFreshness,
-  evaluateGuard
+  evaluateGuard,
+  isClosingOperation
 } from '../src/core/guard.js'
 import { isSeedGateBlocking } from '../src/core/discovery-freshness.js'
 
@@ -292,23 +293,83 @@ describe('guard core — regla 5: frescura del seed', () => {
     assert.equal(evaluateSeedFreshness({ state: 'STALE', impact: 'minor' }).status, 'pass')
   })
 
-  it('bloquea MISSING y STALE material', () => {
-    assert.equal(evaluateSeedFreshness({ state: 'MISSING', impact: 'none' }).status, 'block')
-    const stale = evaluateSeedFreshness({ state: 'STALE', impact: 'material' })
+  it('bloquea MISSING y STALE material solo en cierre o --gate; en desarrollo no bloquea', () => {
+    const missingDev = evaluateSeedFreshness({ state: 'MISSING', impact: 'none' })
+    assert.equal(missingDev.status, 'pass')
+    assert.ok(missingDev.findings.some((f) => f.code === 'seed-missing' && f.level === 'info'))
+    const missingGate = evaluateSeedFreshness({ state: 'MISSING', impact: 'none', gate: true })
+    assert.equal(missingGate.status, 'block')
+    assert.ok(missingGate.findings.some((f) => f.code === 'seed-missing' && f.level === 'block'))
+    const missingDevCommit = evaluateSeedFreshness({ state: 'MISSING', impact: 'none', command: 'git commit -m demo' })
+    assert.equal(missingDevCommit.status, 'pass')
+    assert.ok(missingDevCommit.findings.some((f) => f.level === 'info'))
+    const missingClose = evaluateSeedFreshness({ state: 'MISSING', impact: 'none', command: 'git push origin main' })
+    assert.equal(missingClose.status, 'block')
+    assert.ok(missingClose.findings.some((f) => f.code === 'seed-missing' && f.level === 'block'))
+    const stale = evaluateSeedFreshness({ state: 'STALE', impact: 'material', command: 'ancleto archive demo' })
     assert.equal(stale.status, 'block')
-    assert.ok(stale.findings.some((f) => f.code === 'seed-stale-material'))
+    assert.ok(stale.findings.some((f) => f.code === 'seed-stale-material' && f.level === 'block'))
+    const staleDev = evaluateSeedFreshness({ state: 'STALE', impact: 'material', command: 'npm test' })
+    assert.equal(staleDev.status, 'pass')
+    assert.ok(staleDev.findings.some((f) => f.code === 'seed-stale-material' && f.level === 'info'))
   })
 
-  it('bloquea STALE con impact none o invalido', () => {
+  it('bloquea STALE con impact none o invalido en cierre/gate y lo reporta no bloqueante en desarrollo', () => {
     for (const impact of ['none', 'desconocido', '']) {
-      const r = evaluateSeedFreshness({ state: 'STALE', impact })
-      assert.equal(r.status, 'block', impact)
-      assert.ok(r.findings.some((f) => f.code === 'seed-unverified'), impact)
+      const dev = evaluateSeedFreshness({ state: 'STALE', impact })
+      assert.equal(dev.status, 'pass', impact)
+      assert.ok(dev.findings.some((f) => f.code === 'seed-unverified' && f.level === 'info'), impact)
+      const gate = evaluateSeedFreshness({ state: 'STALE', impact, gate: true })
+      assert.equal(gate.status, 'block', impact)
+      assert.ok(gate.findings.some((f) => f.code === 'seed-unverified' && f.level === 'block'), impact)
     }
   })
 
-  it('bloquea estado no verificable', () => {
-    assert.equal(evaluateSeedFreshness({ state: 'UNVERIFIED', impact: 'none' }).status, 'block')
+  it('no bloquea estado no verificable en desarrollo y si lo bloquea con --gate', () => {
+    assert.equal(evaluateSeedFreshness({ state: 'UNVERIFIED', impact: 'none' }).status, 'pass')
+    assert.equal(evaluateSeedFreshness({ state: 'UNVERIFIED', impact: 'none', gate: true }).status, 'block')
+  })
+
+  it('clasifica solo operaciones de release/archivo como closing; commit y tag son desarrollo', () => {
+    assert.equal(isClosingOperation('git commit -m x'), false)
+    assert.equal(isClosingOperation('git tag v1'), false)
+    assert.equal(isClosingOperation('', 'commit'), false)
+    assert.equal(isClosingOperation('', 'tag'), false)
+    assert.equal(isClosingOperation('git push origin main'), true)
+    assert.equal(isClosingOperation('npm publish'), true)
+    assert.equal(isClosingOperation('ancleto archive demo'), true)
+    assert.equal(isClosingOperation('ancleto state transition archive'), true)
+    assert.equal(isClosingOperation('', 'push'), true)
+    assert.equal(isClosingOperation('', 'publish'), true)
+    assert.equal(isClosingOperation('', 'archive'), true)
+    for (const command of ['node --version', 'npm test', 'npm run lint', 'git status --short', 'git commit -m x', 'git tag v1', 'ancleto discovery --check', 'ancleto state next']) {
+      assert.equal(isClosingOperation(command), false, command)
+    }
+  })
+
+  it('clasifica closing respetando comillas y segmentos encadenados', () => {
+    for (const command of [
+      'git commit -m "ancleto archive x"',
+      'git tag -a v1 -m "npm publish"',
+      'git commit -m "git push"',
+      'git -c user.name=x commit -m "npm publish"'
+    ]) {
+      assert.equal(isClosingOperation(command), false, command)
+      const dev = evaluateSeedFreshness({ state: 'STALE', impact: 'material', command })
+      assert.equal(dev.status, 'pass', command)
+      assert.ok(dev.findings.some((f) => f.level === 'info'), command)
+    }
+    for (const command of [
+      'git commit -m x && git push',
+      'git status; npm publish',
+      'sh -c "git push"',
+      'git commit -m x\ngit push'
+    ]) {
+      assert.equal(isClosingOperation(command), true, command)
+      const blocked = evaluateSeedFreshness({ state: 'MISSING', impact: 'none', command })
+      assert.equal(blocked.status, 'block', command)
+      assert.ok(blocked.findings.some((f) => f.level === 'block'), command)
+    }
   })
 
   it('predicado compartido del gate de discovery conserva su contrato', () => {

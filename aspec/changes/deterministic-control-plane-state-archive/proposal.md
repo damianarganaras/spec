@@ -199,70 +199,70 @@ Fuera de alcance (prohibido tocar): `aspec/changes/ancleto-vscode-extension/**`,
   **Descartado:** mantener el bloqueo global del seed en toda evaluación de `ancleto guard`.
   **Justificación:** el bloqueo global dejó el repo inoperable (todo comando shell falló en esta sesión); bloquear `git commit` forzaba a bypassear el guard (commits vía `child_process` de Node), lo que anula el guard; acotarlo al release/archivo preserva el gate de cierre sin frenar lectura, tests, lint ni build.
   **Refs:** `spec:guard#Regla de frescura del seed como gate determinista`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** state-machine-file-per-change
   **Elección:** estado por change en `aspec/changes/<slug>/.state.json`, JSON determinista sin timestamps, eventos append-only y transiciones fail-closed.
   **Descartado:** archivo global de estado, base SQLite nueva o inferir el estado desde la prosa del orquestador.
   **Justificación:** el estado viaja con el change al archivo, se lee en proceso en menos de 50 ms, es auditable y no agrega dependencias ni estado compartido entre changes.
   **Refs:** `spec:control-plane-state#Persistencia determinista de la máquina de estados por change`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** state-next-deterministic-json-contract
   **Elección:** `ancleto state next --json` devuelve estado, próxima acción, gates pendientes y comando/agente sugerido desde lógica pura en proceso, sin turnos LLM.
   **Descartado:** pedir la próxima acción al modelo o calcularla en prosa dentro del orquestador.
   **Justificación:** elimina inferencia y turnos exploratorios; el contrato JSON estable permite consumirlo desde CLI, plugin y tests con presupuesto objetivo medido.
   **Refs:** `spec:control-plane-state#Acción siguiente determinista con ancleto state next y gates explícitos`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** state-human-gates-require-approve
   **Elección:** `approve-contract` y `archive` exigen `--approve` explícito; sin la flag fallan cerrado sin escribir el estado.
   **Descartado:** transiciones de gate humano sin confirmación explícita o confirmación implícita por contexto.
   **Justificación:** el contrato de checkpoint y el "never archive automatically" siguen siendo verificables y no dependen de la interpretación del agente.
   **Refs:** `spec:control-plane-state#Transiciones con gate humano que exigen --approve explícito`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** validation-ledger-reuses-declared-commands
   **Elección:** `ancleto verify --ledger` ejecuta los comandos declarados en `PRODUCT.md` y registra alcance y selección de tests en `aspec/changes/<slug>/validation-ledger.json` reutilizando `affected-set` y `test-selection`.
   **Descartado:** inventar comandos o un runner propio, o resumir resultados con el modelo.
   **Justificación:** el ledger queda determinista, trazable y alineado con la fuente única de validaciones del proyecto; sin comandos declarados falla cerrado en lugar de pasar en silencio.
   **Refs:** `spec:validation-ledger#Compilación determinista del Validation Ledger con ancleto verify --ledger`, `spec:validation-ledger#Selección de pruebas y alcance reutilizando affected-set y test-selection`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** archive-single-deterministic-command
   **Elección:** `ancleto archive <slug> --approve` ejecuta merge → preflight (seed + keywords) → extracción de candidatos → move a `archive/YYYY-MM-DD-<slug>/`; `--allow-stale` solo exime el gate de seed.
   **Descartado:** mantener la secuencia de archive repartida entre varias skills/agentes o relajar el preflight completo con `--allow-stale`.
   **Justificación:** un comando determinista reemplaza varios turnos, conserva el orden fail-closed y separa explícitamente la exención de frescura del resto de los gates.
   **Refs:** `spec:archive-command#Archivo determinista en un comando con ancleto archive`, `spec:archive-command#Integración con la máquina de estados y el estado de archivo`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** archive-candidate-extraction-readonly
   **Elección:** el CLI extrae y valida candidatos de `proposal.md ## Decisiones` en modo read-only y reporta `candidatos`; la escritura en `.ancleto/memory.db` sigue en el flujo explícito de `recordDecision`.
   **Descartado:** promoción automática a la base de memoria dentro de `ancleto archive`.
   **Justificación:** reutiliza el gate de promoción vigente sin acoplar el archive a SQLite ni duplicar reglas; se mantiene la garantía de cero escrituras ante cualquier bloque inválido.
   **Refs:** `spec:archive-command#Extracción y preflight de candidatos de promoción desde proposal Decisiones`, `spec:memory-ops#Promoción al archivar sólo de decisiones duraderas aprobadas`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** plugin-after-hook-fail-open-no-prompt-mutation
   **Elección:** el plugin agrega hooks de finalización fail-open que registran resultados de validaciones declaradas en el ledger y exponen `state next`, sin mutar el prefijo cacheado del system prompt ni tools/config.
   **Descartado:** inyectar estado o salida de validaciones dentro del system prompt o del bloque de contexto cacheado.
   **Justificación:** preserva la tasa de cache hit y el fail-open actual; un fallo del registro nunca bloquea ni altera el comando original.
   **Refs:** `spec:opencode-guard-plugin#Registro no invasivo de validaciones en el ledger y exposición de state next`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** allowlists-least-privilege-by-agent
   **Elección:** allowlists de `state*`/`verify*`/`archive*` asignadas por rol (`@coder` y `@tester`: state/verify; `@documenter`: state/archive; `@technical-discovery`: solo lectura `state`/`state next`), con deny-lists de push/publish intactas.
   **Descartado:** habilitar los tres comandos en todos los agentes con bash, incluido `@technical-discovery`.
   **Justificación:** mantiene mínimo privilegio y el endurecimiento de `@technical-discovery`, sin reabrir push ni publish para ningún agente.
   **Refs:** `spec:agent-command-allowlists#Allowlists de comandos state verify y archive en agentes habilitados`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** context-pack-state-section-reads-state-file
   **Elección:** la sección `STATE` de `ancleto pack` incluye el estado de la máquina de estados leído en proceso de `src/core/state.js`, sin spawn y sin escribir `.state.json`.
   **Descartado:** spawnear `ancleto state` dentro de `pack` o dejar el estado fuera del pack.
   **Justificación:** mantiene cero subprocesos, salida byte-estable y degradación explícita cuando el change aún no tiene `.state.json`.
   **Refs:** `spec:context-pack#Sección STATE con el estado de la máquina de estados del change`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 ## Preguntas abiertas y supuestos
 

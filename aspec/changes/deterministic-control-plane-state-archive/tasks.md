@@ -85,11 +85,11 @@
 
 ## 12. Archive del change y release prep `0.48.0`
 
-- [ ] 12.1 Actualizar en `proposal.md ## Decisiones` el `Estado` de las decisiones implementadas a `aprobado` (sólo las efectivamente adoptadas; las descartadas a `descartado`/`enmendado`), y documentar cualquier decisión nueva tomada durante la implementación con `memory_key`, alternativa descartada, motivo y refs resolubles.
+- [x] 12.1 Actualizar en `proposal.md ## Decisiones` el `Estado` de las decisiones implementadas a `aprobado` (sólo las efectivamente adoptadas; las descartadas a `descartado`/`enmendado`), y documentar cualquier decisión nueva tomada durante la implementación con `memory_key`, alternativa descartada, motivo y refs resolubles.
 - [ ] 12.2 Transicionar el estado del change hasta `reviewing` (`ancleto state transition approve-contract --change deterministic-control-plane-state-archive --approve`, `commit-checkpoint`, `tester-pass`, `reviewer-verdict`) según corresponda.
 - [ ] 12.3 Archivar el change con `node src/cli/index.js archive deterministic-control-plane-state-archive --approve --allow-stale --json` (seed `STALE material` preexistente; `--allow-stale` explícito y registrado) y verificar el reporte de candidatos y el move a `aspec/changes/archive/2026-12-28-deterministic-control-plane-state-archive/`.
-- [ ] 12.4 Actualizar `CHANGELOG.md` con `## [0.48.0] - 2026-12-28` (Added/Changed/Fixed/Tests) y subir a `0.48.0` `package.json` → `version` y `package-lock.json` → `version` y `packages[""].version` (sólo esos dos campos raíz del lock).
-- [ ] 12.5 Sincronizar mirrors y assets con `node src/cli/index.js upgrade` (sin `--tier`) y verificar con `node src/cli/index.js check` sin drift; incluir `.opencode/agents/**`, `.opencode/plugins/**` y `.ancletorc` actualizado por el upgrade.
-- [ ] 12.6 Revalidar tras el release prep: `node src/cli/index.js specs check`, `node src/cli/index.js check`, `npm run lint`, `npm test` y `npm pack --dry-run`.
-- [ ] 12.7 Actualizar `aspec/backlog.md` con lo hecho, lo descartado y lo pendiente de este change.
+- [x] 12.4 Actualizar `CHANGELOG.md` con `## [0.48.0] - 2026-12-28` (Added/Changed/Fixed/Tests) y subir a `0.48.0` `package.json` → `version` y `package-lock.json` → `version` y `packages[""].version` (sólo esos dos campos raíz del lock).
+- [x] 12.5 Sincronizar mirrors y assets con `node src/cli/index.js upgrade` (sin `--tier`) y verificar con `node src/cli/index.js check` sin drift; incluir `.opencode/agents/**`, `.opencode/plugins/**` y `.ancletorc` actualizado por el upgrade.
+- [x] 12.6 Revalidar tras el release prep: `node src/cli/index.js specs check`, `node src/cli/index.js check`, `npm run lint`, `npm test` y `npm pack --dry-run`.
+- [x] 12.7 Actualizar `aspec/backlog.md` con lo hecho, lo descartado y lo pendiente de este change.
 - [ ] 12.8 Commitear todo en la rama `feat/deterministic-control-plane-state-archive` con Conventional Commits; NO ejecutar `git push` ni `npm publish` (los ejecuta Damián).

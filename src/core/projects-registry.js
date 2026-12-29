@@ -36,7 +36,7 @@ export function isWithinTmpdir(projectDir, { tmpdirPath = tmpdir(), platform = p
 // `ANCLETO_PROJECTS_FILE` definida y no vacía fuerza el uso del registro explícito.
 export function hasExplicitProjectsFile(env = process.env) {
   const value = env?.ANCLETO_PROJECTS_FILE
-  return typeof value === 'string' ? value.length > 0 : Boolean(value)
+  return typeof value === 'string' ? value.trim().length > 0 : Boolean(value)
 }
 
 // Decide si corresponde auto-registrar `projectDir` en el registro global.

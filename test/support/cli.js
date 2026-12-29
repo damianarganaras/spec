@@ -44,7 +44,11 @@ export function runEnv(env = {}, base = process.env) {
   if (explicitKey === undefined) {
     next.ANCLETO_PROJECTS_FILE = defaultProjectsFile()
   } else if (env[explicitKey] !== null && env[explicitKey] !== undefined) {
-    next[explicitKey] = env[explicitKey]
+    const explicitValue = String(env[explicitKey])
+    // Un valor vacio o solo whitespace es ausencia para la CLI: no debe filtrar
+    // el registro real del runner; se inyecta el temporal aislado.
+    if (explicitValue.trim().length > 0) next[explicitKey] = env[explicitKey]
+    else next.ANCLETO_PROJECTS_FILE = defaultProjectsFile()
   }
   return next
 }

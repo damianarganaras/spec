@@ -4,7 +4,7 @@ import { readFileSync, existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { run, withDir, readRc } from './support/cli.js'
-import plugin, { evaluateCommand, extractCommand, resolveCliEntry } from '../plugins/opencode/ancleto-guard.js'
+import plugin, { evaluateCommand, extractCommand, resolveCliEntry, resolveNodeRunner } from '../plugins/opencode/ancleto-guard.js'
 
 const FORBIDDEN_DIRECTIVE = 'eslint' + '-disable'
 
@@ -138,6 +138,8 @@ describe('plugin OpenCode — always-on cableado por config e install/upgrade/ch
     assert.match(PLUGIN_README, /prompt\/tools|prompt cache/i)
     assert.match(PLUGIN_README, /--json/)
     assert.match(PLUGIN_README, /Exit codes/i)
+    assert.match(PLUGIN_README, /ANCLETO_NODE/)
+    assert.match(PLUGIN_README, /fail-open/i)
   })
 })
 
@@ -146,7 +148,7 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     assert.doesNotMatch(PLUGIN_SRC, /rm\s+-rf|git\s+push|git\s+reset\s+--hard/)
     assert.doesNotMatch(PLUGIN_SRC, /PRODUCT\.md|Project Commands|SHA?LL/)
     assert.doesNotMatch(PLUGIN_SRC, /experimental\.chat\.system|tool\.definition|tool\.transform|chat\.message/)
-    assert.match(PLUGIN_SRC, /spawn\(process\.execPath, \[cliEntry, 'guard', '--json', '--command'/)
+    assert.match(PLUGIN_SRC, /spawn\(nodeRunner, \[cliEntry, 'guard', '--json', '--command'/)
     assert.match(PLUGIN_SRC, /shell: false/)
   })
 
@@ -234,7 +236,7 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     assert.deepEqual(serverHooks, {})
   })
 
-  it('evaluateCommand propaga el exit code bloqueante y tolera stdout no JSON', () => {
+  it('evaluateCommand bloquea solo con exit 1 y payload JSON valido; salida invalida es fail-open', () => {
     const blocked = evaluateCommand({
       command: 'git push origin main',
       spawn: () => ({ status: 1, stdout: BLOCK_REPORT })
@@ -243,13 +245,84 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     assert.equal(blocked.status, 1)
     assert.match(blocked.reason, /git push bloqueado/)
     assert.equal(blocked.rules[0].rule, 'commit-scope')
-    const fallback = evaluateCommand({
+
+    const noJson = evaluateCommand({
       command: 'rm -rf /',
-      spawn: () => ({ status: 2, stdout: 'no-json' })
+      spawn: () => ({ status: 1, stdout: 'no-json' })
     })
-    assert.equal(fallback.blocked, true)
-    assert.equal(fallback.status, 2)
-    assert.match(fallback.reason, /exit 2/)
+    assert.equal(noJson.blocked, false)
+    assert.equal(noJson.unavailable, true)
+    assert.match(noJson.error, /salida invalida/)
+
+    const emptyRules = evaluateCommand({
+      command: 'rm -rf /',
+      spawn: () => ({ status: 1, stdout: JSON.stringify({ status: 'block', rules: [] }) })
+    })
+    assert.equal(emptyRules.blocked, false)
+    assert.equal(emptyRules.unavailable, true)
+
+    const otherExit = evaluateCommand({
+      command: 'rm -rf /',
+      spawn: () => ({ status: 2, stdout: BLOCK_REPORT })
+    })
+    assert.equal(otherExit.blocked, false)
+    assert.equal(otherExit.unavailable, true)
+    assert.match(otherExit.error, /exit 2/)
+  })
+
+  it('resolveNodeRunner usa process.execPath en Node y ANCLETO_NODE o node del PATH en Bun/compilados', () => {
+    assert.equal(resolveNodeRunner({ env: {}, execPath: 'C:\\nodejs\\node.exe', versions: { node: '24.0.0' }, platform: 'win32' }), 'C:\\nodejs\\node.exe')
+    assert.equal(resolveNodeRunner({ env: {}, execPath: '/usr/bin/node', versions: { node: '24.0.0' }, platform: 'linux' }), '/usr/bin/node')
+    assert.equal(resolveNodeRunner({ env: {}, execPath: 'C:\\opencode\\opencode.exe', versions: { bun: '1.2.0' }, platform: 'win32' }), 'node.exe')
+    assert.equal(resolveNodeRunner({ env: {}, execPath: '/opt/opencode/opencode', versions: { bun: '1.2.0' }, platform: 'linux' }), 'node')
+    assert.equal(resolveNodeRunner({ env: { ANCLETO_NODE: 'C:\\custom\\node.exe' }, execPath: 'C:\\opencode\\opencode.exe', versions: { bun: '1.2.0' }, platform: 'win32' }), 'C:\\custom\\node.exe')
+    assert.equal(resolveNodeRunner({ env: { ANCLETO_NODE: '/custom/node' }, execPath: 'C:\\opencode\\opencode.exe', versions: { bun: '1.2.0' }, platform: 'win32' }), '/custom/node')
+  })
+
+  it('evaluateCommand usa el runner resuelto (no process.execPath en hosts Bun/compilados)', () => {
+    const calls = []
+    const out = evaluateCommand({
+      command: 'echo ok',
+      env: {},
+      execPath: 'C:\\opencode\\opencode.exe',
+      versions: { bun: '1.2.0' },
+      platform: 'win32',
+      spawn: (bin, args) => {
+        calls.push({ bin, args })
+        return { status: 0, stdout: '{"status":"pass"}' }
+      }
+    })
+    assert.equal(out.blocked, false)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].bin, 'node.exe')
+
+    const custom = []
+    evaluateCommand({
+      command: 'echo ok',
+      env: { ANCLETO_NODE: 'C:\\node24\\node.exe' },
+      execPath: 'C:\\opencode\\opencode.exe',
+      versions: { bun: '1.2.0' },
+      platform: 'win32',
+      spawn: (bin) => { custom.push(bin); return { status: 0, stdout: '{"status":"pass"}' } }
+    })
+    assert.deepEqual(custom, ['C:\\node24\\node.exe'])
+  })
+
+  it('fail-open cuando guard devuelve exit 1 con salida invalida (no bloquea)', async () => {
+    const hooks = await plugin.server({
+      directory: ROOT,
+      options: { spawn: () => ({ status: 1, stdout: 'not-json' }) }
+    })
+    const originalWarn = console.warn
+    const warnings = []
+    console.warn = (msg) => warnings.push(String(msg))
+    try {
+      await hooks['tool.execute.before']({ tool: 'bash' }, { args: { command: 'echo ok' } })
+    } finally {
+      console.warn = originalWarn
+    }
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /evaluacion no disponible/)
   })
 
   it('evaluateCommand informa unavailable sin lanzar y extractCommand solo aplica a bash/shell', () => {

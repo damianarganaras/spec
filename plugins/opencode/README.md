@@ -10,14 +10,18 @@ drift de contenido.
 ## Qué hace
 
 - Hook `tool.execute.before` (V1 `server()` y V2 `setup()`): intercepta solo tools
-  de shell (`bash`/`shell`) e invoca el entry JS de `ancleto guard` directamente con
-  `node` (`process.execPath`) y `shell: false`, pasando `guard --json --command <comando>`
-  como argv array. El comando evaluado nunca se interpreta en un shell ni se ejecuta.
-- Si el guard sale con exit code no-cero, lanza un error estructurado con las reglas
-  bloqueantes y el comando evaluado (propiedades `code`, `command`, `rules` y
-  `report`), y bloquea la tool; si sale 0, deja pasar sin cambios.
-- **Fail-open**: si el entry de `ancleto guard` no está disponible, falla o devuelve
-  salida inválida, avisa por `console.warn` y no bloquea.
+  de shell (`bash`/`shell`) e invoca el entry JS de `ancleto guard` con Node y
+  `shell: false`, pasando `guard --json --command <comando>` como argv array. El
+  runner se resuelve con `process.execPath` en un host Node; en runtimes Bun o
+  binarios compilados (como `opencode.exe`) usa `ANCLETO_NODE` si está definido o
+  `node`/`node.exe` del `PATH`. El comando evaluado nunca se interpreta en un shell
+  ni se ejecuta.
+- Si el guard bloquea (exit code 1 con payload JSON válido de reglas), lanza un error
+  estructurado con las reglas bloqueantes y el comando evaluado (propiedades `code`,
+  `command`, `rules` y `report`), y bloquea la tool; si sale 0, deja pasar sin cambios.
+- **Fail-open**: si el entry de `ancleto guard` no está disponible, falla el spawn,
+  el exit code no corresponde a un bloqueo estructurado, o la salida es inválida o
+  sin reglas bloqueantes, avisa por `console.warn` y no bloquea.
 - No reimplementa las cinco reglas: toda la evaluación vive en `ancleto guard`
   (0 turnos LLM; la evaluación determinista es sub-milisegundo y el overhead real
   por comando es el arranque del proceso Node).
@@ -39,6 +43,8 @@ drift de contenido.
 Requisitos: el entry JS de `@ancleto/spec` (`src/cli/index.js`) disponible junto al
 plugin (repo), en `node_modules/@ancleto/spec` del proyecto, o indicando
 `ANCLETO_GUARD_BIN` / la opción `bin` (ruta al entry JS, directorio del paquete o bin).
+El runner de Node se resuelve automáticamente (`process.execPath` en Node,
+`ANCLETO_NODE` o `node` del `PATH` en hosts Bun/compilados).
 Si el entry no se encuentra, el plugin falla abierto con aviso y no bloquea. OpenCode
 1.18.29+ (entrypoint compatible V1) o OpenCode 2.x (entrypoint V2 `setup`).
 

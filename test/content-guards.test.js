@@ -719,13 +719,20 @@ describe('content guards - contrato de validaciones declarativo', () => {
 
   it('templates/AGENTS.md acota la invocación de la suite (rutas explícitas, nunca node --test pelado)', () => {
     const t = read('templates', 'AGENTS.md')
-    const block = t.slice(
-      t.indexOf('<!-- LOCKED: validation-commands -->'),
-      t.indexOf('<!-- /LOCKED: validation-commands -->')
-    )
-    assert.match(block, /node --test/)
-    assert.match(block, /rutas explícitas/i)
-    assert.match(block, /sin acotar/i)
+    const guard = (text) => {
+      const block = text.slice(
+        text.indexOf('<!-- LOCKED: validation-commands -->'),
+        text.indexOf('<!-- /LOCKED: validation-commands -->')
+      )
+      assert.match(block, /node --test/)
+      assert.match(block, /rutas explícitas/i)
+      assert.match(block, /sin acotar/i)
+    }
+    assert.doesNotThrow(() => guard(t))
+    assertMutationBreaks(guard, t, [
+      ['rutas explícitas', 'cualquier invocacion'],
+      ['sin acotar', 'sin limites']
+    ])
   })
 
   it('upgrade templates.md condiciona typecheck y la variante Nx a que el proyecto los declare', () => {
@@ -2229,6 +2236,27 @@ describe('contrato del change: ## Decisiones y checkpoint de contrato (CH-02a)',
     assert.match(stops, /failed verification/, 'el stop de @tester responde a verificación fallida')
     assert.match(stops, /@reviewer/, 'conserva el stop por hallazgos críticos del @reviewer')
     assert.match(stops, /GUARANTEE NOT SUSTAINED/, 'el stop de @reviewer cubre GUARANTEE NOT SUSTAINED')
+    const guardStops = (text) => {
+      const sliced = normalize(section(text, '### MANDATORY STOPS'))
+      assert.match(sliced, /\*\*MUST STOP\*\* after `@spec-writer` and wait for explicit approval/)
+      assert.match(sliced, /\*\*MUST STOP\*\* if `@tester` reports failed verification/)
+      assert.match(sliced, /\*\*MUST STOP\*\* if `@reviewer` reports critical issues/)
+      assert.match(sliced, /GUARANTEE NOT SUSTAINED/)
+    }
+    assertMutationBreaks(guardStops, orchestrator, [
+      [
+        '**MUST STOP** after `@spec-writer` and wait for explicit approval of the change contract',
+        'Proceed after `@spec-writer` without approval'
+      ],
+      [
+        '**MUST STOP** if `@tester` reports failed verification',
+        'continue if `@tester` reports failed verification'
+      ],
+      [
+        '**MUST STOP** if `@reviewer` reports critical issues (including a `GUARANTEE NOT SUSTAINED`) and do not advance toward archive while present',
+        'Proceed if `@reviewer` reports critical issues (including a `GUARANTEE NOT SUSTAINED`) and advance'
+      ]
+    ])
 
     const pathA = normalize(section(orchestrator, '### Path A: Spec-Required Changes', '\n### '))
     assert.match(pathA, /🛑 CONTRACT CHECKPOINT/, 'Path A debe declarar el CONTRACT CHECKPOINT')
@@ -3349,6 +3377,117 @@ describe('content guards - orquestador slim con skill consolidada on-demand (con
       [
         'Apply the orchestrator contract unchanged.',
         'Apply the orchestrator contract unchanged. Scope un-directed repository-context reading with the deterministic budget of `ancleto pack --budget`, not a fixed file ceiling.'
+      ]
+    ])
+  })
+})
+
+describe('content guards - envelope estructurado, directiva AGENTS.md y boilerplate de comandos (contract-slim-json-returns)', () => {
+  const ENVELOPE_KEYS = ['stage', 'agent', 'language', 'requirements', 'constraints', 'context', 'environment']
+  const CONTROL_ARTIFACTS = [
+    'task-owned files',
+    'Validation Ledger',
+    'SPEC UPDATE RECOMMENDED',
+    'SEED_ACTION_REQUIRED',
+    'GUARANTEE NOT SUSTAINED'
+  ]
+  const TRANSVERSAL_COMMAND_RULES = [
+    /Work Item grounding/,
+    /E2E test tasks, run them with the `cleto-test` skill/,
+    /For the testing stage, use the `cleto-test` skill/
+  ]
+
+  function guardDelegationEnvelope(text) {
+    assert.match(
+      text,
+      /structured envelope with fixed keys: `stage`, `agent`, `language`, `requirements`, `constraints`, `context`, and `environment`/
+    )
+    for (const key of ENVELOPE_KEYS) assert.ok(text.includes(`\`${key}\``), `falta la clave ${key} del envelope`)
+    assert.match(text, /never a prose summary/)
+    assert.match(text, /file:line/)
+    for (const artifact of CONTROL_ARTIFACTS) assert.ok(text.includes(artifact), `falta el artefacto de control ${artifact}`)
+    assert.match(
+      text,
+      /`environment` carries the rendered `\.ancleto\/machine-env\.md` block only for `bash: true` agents/
+    )
+    assert.match(text, /leave `environment` empty or absent for `bash: false` agents/)
+  }
+
+  function guardAgentsDirective(files) {
+    const directive = /Read `AGENTS\.md`/
+    for (const { rel, text } of files) {
+      const count = text.split(/\r?\n/).filter((line) => directive.test(line)).length
+      if (rel.startsWith('skills/') || rel.startsWith('commands/')) {
+        assert.equal(count, 0, `${rel} no debe repetir la directiva de lectura de AGENTS.md`)
+      } else {
+        assert.ok(count <= 1, `${rel} repite la directiva de lectura de AGENTS.md`)
+      }
+    }
+  }
+
+  function guardCommandBoilerplate(commands) {
+    for (const { name, text } of commands) {
+      const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/)
+      assert.ok(fm, `${name} sin frontmatter`)
+      assert.match(fm[1], /^description:\s*\S/m, `${name} sin description`)
+      if (name === 'cleto-transplant.md') continue
+      assert.match(text, /Invoke the `(?:ancleto|cleto)-[\w-]+` skill/, `${name} sin invocacion directa de skill`)
+      for (const rule of TRANSVERSAL_COMMAND_RULES) {
+        assert.doesNotMatch(text, rule, `${name} repite una regla transversal`)
+      }
+    }
+  }
+
+  it('el orquestador declara el envelope estructurado con claves fijas y artefactos de control', () => {
+    const text = readAgent('orchestrator')
+    assert.doesNotThrow(() => guardDelegationEnvelope(text))
+    assertMutationBreaks(guardDelegationEnvelope, text, [
+      ['`constraints`, ', ''],
+      ['never a prose summary', 'with a prose summary'],
+      ['only for `bash: true` agents', 'for every agent'],
+      ['leave `environment` empty or absent for `bash: false` agents', 'send `environment` to all agents']
+    ])
+  })
+
+  it('la directiva de lectura de AGENTS.md no se repite en skills ni comandos y es una linea por agente', () => {
+    const files = [
+      ...mdFiles(join(ROOT, 'skills')).map((abs) => ({
+        rel: relative(ROOT, abs).replace(/\\/g, '/'),
+        text: readFileSync(abs, 'utf8')
+      })),
+      ...readdirSync(join(ROOT, 'commands'))
+        .filter((n) => n.endsWith('.md'))
+        .map((n) => ({ rel: `commands/${n}`, text: readFileSync(join(ROOT, 'commands', n), 'utf8') })),
+      ...AGENT_NAMES.map((name) => ({ rel: `agents/${name}.md`, text: readAgent(name) }))
+    ]
+    assert.doesNotThrow(() => guardAgentsDirective(files))
+    const skill = files.find((f) => f.rel === 'skills/ancleto-apply/SKILL.md')
+    assert.ok(skill, 'falta skills/ancleto-apply/SKILL.md')
+    assertMutationBreaks((text) => guardAgentsDirective([{ rel: skill.rel, text }]), skill.text, [
+      ['# aspec Apply', 'Read `AGENTS.md` at the repo root for conventions.\n\n# aspec Apply']
+    ])
+    const coder = readAgent('coder')
+    assertMutationBreaks((text) => guardAgentsDirective([{ rel: 'agents/coder.md', text }]), coder, [
+      ['# Coder Agent', '# Coder Agent\n\nRead `AGENTS.md` at the repo root for conventions.']
+    ])
+  })
+
+  it('los comandos se limitan a frontmatter, invocacion de skill y contrato de entrada', () => {
+    const commands = readdirSync(join(ROOT, 'commands'))
+      .filter((n) => n.endsWith('.md'))
+      .map((name) => ({ name, text: readFileSync(join(ROOT, 'commands', name), 'utf8') }))
+    assert.doesNotThrow(() => guardCommandBoilerplate(commands))
+    const apply = commands.find((c) => c.name === 'cleto-apply.md')
+    assert.ok(apply, 'falta commands/cleto-apply.md')
+    assertMutationBreaks((text) => guardCommandBoilerplate([{ name: 'cleto-apply.md', text }]), apply.text, [
+      ['description: Implement tasks from an aspec change (Experimental)', 'summary: Implement tasks from an aspec change (Experimental)'],
+      [
+        'Invoke the `ancleto-apply` skill with the Skill tool and follow it exactly; do not improvise steps.',
+        'Read the skill and proceed.'
+      ],
+      [
+        '**Input**:',
+        'Work Item grounding (when the request references a Work Item) is owned by `@context-resolver`.\n\n**Input**:'
       ]
     ])
   })

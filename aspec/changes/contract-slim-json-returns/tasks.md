@@ -89,7 +89,12 @@ Validaciones declaradas en `PRODUCT.md` → `## Project Commands`: `npm run lint
   `test/eval-baseline.test.js`, `test/affected-set.test.js` y `test/affected-tests.json`.
 - [x] 4.6 Ejecutar el baseline después de editar:
   `node scripts/eval-baseline.mjs --out <temp>\after.json --markdown-out <temp>\after.md`;
-  verificar `orchestrator` en ~18–24 KB (~4,5–6K tokens), Q ≥ 0.90 y ΔQ ≥ 0.
+  verificar el envelope de arranque ≤ ~34.2 KB (~8.0K tokens) (−40 % vs. 57,501 B de `main`
+  `022c5e4`), `orchestrator` en la banda ~18–24 KB, Q ≥ 0.90 y ΔQ ≥ 0.
+  Medición real (`main` `022c5e4` vs. `HEAD` `b15c4c7`): 57,501 B (~13.4K tok) →
+  34,161 B (~8.0K tok), −40 %; `agents/orchestrator.md` 23,838 B → 24,479 B (+2.7 %);
+  Q = 0.90 antes y después, ΔQ = 0. El objetivo ~4,5–6K no se alcanzó; el usuario aprobó la
+  Opción A (aceptar ~8.0K tokens como baseline acordado), sin segunda pasada de recorte.
 
 ## Fase 5 — Validación
 

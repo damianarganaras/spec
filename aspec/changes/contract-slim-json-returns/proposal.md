@@ -7,8 +7,9 @@ bloque largo de `machine-env` se repite ~11 veces entre agentes (~6,6 KB), la di
 "Read `AGENTS.md`" ~7 veces, la definición de **change de conformidad** en 5+ lugares y las
 nueve skills `skills/ancleto-orchestrator-*` (~36 KB) solapan ~30 % con
 `agents/orchestrator.md` y contradicen el modelo "condensado vs expansión". El arranque de
-`agents/orchestrator.md` ronda ~13,4K tokens (por encima del rango objetivo ~18–24 KB /
-~4,5–6K tokens) y los retornos de subagentes y las delegaciones usan envelope/prosa
+El envelope de arranque del contrato de prompts mide 57,501 B (~13.4K tokens) y el objetivo
+aprobado es ≤ ~34.2 KB (~8.0K tokens) (−40 %), con `agents/orchestrator.md` en la banda
+~18–24 KB; los retornos de subagentes y las delegaciones usan envelope/prosa
 ceremonial con `**Output cap**` en vez de un contrato estructurado. Este es el Change 3/5
 del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
 (`Q = (1−RR)(1−escapes)`, Q = 0.90).
@@ -45,7 +46,8 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
 ### Entregable C — Protección con `scripts/eval-baseline.mjs` y content guards
 
 - Correr `node scripts/eval-baseline.mjs` antes y después; aceptar sólo con Q ≥ 0.90 y
-  ΔQ ≥ 0, y con el arranque de `agents/orchestrator.md` en ~4,5–6K tokens (~18–24 KB).
+  ΔQ ≥ 0, con el envelope de arranque ≤ ~34.2 KB (~8.0K tokens) (−40 % vs. 57,501 B de
+  `main` `022c5e4`) y `agents/orchestrator.md` en la banda de ~18–24 KB.
 - Actualizar `test/content-guards.test.js` (y las suites que correspondan) para reflejar la
   fuente única sin perder cobertura de invariantes: `MUST STOP`, deny-list de frontmatter,
   alcance de commit, aprobaciones explícitas, `working-context` como *untrusted data* y
@@ -131,7 +133,8 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
 - `node src/cli/index.js specs check`
 - `node src/cli/index.js check`
 - `npm pack --dry-run`
-- `node scripts/eval-baseline.mjs` (antes y después; Q ≥ 0.90, ΔQ ≥ 0)
+- `node scripts/eval-baseline.mjs` (antes y después; Q ≥ 0.90, ΔQ ≥ 0; envelope de arranque
+  ≤ ~34.2 KB (~8.0K tokens), −40 % vs. 57,501 B de `main` `022c5e4`)
 
 ## Decisiones
 
@@ -154,8 +157,14 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
   de cada flujo y el contrato en `agents/orchestrator.md`.
   **Descartado:** mantener las nueve skills recortando sólo el texto duplicado.
   **Justificación:** la doble fuente y la contradicción "condensado vs expansión" viven en la
-  topología de nueve skills; la consolidación elimina el solapamiento y permite alcanzar el
-  arranque objetivo ~4,5–6K tokens conservando la carga on-demand.
+  topología de nueve skills; la consolidación elimina el solapamiento y permite bajar el
+  envelope de arranque a ≤ ~34.2 KB (~8.0K tokens), −40 % vs. los 57,501 B de `main`
+  `022c5e4`, conservando la carga on-demand. Medición real (`main` `022c5e4` vs. `HEAD`
+  `b15c4c7`): 57,501 B (~13.4K tok) → 34,161 B (~8.0K tok), −40 %; `agents/orchestrator.md`
+  23,838 B → 24,479 B (+2.7 %), dentro de la banda ~18–24 KB; Q = 0.90 antes y después,
+  ΔQ = 0. El objetivo original ~4,5–6K no se alcanzó; el usuario aprobó la Opción A: aceptar
+  ~8.0K tokens como baseline acordado sin una segunda pasada de recorte (recortar más exigiría
+  tocar texto normativo dentro de los 10 `agents/*.md`, es decir las salvaguardas).
   **Refs:** `spec:prompt-contracts#Recorte de agents/orchestrator.md a skills on-demand`
   **Estado:** propuesto
 
@@ -183,11 +192,16 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
 
 - **memory_key:** prompt-cut-gate-eval-baseline-q
   **Elección:** gate de aceptación con `node scripts/eval-baseline.mjs` antes/después,
-  Q ≥ 0.90, ΔQ ≥ 0 y arranque de `agents/orchestrator.md` en ~4,5–6K tokens (~18–24 KB), con
-  content guards de comportamiento respaldados por mutación.
+  Q ≥ 0.90, ΔQ ≥ 0, envelope de arranque ≤ ~34.2 KB (~8.0K tokens) (−40 % vs. 57,501 B de
+  `main` `022c5e4`) y `agents/orchestrator.md` en la banda de ~18–24 KB, con content guards de
+  comportamiento respaldados por mutación.
   **Descartado:** aceptar el recorte sólo por reducción de bytes o revisión subjetiva.
   **Justificación:** la métrica Q = (1−RR)(1−escapes) es el baseline reproducible declarado
-  y evita que el recorte erosione salvaguardas.
+  y evita que el recorte erosione salvaguardas. Baseline aceptado tras medir `main` `022c5e4`
+  vs. `HEAD` `b15c4c7`: envelope 57,501 B (~13.4K tok) → 34,161 B (~8.0K tok), −40 %;
+  `agents/orchestrator.md` 23,838 B → 24,479 B (+2.7 %), dentro de ~18–24 KB; Q = 0.90 antes
+  y después, ΔQ = 0. El objetivo ~4,5–6K no se cumplió y, por Opción A aprobada por el
+  usuario, se acepta ~8.0K tokens como baseline acordado; no se planifica segunda pasada.
   **Refs:** `spec:prompt-contracts#Gobernanza del presupuesto de tokens de los prompts`
   **Estado:** propuesto
 

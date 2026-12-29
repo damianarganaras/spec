@@ -12,8 +12,9 @@ implementación.
   frontmatter, alcance de commit, aprobaciones explícitas, `working-context` como
   *untrusted data*, rutas explícitas de `node --test` y el Validation Ledger.
 - **Medición antes/después**: `node scripts/eval-baseline.mjs` es la superficie de medición
-  (Q = (1−RR)(1−escapes), Q ≥ 0.90, ΔQ ≥ 0) y el arranque de `agents/orchestrator.md` se
-  lleva de ~13,4K tokens (~53 KB) al rango objetivo ~4,5–6K tokens (~18–24 KB).
+  (Q = (1−RR)(1−escapes), Q ≥ 0.90, ΔQ ≥ 0) y el envelope de arranque del contrato de prompts
+  se lleva de 57,501 B (~13.4K tokens) a ≤ ~34.2 KB (~8.0K tokens) (−40 % vs. `main`
+  `022c5e4`), con `agents/orchestrator.md` dentro de la banda ~18–24 KB.
 
 ## Mapa de fuente única
 
@@ -89,8 +90,13 @@ Forma mínima (contrato, no implementación):
 
 - Antes de editar: `node scripts/eval-baseline.mjs --out <temp>/before.json --markdown-out
   <temp>/before.md` (fuera del repo; el script no escribe salvo esas flags).
-- Después de editar: mismo comando a `<temp>/after.*`; se compara `orchestrator` size
-  (objetivo ~18–24 KB ≈ ~4,5–6K tokens) y Q ≥ 0.90 con ΔQ ≥ 0. Si ΔQ < 0 se revierte.
+- Después de editar: mismo comando a `<temp>/after.*`; se compara el envelope de arranque
+  (objetivo ≤ ~34.2 KB ≈ ~8.0K tokens, −40 % vs. 57,501 B de `main` `022c5e4`), `orchestrator`
+  size en la banda ~18–24 KB y Q ≥ 0.90 con ΔQ ≥ 0. Si ΔQ < 0 se revierte. Medición real
+  (`main` `022c5e4` vs. `HEAD` `b15c4c7`): 57,501 B (~13.4K tok) → 34,161 B (~8.0K tok),
+  −40 %; `agents/orchestrator.md` 23,838 B → 24,479 B (+2.7 %); Q = 0.90 antes y después,
+  ΔQ = 0. El objetivo original ~4,5–6K no se alcanzó; Opción A aprobada: aceptar ~8.0K como
+  baseline acordado, sin segunda pasada.
 - `test/content-guards.test.js`: actualizar los bloques que hoy asertan el párrafo largo de
   `machine-env` en cada agente, el `**Output cap**`, la coincidencia literal de la definición
   de conformidad, las nueve skills on-demand y el techo de lecturas en prosa. Cada assert

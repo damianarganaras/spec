@@ -177,13 +177,14 @@ export function evaluateCommitScope(input = {}) {
   const files = Array.isArray(input.files) ? input.files.map(toPosix).filter(Boolean) : []
   const hasAllowed = Array.isArray(input.allowedFiles)
   const findings = []
+  const inferredAction = inferCommandAction(command)
 
-  const isPushCommand = /\bgit\s+push\b/i.test(command)
+  const isPushCommand = inferredAction === 'push'
   if (action === 'push' || isPushCommand) {
     findings.push(finding('block', 'push-blocked', 'git push bloqueado: los agentes no hacen push'))
   }
 
-  const isCommit = action === 'commit' || /\bgit\s+commit\b/i.test(command)
+  const isCommit = action === 'commit' || inferredAction === 'commit'
   if (isCommit) {
     if (!branch) {
       findings.push(finding('block', 'branch-unknown',
@@ -439,9 +440,9 @@ function gitSubcommand(args) {
   return (args[i] || '').toLowerCase()
 }
 
-function isClosingSegment(segment, depth = 0) {
+function classifySegment(segment, depth = 0) {
   const command = segmentCommand(segment)
-  if (!command) return false
+  if (!command) return { closing: false, action: '' }
   const { executable, args } = command
   if (executable === 'sh' || executable === 'bash') {
     for (let i = 0; i < args.length; i++) {
@@ -449,40 +450,55 @@ function isClosingSegment(segment, depth = 0) {
       if (arg === '--') break
       if (/^-[A-Za-z]*c[A-Za-z]*$/.test(arg)) {
         const payload = args[i + 1]
-        if (payload === undefined) return false
-        return commandIsClosing(payload, depth + 1)
+        if (payload === undefined) return { closing: false, action: '' }
+        return classifyCommand(payload, depth + 1)
       }
     }
-    return false
+    return { closing: false, action: '' }
   }
   if (executable === 'ancleto') {
     const sub = (args[0] || '').toLowerCase()
-    if (sub === 'archive') return true
-    return sub === 'state' && (args[1] || '').toLowerCase() === 'transition' && (args[2] || '').toLowerCase() === 'archive'
+    if (sub === 'archive') return { closing: true, action: 'archive' }
+    if (sub === 'state' && (args[1] || '').toLowerCase() === 'transition' && (args[2] || '').toLowerCase() === 'archive') {
+      return { closing: true, action: 'archive' }
+    }
+    return { closing: false, action: '' }
   }
   if (executable === 'npm') {
     const sub = args.find((arg) => !arg.startsWith('-')) || ''
     return sub.toLowerCase() === 'publish'
+      ? { closing: true, action: 'publish' }
+      : { closing: false, action: '' }
   }
   if (executable === 'git') {
-    return gitSubcommand(args) === 'push'
+    const sub = gitSubcommand(args)
+    if (sub === 'push') return { closing: true, action: 'push' }
+    if (sub === 'commit') return { closing: false, action: 'commit' }
+    return { closing: false, action: '' }
   }
-  return false
+  return { closing: false, action: '' }
 }
 
-function commandIsClosing(command, depth = 0) {
-  if (depth > 5) return false
+function classifyCommand(command, depth = 0) {
+  if (depth > 5) return { closing: false, action: '' }
+  let firstAction = ''
   for (const segment of splitCommandSegments(command)) {
-    if (isClosingSegment(segment, depth)) return true
+    const { closing, action } = classifySegment(segment, depth)
+    if (closing) return { closing: true, action: action || firstAction }
+    if (action && !firstAction) firstAction = action
   }
-  return false
+  return { closing: false, action: firstAction }
+}
+
+export function inferCommandAction(command = '') {
+  return classifyCommand(String(command || '')).action
 }
 
 export function isClosingOperation(command = '', action = '') {
   const cmd = String(command || '')
   const act = String(action || '').trim().toLowerCase()
   if (['push', 'publish', 'archive'].includes(act)) return true
-  return commandIsClosing(cmd)
+  return classifyCommand(cmd).closing
 }
 
 // La regla del guard es mas estricta que el gate de `discovery --check --gate`

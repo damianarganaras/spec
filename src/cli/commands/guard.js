@@ -3,7 +3,7 @@ import { join, dirname, relative, resolve, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { flagValue } from '../lib/flags.js'
-import { evaluateGuard } from '../../core/guard.js'
+import { evaluateGuard, inferCommandAction } from '../../core/guard.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const CLI_ENTRY = join(HERE, '..', 'index.js')
@@ -159,9 +159,7 @@ export async function guardCmd(args = []) {
   const cwd = process.cwd()
   const command = flagValue(args, '--command') || ''
   const actionFlag = flagValue(args, '--action')
-  const inferredAction = /\bgit\s+push\b/i.test(command)
-    ? 'push'
-    : /\bgit\s+commit\b/i.test(command) ? 'commit' : ''
+  const inferredAction = inferCommandAction(command)
   const action = actionFlag || inferredAction
   const branch = flagValue(args, '--branch') ?? readBranch(cwd)
   const files = splitCsv(flagValue(args, '--files')) || []

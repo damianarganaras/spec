@@ -68,6 +68,7 @@ export function createConformityChange({ rootDir, ref, slug } = {}) {
   return {
     ok: true,
     slug,
+    state: 'proposed',
     ref: {
       raw: resolved.raw,
       capability: resolved.capability,

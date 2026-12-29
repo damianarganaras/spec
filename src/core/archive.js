@@ -5,6 +5,7 @@ import { specIssues } from './spec-check.js'
 import { isSeedGateBlocking } from './discovery-freshness.js'
 import { readSeedStatus } from './context-pack.js'
 import { readState, finalizeArchivedInDir, isValidChangeSlug } from './state.js'
+import { CitationError, parseSpecCitation, requirementTitles, resolveSpecCitation } from './spec-citations.js'
 
 // Pipeline fail-closed de `ancleto archive <slug> --approve`:
 // merge de specs -> preflight (seed + keywords) -> candidatos de promocion
@@ -26,14 +27,6 @@ const toPosix = (value) => String(value).replace(/\\/g, '/')
 
 function stripAccents(value) {
   return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-}
-
-function requirementTitles(content) {
-  const titles = new Set()
-  const re = /^###\s+Requirement:\s*(.+?)\s*$/gm
-  let match
-  while ((match = re.exec(String(content))) !== null) titles.add(match[1].trim())
-  return titles
 }
 
 function parseDeltaCapabilities(changeDir) {
@@ -170,27 +163,25 @@ export function parseDecisionCandidates(proposalText, capabilitiesMap = {}) {
     if (refTokens.length === 0) refErrors.push('refs faltantes')
     for (const token of refTokens) {
       if (token.startsWith('spec:')) {
-        const body = token.slice(5)
-        const hash = body.indexOf('#')
-        if (hash <= 0 || hash === body.length - 1) {
+        try {
+          const parsed = parseSpecCitation(token)
+          const mapped = capabilitiesMap[parsed.capability]
+          let titles
+          if (mapped instanceof Set) {
+            titles = mapped
+          } else if (typeof mapped === 'string') {
+            titles = requirementTitles(mapped)
+          } else if (capabilitiesMap.__rootDir) {
+            const specPath = join(capabilitiesMap.__rootDir, 'aspec', 'specs', parsed.capability, 'spec.md')
+            titles = existsSync(specPath) ? requirementTitles(readFileSync(specPath, 'utf8')) : new Set()
+          } else {
+            titles = new Set()
+          }
+          if (!titles.has(parsed.requirement)) refErrors.push(`ref no resoluble: ${token}`)
+        } catch (error) {
+          if (!(error instanceof CitationError)) throw error
           refErrors.push(`ref no resoluble: ${token}`)
-          continue
         }
-        const capability = body.slice(0, hash).trim()
-        const requirement = body.slice(hash + 1).trim()
-        const mapped = capabilitiesMap[capability]
-        let titles
-        if (mapped instanceof Set) {
-          titles = mapped
-        } else if (typeof mapped === 'string') {
-          titles = requirementTitles(mapped)
-        } else if (capabilitiesMap.__rootDir) {
-          const specPath = join(capabilitiesMap.__rootDir, 'aspec', 'specs', capability, 'spec.md')
-          titles = existsSync(specPath) ? requirementTitles(readFileSync(specPath, 'utf8')) : new Set()
-        } else {
-          titles = new Set()
-        }
-        if (!titles.has(requirement)) refErrors.push(`ref no resoluble: ${token}`)
       } else if (token.startsWith('path:')) {
         const rawPath = token.slice(5).trim().replace(/:\d+(?::\d+)?$/, '')
         const normalized = toPosix(rawPath)
@@ -346,23 +337,21 @@ export function archiveChange({
           mergeErrors.push({ capability: null, requirement: citation, reason: `cita no resoluble: ${citation}` })
           continue
         }
-        const body = citation.slice(5)
-        const hash = body.indexOf('#')
-        if (hash <= 0 || hash === body.length - 1) {
-          mergeErrors.push({ capability: null, requirement: body, reason: `cita no resoluble: ${citation}` })
+        let resolved
+        try {
+          resolved = resolveSpecCitation({ rootDir, ref: citation })
+        } catch (error) {
+          if (!(error instanceof CitationError)) throw error
+          mergeErrors.push({
+            capability: error.capability,
+            requirement: error.requirement ?? citation,
+            reason: `cita no resoluble: ${citation}`
+          })
           continue
         }
-        const capability = body.slice(0, hash).trim()
-        const requirement = body.slice(hash + 1).trim()
-        const specPath = join(rootDir, 'aspec', 'specs', capability, 'spec.md')
-        const content = existsSync(specPath) ? readFileSync(specPath, 'utf8') : ''
-        const titles = requirementTitles(content)
-        if (!titles.has(requirement)) {
-          mergeErrors.push({ capability, requirement, reason: `cita no resoluble: ${citation}` })
-          continue
-        }
-        if (!citedSpecs.some((item) => item.capability === capability)) {
-          citedSpecs.push({ capability, target: toPosix(relative(rootDir, specPath)), content })
+        if (!citedSpecs.some((item) => item.capability === resolved.capability)) {
+          const content = readFileSync(resolved.specPath, 'utf8')
+          citedSpecs.push({ capability: resolved.capability, target: toPosix(relative(rootDir, resolved.specPath)), content })
         }
       }
     }

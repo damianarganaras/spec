@@ -16,6 +16,8 @@ permission:
     'ancleto pack*': allow
     'ancleto state*': allow
     'ancleto verify*': allow
+    'ancleto conformity*': allow
+    'ancleto risk*': allow
     '*az *': deny
     '*git push*': deny
 ---

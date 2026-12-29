@@ -21,7 +21,7 @@ Use `triage-clarifier` when classification is unclear, and keep `agents/orchestr
 - `direct-implementation`: small bug fix with clear expected behavior, minor maintenance, behavior-preserving refactor, copy/content fix, typo/rename/cleanup, minor visual adjustment without a new UX flow.
 - `clarification-needed`: pre-state only; ask one focused question, and warn that persistent ambiguity escalates to `spec-required`.
 
-Risk outranks size: a small change to behavior, business rules, or high-stakes logic prefers `spec-required`.
+Risk outranks size: a small change to behavior, business rules, or high-stakes logic prefers `spec-required`. For direct candidates, `ancleto risk --json` makes the routing deterministic: `fast-lane` follows Path B, `spec-required` or a git failure follows Path A.
 
 ## Intake
 
@@ -35,7 +35,8 @@ Risk outranks size: a small change to behavior, business rules, or high-stakes l
 
 `agents/orchestrator.md` Workflow orders the eight stages; this is the expansion of the closure gates:
 
-- After `@spec-writer`, record a Work Item id as `Related Work Item: #{id}` in `proposal.md` so later Active Change Checks match without re-fetching. A conformity change carries only the resolving `spec:<capability>#<requirement>` citation and `tasks.md` when continuity is needed; it creates no `specs/` delta and the archive reports `sin delta`.
+- After `@spec-writer`, record a Work Item id as `Related Work Item: #{id}` in `proposal.md` so later Active Change Checks match without re-fetching. A conformity change carries only the resolving `spec:<capability>#<requirement>` citation and `tasks.md` when continuity is needed; it creates no `specs/` delta and the archive reports `sin delta`. For such a change, `ancleto conformity --ref ... --slug ...` generates the skeleton in-process, `@spec-writer` may be skipped, and a closed failure means correcting the citation or adding a delta.
+- After `approve-contract`, `ancleto state next --json` exposes `parallelActions`: launch `@coder` (`src/**`), `@tester` (`test/**`) and the read-only seed check (`docs/technical-discovery/**`) concurrently without waiting for one branch to return, keep ownership disjoint, serialize any scope overlap, and dispatch `@reviewer` incrementally on each frozen checkpoint over `affected-set`.
 - The contract checkpoint authorizes implementation only. The checkpoint's named file set bounds the `@coder` commit; no named set means commit nothing and ask for it.
 - `@tester` returns the union of task-owned files, the deterministic `affected-set`, and a closed Validation Ledger; a format failure in a task-owned file is failed verification and must not be fixed silently.
 - Finalization order: sync the delta when iteration changed behavior or scope; run the seed-freshness check through `@technical-discovery` (approval-only regeneration); `@documenter` phase A (merge) may run in parallel with `@memory-keeper` Automatic Record only when a real candidate exists; run the approved-`Decisiones` Promotion pass after phase A and before the move; `@documenter` phase B moves only after a successful promotion; `@coder` commits the named archived paths sequentially.
@@ -46,6 +47,7 @@ Risk outranks size: a small change to behavior, business rules, or high-stakes l
 `agents/orchestrator.md` Workflow owns the confirmation stop and the validation/review sequence; this is the expansion:
 
 - Delegate `@coder` only after the user replies explicitly to the direct-path offer; silence, delay, or lack of objection is not confirmation.
+- Routing collapses to `ancleto pack` + `npm run lint` + commit when `ancleto risk --json` returns `recommendedPath: 'fast-lane'` (docs/typo allowlist, low risk); a `spec-required` verdict or git failure escalates to Path A reporting the signal.
 - `@reviewer` runs when the direct change modifies user-visible behavior or documented content; for internal changes without observable behavior impact independent review stays optional. The reviewer remains the only agent that judges whether a source-of-truth spec needs updating.
 - On `SPEC UPDATE RECOMMENDED`, stop and ask; after explicit approval, delegate `@documenter` in `Standalone Source-of-Truth Update` mode. Highlight any resulting spec documentation in the final summary, naming the file.
 - Memory closure stays at most one call with a real candidate; otherwise finish without storing.

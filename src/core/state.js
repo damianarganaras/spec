@@ -105,11 +105,32 @@ export function writeStateInDir({ dir, change, doc }) {
   return { schemaVersion: doc.schemaVersion ?? 1, change, state: doc.state, events: doc.events }
 }
 
+function parallelAction(id, agent, action, scope, readOnly) {
+  return { id, agent, action, scope: [...scope], event: null, readOnly }
+}
+
+export function parallelActionsFor(state) {
+  if (state === 'contracted') {
+    return [
+      parallelAction('coder-implementation', 'coder', 'implement', ['src/**'], false),
+      parallelAction('tester-tests', 'tester', 'write-tests', ['test/**'], false),
+      parallelAction('seed-check', 'technical-discovery', 'seed-check', ['docs/technical-discovery/**'], true)
+    ]
+  }
+  if (state === 'implementing') {
+    return [
+      ...parallelActionsFor('contracted'),
+      parallelAction('reviewer-checkpoint', 'reviewer', 'review-checkpoint', ['affected-set'], true)
+    ]
+  }
+  return []
+}
+
 export function nextAction({ change, state }) {
   if (!STATES.includes(state)) {
     throw stateError(`estado desconocido: "${state}"`, 'STATE_UNKNOWN')
   }
-  const base = { change, state, next: null, pendingGates: [] }
+  const base = { change, state, next: null, pendingGates: [], parallelActions: parallelActionsFor(state) }
   if (state === 'proposed') {
     return {
       ...base,

@@ -33,6 +33,8 @@ import { packCmd, PACK_USAGE } from './commands/pack.js'
 import { stateCmd, STATE_USAGE } from './commands/state.js'
 import { verifyCmd, VERIFY_USAGE } from './commands/verify.js'
 import { archiveCmd, ARCHIVE_USAGE } from './commands/archive.js'
+import { conformityCmd, CONFORMITY_USAGE } from './commands/conformity.js'
+import { riskCmd, RISK_USAGE } from './commands/risk.js'
 import { discovery } from './commands/discovery.js'
 import { showBanner, selectOption, selectMultiple, stopBanner } from './ui.js'
 import { TIERS, TIER_CHAINS, declaredModelIds, resolveTierModels, loadModelCatalog, modelIdsFromCatalog, gratisModel, isKnownGratisModel, freeTierOnPrimary } from '../core/tier-models.js'
@@ -96,6 +98,10 @@ Uso:
   ancleto verify --ledger [--change <slug>] [--json]
                                    Compila el Validation Ledger (PRODUCT.md Project Commands,
                                    affected-set y test-selection)
+  ancleto conformity --ref 'spec:<capability>#<requirement>' --slug <slug> [--json]
+                                   Genera proposal minima + .state.json si la cita resuelve
+  ancleto risk [--files <csv>] [--base <ref>] [--json]
+                                   Clasifica riesgo determinista de rutas cambiadas (fast-lane)
   ancleto archive <slug> [--approve] [--allow-stale] [--json]
                                    Merge de specs, preflight, candidatos de promocion y move a
                                    aspec/changes/archive/YYYY-MM-DD-<slug>/
@@ -4575,6 +4581,8 @@ const SUBCOMMAND_HELP = {
   state: STATE_USAGE,
   verify: VERIFY_USAGE,
   archive: ARCHIVE_USAGE,
+  conformity: CONFORMITY_USAGE,
+  risk: RISK_USAGE,
   import: `ancleto import <bundle> [--repair]    Restaura el bundle regenerando el MCP local
 ancleto import --repair               Repara in place la config MCP rota`,
   export: 'ancleto export [--tar <file>]         Empaqueta lo portable del proyecto (bundle + manifest.json sin rutas)',
@@ -4631,6 +4639,12 @@ if (helpText) {
     break
   case 'archive':
     await archiveCmd(rest)
+    break
+  case 'conformity':
+    await conformityCmd(rest)
+    break
+  case 'risk':
+    await riskCmd(rest)
     break
   case 'judge':
     await judgeCommand(rest)

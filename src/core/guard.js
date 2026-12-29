@@ -379,30 +379,110 @@ function splitCommandSegments(command) {
 
 const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env'])
 
-function gitSubcommand(segment) {
-  const tokens = segment.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || []
+function tokenizeCommandSegment(segment) {
+  const text = String(segment || '')
+  const tokens = []
+  let current = ''
+  let quote = null
+  let hasToken = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quote) {
+      if (c === '\\' && quote !== "'" && i + 1 < text.length) {
+        current += text[++i]
+      } else if (c === quote) {
+        quote = null
+      } else {
+        current += c
+      }
+      continue
+    }
+    if (c === '"' || c === "'") {
+      quote = c
+      hasToken = true
+      continue
+    }
+    if (/\s/.test(c)) {
+      if (hasToken || current) {
+        tokens.push(current)
+        current = ''
+        hasToken = false
+      }
+      continue
+    }
+    if (c === '\\' && i + 1 < text.length) {
+      current += text[++i]
+      hasToken = true
+      continue
+    }
+    current += c
+    hasToken = true
+  }
+  if (hasToken || current) tokens.push(current)
+  return tokens
+}
+
+function segmentCommand(segment) {
+  const tokens = tokenizeCommandSegment(segment)
   let i = 0
   while (i < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i])) i++
-  if (!/^git$/i.test(tokens[i] || '')) return ''
-  i++
-  while (i < tokens.length && tokens[i].startsWith('-')) {
-    i += GIT_VALUE_OPTIONS.has(tokens[i]) ? 2 : 1
+  if (i >= tokens.length) return null
+  const executable = tokens[i].split(/[\\/]/).pop().toLowerCase()
+  return { executable, args: tokens.slice(i + 1) }
+}
+
+function gitSubcommand(args) {
+  let i = 0
+  while (i < args.length && args[i].startsWith('-')) {
+    i += GIT_VALUE_OPTIONS.has(args[i]) ? 2 : 1
   }
-  return (tokens[i] || '').toLowerCase()
+  return (args[i] || '').toLowerCase()
+}
+
+function isClosingSegment(segment, depth = 0) {
+  const command = segmentCommand(segment)
+  if (!command) return false
+  const { executable, args } = command
+  if (executable === 'sh' || executable === 'bash') {
+    for (let i = 0; i < args.length; i++) {
+      const arg = args[i]
+      if (arg === '--') break
+      if (/^-[A-Za-z]*c[A-Za-z]*$/.test(arg)) {
+        const payload = args[i + 1]
+        if (payload === undefined) return false
+        return commandIsClosing(payload, depth + 1)
+      }
+    }
+    return false
+  }
+  if (executable === 'ancleto') {
+    const sub = (args[0] || '').toLowerCase()
+    if (sub === 'archive') return true
+    return sub === 'state' && (args[1] || '').toLowerCase() === 'transition' && (args[2] || '').toLowerCase() === 'archive'
+  }
+  if (executable === 'npm') {
+    const sub = args.find((arg) => !arg.startsWith('-')) || ''
+    return sub.toLowerCase() === 'publish'
+  }
+  if (executable === 'git') {
+    return gitSubcommand(args) === 'push'
+  }
+  return false
+}
+
+function commandIsClosing(command, depth = 0) {
+  if (depth > 5) return false
+  for (const segment of splitCommandSegments(command)) {
+    if (isClosingSegment(segment, depth)) return true
+  }
+  return false
 }
 
 export function isClosingOperation(command = '', action = '') {
   const cmd = String(command || '')
   const act = String(action || '').trim().toLowerCase()
   if (['push', 'publish', 'archive'].includes(act)) return true
-  for (const segment of splitCommandSegments(cmd)) {
-    if (['commit', 'tag'].includes(gitSubcommand(segment))) continue
-    if (/\bgit\s+push\b/i.test(segment)) return true
-    if (/\bnpm\s+publish\b/i.test(segment)) return true
-    if (/\bancleto\s+archive\b/i.test(segment)) return true
-    if (/\bancleto\s+state\s+transition\s+archive\b/i.test(segment)) return true
-  }
-  return false
+  return commandIsClosing(cmd)
 }
 
 // La regla del guard es mas estricta que el gate de `discovery --check --gate`

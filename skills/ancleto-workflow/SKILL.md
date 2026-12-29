@@ -20,7 +20,7 @@ explore → new/propose/ff → continue* → update? → apply → verify → ar
              onboard      bulk-archive (batches)
 ```
 
-`*` continue runs once per missing artifact until the set is complete. `specs/` is not a missing artifact for a **change de conformidad** as defined in `agents/orchestrator.md` → `## Triage Rules`: skip it and create no delta. A functional change without a delta is distinct and must create one; citation resolution is verified with `ancleto specs check` and the archive's fail-closed preflight.
+`*` continue runs once per missing artifact until the set is complete. `specs/` is not a missing artifact for a **change de conformidad** as defined in `agents/orchestrator.md` → `## Triage Rules`: skip it and create no delta. A functional change without a delta is distinct and must create one; citation resolution is verified with `ancleto specs check` and the archive's fail-closed preflight. A resolving conformity citation can also be scaffolded deterministically with `ancleto conformity` only, without `@spec-writer`; the orchestrator contract owns that fast-lane and the `ancleto risk` scorer.
 `?` update runs only when a definition changes (a main spec, the scope, or a design decision).
 
 ## Routing Rules

@@ -168,10 +168,11 @@ function spawnProbe(candidate, platform) {
       const comspec = process.env.ComSpec || 'cmd.exe'
       return spawnSync(comspec, ['/d', '/s', '/c', comspecCommand(candidate)], {
         ...options,
-        windowsVerbatimArguments: true
+        windowsVerbatimArguments: true,
+        windowsHide: true
       })
     }
-    return spawnSync(candidate, TOOL_PROBE_ARGS, options)
+    return spawnSync(candidate, TOOL_PROBE_ARGS, { ...options, windowsHide: true })
   } catch (error) {
     return { error, status: null, stdout: '', stderr: '' }
   }

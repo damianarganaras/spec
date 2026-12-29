@@ -18,6 +18,7 @@ permission:
     'ancleto archive*': allow
     'ancleto conformity*': allow
     'ancleto risk*': allow
+    'ancleto telemetry*': allow
     '*az *': deny
     '*git push*': deny
 ---

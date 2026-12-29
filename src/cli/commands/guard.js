@@ -127,7 +127,8 @@ function collectArtifacts(cwd, changeName) {
 function readSeed(cwd) {
   const res = spawnSync(process.execPath, [CLI_ENTRY, 'discovery', '--check'], {
     cwd,
-    encoding: 'utf8'
+    encoding: 'utf8',
+    windowsHide: true
   })
   if (res.error || typeof res.status !== 'number') {
     return { state: 'UNVERIFIED', impact: 'none' }

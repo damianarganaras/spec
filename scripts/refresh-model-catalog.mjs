@@ -61,7 +61,8 @@ function runOpencode(args) {
     encoding: 'utf8',
     timeout: 120000,
     shell: process.platform === 'win32',
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true
   })
   const stdout = String(result.stdout || '')
   const stderr = String(result.stderr || '')

@@ -116,7 +116,8 @@ export function evaluateCommand({
     result = spawn(nodeRunner, [cliEntry, 'guard', '--json', '--command', String(command)], {
       cwd,
       encoding: 'utf8',
-      shell: false
+      shell: false,
+      windowsHide: true
     })
   } catch (error) {
     return { blocked: false, status: null, unavailable: true, error: String(error?.message || error) }
@@ -246,6 +247,7 @@ export function stateNext({
       cwd,
       encoding: 'utf8',
       shell: false,
+      windowsHide: true,
       timeout: 5000
     })
   } catch (error) {

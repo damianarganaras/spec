@@ -35,10 +35,12 @@ import { verifyCmd, VERIFY_USAGE } from './commands/verify.js'
 import { archiveCmd, ARCHIVE_USAGE } from './commands/archive.js'
 import { conformityCmd, CONFORMITY_USAGE } from './commands/conformity.js'
 import { riskCmd, RISK_USAGE } from './commands/risk.js'
+import { telemetryCmd, TELEMETRY_USAGE } from './commands/telemetry.js'
 import { discovery } from './commands/discovery.js'
 import { showBanner, selectOption, selectMultiple, stopBanner } from './ui.js'
 import { TIERS, TIER_CHAINS, declaredModelIds, resolveTierModels, loadModelCatalog, modelIdsFromCatalog, gratisModel, isKnownGratisModel, freeTierOnPrimary } from '../core/tier-models.js'
 import { catalogAgeDays, isCatalogStale, missingModelIdsInCatalog, validateCatalogSnapshot } from '../core/model-catalog.js'
+import { resolveOpencodeDbPath } from '../core/telemetry.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..', '..')
@@ -116,6 +118,9 @@ Uso:
   ancleto stats failures [--all] [--limit N] [--since YYYY-MM-DD] [--session <id>]
                          [--class <env|check|tool|unknown,...>] [--tool <t,...>] [--json]
                                    Fallos de tool parts de opencode clasificados en env/check/tool/unknown
+  ancleto telemetry [--since <N>d] [--db <path>] [--prune-days <N>] [--json]
+                                   Metricas agregadas por proyecto/change sobre una copia temporal
+                                   read-only de la base de opencode; mina .ancleto/memory.db y prepara CASD
   ancleto projects [list] [--json] Lista los proyectos que usan ancleto (version, tier, origen, ruta)
   ancleto projects scan <raiz> [--dry-run] [--json]
                                    Descubre y registra proyectos ancleto bajo una raiz
@@ -548,7 +553,7 @@ async function projectsUpdate(reg, { asJson, all }) {
   console.log('')
   for (const r of targets) {
     process.stdout.write(`  ${c.cyan('→')} ${r.path} ... `)
-    const res = spawnSync(process.execPath, [selfCli, 'update'], { cwd: r.path, encoding: 'utf8', env: process.env })
+    const res = spawnSync(process.execPath, [selfCli, 'update'], { cwd: r.path, encoding: 'utf8', env: process.env, windowsHide: true })
     const okRun = res.status === 0
     const out = `${res.stdout || ''}${res.stderr || ''}`.trim()
     console.log(okRun ? c.green('ok') : c.red('fallo'))
@@ -608,7 +613,7 @@ function binName(base) {
 
 function resolveBin(name, fallbacks = []) {
   const probe = process.platform === 'win32' ? 'where' : 'which'
-  const r = spawnSync(probe, [name], { encoding: 'utf8' })
+  const r = spawnSync(probe, [name], { encoding: 'utf8', windowsHide: true })
   if (r.status === 0 && r.stdout) {
     for (const line of r.stdout.split(/\r?\n/)) {
       const candidate = line.trim()
@@ -804,7 +809,8 @@ function installPlaywrightBrowser(browser) {
   const r = spawnSync('npx', ['-y', 'playwright', 'install', b], {
     encoding: 'utf8',
     shell: process.platform === 'win32',
-    timeout: 600000
+    timeout: 600000,
+    windowsHide: true
   })
   if (r.status === 0) {
     console.log(`ancleto: navegador de Playwright instalado (${b})`)
@@ -3148,7 +3154,7 @@ async function affectedCommand(args) {
 }
 
 function opencodeDbPath() {
-  return process.env.ANCLETO_OPENCODE_DB || join(homedir(), '.local', 'share', 'opencode', 'opencode.db')
+  return resolveOpencodeDbPath()
 }
 
 function fmtTokens(n) {
@@ -4088,7 +4094,7 @@ async function exportCmd(args) {
   }
   await writeFile(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
   if (tarFile) {
-    const r = spawnSync('tar', ['czf', tarFile, '-C', outDir, '.'], { encoding: 'utf8' })
+    const r = spawnSync('tar', ['czf', tarFile, '-C', outDir, '.'], { encoding: 'utf8', windowsHide: true })
     if (r.status !== 0) {
       console.error(`ancleto: no se pudo crear el tarball (${(r.stderr || '').trim() || 'tar no disponible'})`)
       process.exit(1)
@@ -4126,7 +4132,7 @@ async function importCmd(args) {
     let bundleDir = resolved
     if (/\.tgz$|\.tar\.gz$/.test(resolved)) {
       bundleDir = await mkdtemp(join(tmpdir(), 'ancleto-import-'))
-      const r = spawnSync('tar', ['xzf', resolved, '-C', bundleDir], { encoding: 'utf8' })
+      const r = spawnSync('tar', ['xzf', resolved, '-C', bundleDir], { encoding: 'utf8', windowsHide: true })
       if (r.status !== 0) {
         console.error('ancleto: no se pudo extraer el bundle')
         process.exit(1)
@@ -4583,6 +4589,7 @@ const SUBCOMMAND_HELP = {
   archive: ARCHIVE_USAGE,
   conformity: CONFORMITY_USAGE,
   risk: RISK_USAGE,
+  telemetry: TELEMETRY_USAGE,
   import: `ancleto import <bundle> [--repair]    Restaura el bundle regenerando el MCP local
 ancleto import --repair               Repara in place la config MCP rota`,
   export: 'ancleto export [--tar <file>]         Empaqueta lo portable del proyecto (bundle + manifest.json sin rutas)',
@@ -4654,6 +4661,9 @@ if (helpText) {
     break
   case 'affected':
     await affectedCommand(rest)
+    break
+  case 'telemetry':
+    await telemetryCmd(rest)
     break
   case 'stats':
     await statsCommand(rest)

@@ -146,32 +146,32 @@ Fuera de alcance (prohibido tocar): `aspec/changes/ancleto-vscode-extension/**`,
   **Descartado:** editar automáticamente el `opencode.json` de cada proyecto durante `install`/`upgrade` o mantener el opt-in manual.
   **Justificación:** evita mutar la config del usuario, es idempotente con el modelo de assets por host y permite a `check` detectar ausencia/drift; `plugins/` se publica en el paquete para proyectos nuevos.
   **Refs:** `spec:opencode-guard-plugin#Plugin de guard OpenCode always-on cableado por install/upgrade/check`, `spec:opencode-guard-plugin#Delegación en ancleto guard sin mutar prompts ni tools`
-  **Estado:** propuesto
+  **Estado:** aprobado (aprobado por Damián, autorización ejecución end-to-end Plan 10x)
 
 - **memory_key:** context-pack-secciones-fijas-deterministas
   **Elección:** un único comando `ancleto pack` con 8 secciones en orden fijo (`STATE`, `SPECS`, `MEMORY`, `ENV`, `DIFF`, `FILES`, `CHECKS`, `SEED`), salida sin timestamps ni rutas absolutas y listas ordenadas de forma determinista.
   **Descartado:** varios comandos por dominio o resúmenes generados por LLM dentro del pack.
   **Justificación:** una sola llamada reduce round-trips, y la estabilidad byte-a-byte habilita KV-cache y tests de igualdad exacta.
   **Refs:** `spec:context-pack#Compilador de contexto determinista en una invocación`, `spec:context-pack#Estabilidad byte a byte y compatibilidad con KV-cache`
-  **Estado:** propuesto
+  **Estado:** aprobado (aprobado por Damián, autorización ejecución end-to-end Plan 10x)
 
 - **memory_key:** context-pack-presupuesto-truncamiento-explicito
   **Elección:** `--budget` en tokens con la estimación determinista `CHARS_PER_TOKEN` existente; al exceder, `truncated: true` y `omitted` explícito con secciones/ítems, reintentable con `--scope`.
   **Descartado:** truncar en silencio o exceder el presupuesto para “no perder contexto”.
   **Justificación:** el presupuesto es observable y auditable, sin tokenizer externo ni dependencias nuevas.
   **Refs:** `spec:context-pack#Presupuesto determinista con truncamiento explícito y fallback --scope`
-  **Estado:** propuesto
+  **Estado:** aprobado (aprobado por Damián, autorización ejecución end-to-end Plan 10x)
 
 - **memory_key:** context-pack-reutiliza-modulos-core
   **Elección:** componer el pack reutilizando `affected-set`, `discovery-freshness`, `memory/engine`, `machine-env`, `test-selection` y `parseProjectCommands` de `guard.js`.
   **Descartado:** implementar parsers/probes nuevos o un motor de contexto paralelo.
   **Justificación:** mantiene una sola fuente de verdad para cada cálculo y preserva 0 dependencias de runtime.
   **Refs:** `spec:context-pack#Reutilización de módulos core y cero dependencias runtime`
-  **Estado:** propuesto
+  **Estado:** aprobado (aprobado por Damián, autorización ejecución end-to-end Plan 10x)
 
 - **memory_key:** context-pack-allowlist-bash-last-match-wins
   **Elección:** agregar `'ancleto pack*': allow` en `agents/technical-discovery.md`, `coder.md`, `tester.md`, `documenter.md` y `technical-seed-writer.md`, siempre antes de las reglas de deny existentes.
   **Descartado:** abrir `'*': allow` en `technical-discovery` o dejar `pack` sin allowlist.
   **Justificación:** respeta el modelo last-match-wins de OpenCode y preserva las denegaciones de `git push`, reset, rebase, etc.
   **Refs:** `spec:context-pack#Allowlist de ancleto pack en agentes habilitados`, `spec:guard#Regla de commit acotado, no-push y ramas protegidas`
-  **Estado:** propuesto
+  **Estado:** aprobado (aprobado por Damián, autorización ejecución end-to-end Plan 10x)

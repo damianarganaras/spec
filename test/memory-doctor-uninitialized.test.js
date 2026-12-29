@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { memoryDoctor } from '../src/core/memory/doctor.js'
+import { runEnv } from './support/cli.js'
 import { createMemoryEngine } from '../src/core/memory/engine.js'
 
 // memory-gap-declaration — `memory doctor` sobre una base sin esquema.
@@ -38,7 +39,7 @@ function withRepo(fn) {
 }
 
 function runCli(cwd, args) {
-  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8' })
+  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8', env: runEnv() })
 }
 
 // Orden observable de los checks en stdout, sin depender del glifo de estado.

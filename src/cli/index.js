@@ -14,6 +14,7 @@ import { materializeMachineEnv, checkMachineEnvTracked } from '../core/machine-e
 import { serveMemoryMcp } from '../core/memory/mcp-server.js'
 import { escapeRe } from '../core/discovery-glob.js'
 import { computeAffectedSet } from '../core/affected-set.js'
+import { shouldAutoRegisterProject } from '../core/projects-registry.js'
 import { planTestSelection } from '../core/test-selection.js'
 import { mergeSpecText, createCanonicalSpecText } from '../core/specs-merge.js'
 import { specIssues } from '../core/spec-check.js'
@@ -282,7 +283,8 @@ async function hasLocalAgents(baseDir, rc, agent) {
   return false
 }
 
-async function registerProject(projectDir, { agent, tier } = {}) {
+async function registerProject(projectDir, { agent, tier, explicit = false } = {}) {
+  if (!shouldAutoRegisterProject(projectDir, { explicit })) return
   const abs = resolve(projectDir)
   const rc = await readAncletorc(abs)
   const tierFile = join(abs, '.opencode', '.ancleto-tier')
@@ -419,7 +421,7 @@ async function projectsScan(root, { asJson, dryRun }) {
       continue
     }
     added.push(dir)
-    if (!dryRun) await registerProject(dir)
+    if (!dryRun) await registerProject(dir, { explicit: true })
   }
   if (asJson) {
     console.log(JSON.stringify({ ok: true, root: resolve(root), found: found.length, added: added.map((p) => p.replace(/\\/g, '/')), known: known.map((p) => p.replace(/\\/g, '/')), dryRun: !!dryRun }, null, 2))

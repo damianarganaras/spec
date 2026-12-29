@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { runEnv } from './support/cli.js'
 import {
   mkdtempSync,
   mkdirSync,
@@ -53,7 +54,7 @@ function writeManifest(dir, manifest) {
 }
 
 function env(extra = {}) {
-  const next = { ...process.env, ...extra }
+  const next = runEnv(extra)
   // Un `node --test` anidado no debe heredar el contexto interno del runner padre.
   delete next.NODE_TEST_CONTEXT
   return next

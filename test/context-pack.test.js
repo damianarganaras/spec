@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SECTIONS, SECTION_PRIORITY, compileContextPack, readSeedStatus } from '../src/core/context-pack.js'
+import { runEnv } from './support/cli.js'
 
 function withTree(fn, files = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ancleto-pack-'))
@@ -269,7 +270,7 @@ describe('context-pack — compilador determinista', () => {
   it('readSeedStatus coincide con discovery --check en el mismo fixture', () => {
     const cli = fileURLToPath(new URL('../src/cli/index.js', import.meta.url))
     const check = (dir) => {
-      const res = spawnSync(process.execPath, [cli, 'discovery', '--check'], { cwd: dir, encoding: 'utf8' })
+      const res = spawnSync(process.execPath, [cli, 'discovery', '--check'], { cwd: dir, encoding: 'utf8', env: runEnv() })
       const parsed = JSON.parse(res.stdout)
       return { state: parsed.state, impact: parsed.impact }
     }

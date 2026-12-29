@@ -9,6 +9,7 @@
         "test/cli-check-mirrors.test.js",
         "test/cli-discovery.test.js",
         "test/cli-memory.test.js",
+        "test/cli-projects-registry.test.js",
         "test/cli-state.test.js",
         "test/cli-verify.test.js",
         "test/cli-archive.test.js",
@@ -222,6 +223,11 @@
       "trigger": ["src/core/tier-routing.js", "src/cli/commands/risk.js", "src/cli/commands/state.js"],
       "tests": ["test/tier-routing.test.js", "test/cli-risk.test.js", "test/cli-state.test.js"],
       "reason": "tier-routing covers the pure risk+step matrix and the additive routing field exposed by risk and state next"
+    },
+    {
+      "trigger": ["src/core/projects-registry.js", "src/cli/index.js", "test/support/cli.js"],
+      "tests": ["test/projects-registry.test.js", "test/cli-projects-registry.test.js", "test/cli.test.js", "test/mcp.test.js", "test/host-matrix.test.js", "test/guard-plugin.test.js"],
+      "reason": "projects-registry guards tmpdir auto-registration and the CLI test helper isolates ANCLETO_PROJECTS_FILE across spawned suites"
     },
     {
       "trigger": ["plugins/**", "src/**", "scripts/**", "test/support/**"],

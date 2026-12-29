@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createMemoryEngine } from '../src/core/memory/engine.js'
 import { openDatabase } from '../src/core/memory/database.js'
+import { runEnv } from './support/cli.js'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const CLI = join(TEST_DIR, '..', 'src', 'cli', 'index.js')
@@ -32,7 +33,7 @@ async function withDir(fn) {
 }
 
 function mcpClient(cwd) {
-  const child = spawn(process.execPath, [CLI, 'mcp'], { cwd, stdio: ['pipe', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, [CLI, 'mcp'], { cwd, env: runEnv(), stdio: ['pipe', 'pipe', 'pipe'] })
   let buffer = ''
   const pending = new Map()
   child.stdout.on('data', (chunk) => {
@@ -63,7 +64,7 @@ function mcpClient(cwd) {
 }
 
 function runCli(args, cwd) {
-  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env: { ...process.env, ANCLETO_MUSE_SPARK: '0' } })
+  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env: runEnv({ ANCLETO_MUSE_SPARK: '0' }) })
 }
 
 // Deadline para la precondicion de los tests: el -wal tiene que tener frames

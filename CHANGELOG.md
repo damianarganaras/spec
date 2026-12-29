@@ -2,6 +2,19 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.51.1] - 2026-12-29
+
+### Fixed
+- **Registro de proyectos**: el auto-registro omite rutas bajo `os.tmpdir()` (ruta canónica, contención por segmento y case-insensitive en Windows), salvo `ANCLETO_PROJECTS_FILE` explícito o `ancleto projects scan` explícito; `src/core/projects-registry.js` nuevo y consumido por `registerProject`/`projectsScan` en `src/cli/index.js`.
+- **Aislamiento de tests CLI**: `test/support/cli.js` inyecta por defecto un `ANCLETO_PROJECTS_FILE` temporal aislado por invocación (incluye valores `''`/whitespace como override real) y los call sites que invocaban la CLI con `spawn`/`spawnSync`/`execFileSync` fueron migrados al helper o al mismo aislamiento.
+
+### Tests
+- Suites nuevas: `test/projects-registry.test.js` (unit del helper) y `test/cli-projects-registry.test.js` (CLI: `init`/`install` en tmpdir no crean ni modifican el registro real, override explícito sí registra, `projects scan` explícito registra y `--dry-run` no, proyecto fuera de tmpdir sigue auto-registrándose, registro preexistente conserva bytes y `mtime`). `npm test`: 1897 tests, 0 fail, 5 skipped preexistentes.
+
+### Notas
+- Change cerrado: `isolate-projects-registry-tmpdir` archivado en `aspec/changes/archive/2026-12-29-isolate-projects-registry-tmpdir/`; delta sincronizado en `aspec/specs/cli-diagnostics/spec.md` (2 requirements nuevos).
+- Release PATCH 0.51.1 preparada en rama `fix/isolate-projects-registry-tmpdir` (commits `ef0e71c` + `a98e9c0`); push, PR, tag y publicación pendientes de Damián.
+
 ## [0.51.0] - 2026-12-29
 
 ### Added

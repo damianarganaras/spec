@@ -11,6 +11,7 @@ import { createMemoryEngine, createReadonlyMemoryEngine, defaultMemoryDbPath, re
 import { memoryDoctor } from '../src/core/memory/doctor.js'
 import { memoryTools, createMemoryToolkit } from '../src/core/memory/tools.js'
 import { resolveMemoryProjectRoot } from '../src/core/memory/working-context.js'
+import { runEnv } from './support/cli.js'
 
 const dir = mkdtempSync(join(tmpdir(), 'ancleto-memory-'))
 const dbPath = join(dir, '.ancleto', 'memory.db')
@@ -2572,7 +2573,7 @@ function withCliFixture(fn) {
 }
 
 function runCli(cwd, args) {
-  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8' })
+  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8', env: runEnv() })
 }
 
 function sha(file) {

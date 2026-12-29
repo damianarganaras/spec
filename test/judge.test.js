@@ -25,6 +25,7 @@ import {
   resolveJudgeConfig,
   resolveJudgeTimeoutMs
 } from '../src/core/judge.js'
+import { runEnv } from './support/cli.js'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(TEST_DIR, '..')
@@ -101,7 +102,7 @@ function scenario(dir, { rc, tool = false } = {}) {
 }
 
 function runCli(args, dir, env = {}) {
-  const merged = { ...process.env, ...env }
+  const merged = runEnv(env)
   // Un `node --test` anidado no debe heredar el contexto interno del runner padre.
   delete merged.NODE_TEST_CONTEXT
   return spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8', env: merged })

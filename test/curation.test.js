@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { createMemoryEngine, createReadonlyMemoryEngine, inspectRefs, resolveNodeRefs } from '../src/core/memory/engine.js'
 import { resolveMemoryProjectRoot } from '../src/core/memory/working-context.js'
 import { curateMemory } from '../src/core/memory/curation.js'
+import { runEnv } from './support/cli.js'
 
 // CH-09 — curaduria read-only.
 // Misma fixture que `test/memory-fixtures.test.js`: repo temporal con `.ancletorc`
@@ -52,7 +53,7 @@ function createFixture(seed = []) {
 }
 
 function runCli(cwd, args) {
-  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8' })
+  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8', env: runEnv() })
 }
 
 function curate(dbPath) {

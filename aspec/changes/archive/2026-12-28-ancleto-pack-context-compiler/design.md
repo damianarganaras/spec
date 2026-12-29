@@ -196,7 +196,7 @@ reportan como `reason: "scope"` y no se renderizan.
 - `README.md`, `README.es.md`: documentar `ancleto pack` (flags, secciones en orden, `--budget`,
   semántica de `truncated`/`omitted`, `--scope`), y actualizar el plugin OpenCode a always-on + opt-out
   con la medición de overhead del hook en `plugins/opencode/README.md`.
-- Release `0.46.0`: `package.json` (`version`, `files` con `plugins`), `package-lock.json` (sólo
+- Release `0.47.0`: `package.json` (`version`, `files` con `plugins`), `package-lock.json` (sólo
   `version` raíz y `packages[""].version`), `CHANGELOG.md`, mirrors `.opencode/**` regenerados por
   `ancleto upgrade` / verificados por `ancleto check`.
 

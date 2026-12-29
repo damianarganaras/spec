@@ -51,7 +51,7 @@
 - [x] 6.1 Ejecutar `npm run lint` y corregir hallazgos.
 - [x] 6.2 Ejecutar suite completa `npm test` y confirmar verde.
 - [x] 6.3 Ejecutar `node src/cli/index.js check` y verificar que no hay drift de mirrors/config.
-- [x] 6.4 Preparar release `0.46.0`: actualizar `package.json` (`version`, `files` con `plugins`), `package-lock.json` (sólo los dos campos raíz de versión), `CHANGELOG.md`, regenerar/sincronizar mirrors con `ancleto upgrade` y revalidar `ancleto check`.
+- [x] 6.4 Preparar release `0.47.0`: actualizar `package.json` (`version`, `files` con `plugins`), `package-lock.json` (sólo los dos campos raíz de versión), `CHANGELOG.md`, regenerar/sincronizar mirrors con `ancleto upgrade` y revalidar `ancleto check`.
 - [x] 6.5 Ejecutar `npm pack --dry-run` y verificar que `plugins/` está incluido en el paquete publicado.
 - [x] 6.6 Archivar el change: merge de los deltas a `aspec/specs/` (vía sync/archive determinístico), mover a `aspec/changes/archive/{YYYY-MM-DD}-ancleto-pack-context-compiler/` y verificar frescura del seed en read-only sin regenerarlo.
 - [x] 6.7 Actualizar `aspec/backlog.md` con lo hecho, descartado y pendientes (push/publish si el deny-list los bloquea).

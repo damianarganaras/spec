@@ -4,7 +4,7 @@
 
 `@ancleto/spec` (CLI aliases: `ancleto`, `aspec`) is a lightweight orchestrator for AI-assisted software development under **SDD (Spec-Driven Development)**. It lives inside your coding host — OpenCode first-class, plus Claude, VS Code, Cursor, Roo, Antigravity, Copilot and Command Code — and installs the agents, skills, commands and templates needed to work with specs, persistent project memory and deterministic guardrails.
 
-Current release: **0.46.0** (Node.js >= 24).
+Current release: **0.47.0** (Node.js >= 24).
 
 ## Quick start (2 minutes)
 
@@ -26,7 +26,7 @@ When the host is selected with `--agent`, the CLI resolves the `layout nativo a 
 
 After updating the CLI, run `ancleto upgrade` inside each project to refresh templates, skills and host mirrors without overwriting your customizations.
 
-## What the 0.46.0 release gives you
+## What the 0.47.0 release gives you
 
 - **SDD flow with a lightweight orchestrator and 9 on-demand skills** (`ancleto-orchestrator-*`) in OpenCode. The orchestrator loads only the skill a step needs, keeping the prompt small and predictable.
 - **Persistent memory engine (SQLite + FTS5)** in `.ancleto/memory.db`, with local rules and decisions, `searchMemory` / `recordRule` / `recordDecision` MCP tools, and a compact `.ancleto/working-context.md`.

@@ -63,11 +63,11 @@ Comando único:
   last-match-wins y las denegaciones de ramas protegidas/no-push; en `technical-discovery`, agregar
   denys posteriores para metacaracteres/encadenamiento de shell que impidan `ancleto pack ... && git push`.
 
-### Entregable C — Verificación, archive y preparación de release `0.46.0`
+### Entregable C — Verificación, archive y preparación de release `0.47.0`
 
 - Tests afectados + suite completa en verde, lint limpio, `ancleto check` sin drift de mirrors.
 - Archive del change con merge determinístico de los deltas a `aspec/specs/`.
-- Preparación de release minor `0.46.0`: `package.json`, `package-lock.json` (sólo los dos campos
+- Preparación de release minor `0.47.0`: `package.json`, `package-lock.json` (sólo los dos campos
   raíz de versión), `CHANGELOG.md`, mirrors/CLI sincronizados. Push/publish quedan listos y
   commiteados; si el deny-list los bloquea, se deja documentado.
 

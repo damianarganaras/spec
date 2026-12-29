@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { createMemoryEngine } from '../src/core/memory/engine.js'
 import { openDatabase } from '../src/core/memory/database.js'
 import { snapshotDatabase } from '../src/core/memory/snapshot.js'
+import { runEnv } from './support/cli.js'
 
 // Reingenieria memoria-first / PR-1 — cobertura de escenarios del delta
 // `specs/memory-ops/spec.md` que no tenian test dedicado:
@@ -50,7 +51,7 @@ function walFrameCount(dbPath) {
 }
 
 function runCli(cwd, args) {
-  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8' })
+  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8', env: runEnv() })
 }
 
 describe('contrato PR-1 — escenarios sin test dedicado', () => {

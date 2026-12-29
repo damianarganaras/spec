@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { createMemoryEngine } from '../src/core/memory/engine.js'
 import { inspectMemoryStatus } from '../src/core/memory/status.js'
+import { runEnv } from './support/cli.js'
 
 // memory-gap-declaration — superficie read-only y advisory `memory status`.
 // Toda fixture vive en tmpdir: nunca se lee ni se escribe `.ancleto/memory.db`
@@ -42,7 +43,7 @@ function withRepo(fn) {
 }
 
 function runCli(cwd, args) {
-  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8' })
+  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8', env: runEnv() })
 }
 
 function writeProposal(dir, name, body) {

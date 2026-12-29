@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { computeAffectedSet } from '../src/core/affected-set.js'
+import { runEnv } from './support/cli.js'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const CLI = join(TEST_DIR, '..', 'src', 'cli', 'index.js')
@@ -24,7 +25,7 @@ function withDir(fn) {
 }
 
 function run(args, cwd) {
-  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' })
+  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env: runEnv() })
 }
 
 function recursiveListing(dir) {

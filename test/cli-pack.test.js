@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { runEnv } from './support/cli.js'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(TEST_DIR, '..')
 const CLI = join(ROOT, 'src', 'cli', 'index.js')
 
 function run(args, cwd) {
-  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' })
+  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env: runEnv() })
 }
 
 function withTree(fn, files = {}) {

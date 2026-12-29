@@ -7,6 +7,7 @@ import { join, dirname, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { adaptFrontmatter, parseFrontmatter } from '../src/core/adapters/frontmatter.js'
 import { TIERS, tierModels } from '../src/core/tier-models.js'
+import { runEnv } from './support/cli.js'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO = join(TEST_DIR, '..')
@@ -81,7 +82,7 @@ const ASSET_CATEGORIES = ['skills', 'agents', 'commands']
 const HOST_NAMES = Object.keys(HOSTS)
 
 function run(args, cwd, env) {
-  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env: { ...process.env, ...env } })
+  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env: runEnv(env) })
 }
 
 function withRoot(fn) {

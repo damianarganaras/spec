@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { runEnv } from './support/cli.js'
 import { DatabaseSync } from 'node:sqlite'
 import { createMemoryEngine, createReadonlyMemoryEngine } from '../src/core/memory/engine.js'
 
@@ -69,7 +70,7 @@ function seedResolvableRepo(fx) {
 }
 
 function runCli(cwd, args) {
-  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8' })
+  return spawnSync(process.execPath, [CLI_PATH, ...args], { cwd, encoding: 'utf8', env: runEnv() })
 }
 
 // Salida JSON del subcomando. `code` es el exit real; `json` el objeto parseado.

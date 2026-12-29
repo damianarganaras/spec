@@ -9,11 +9,51 @@ const ROOT = join(TEST_DIR, '..')
 export const CLI = join(ROOT, 'src', 'cli', 'index.js')
 export const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 
+// Registro temporal aislado por proceso de test, fuera de cualquier `cwd`.
+let isolatedProjectsFile = null
+function defaultProjectsFile() {
+  if (!isolatedProjectsFile) {
+    const dir = mkdtempSync(join(tmpdir(), 'ancleto-test-registry-'))
+    isolatedProjectsFile = join(dir, 'projects.json')
+    process.once('exit', () => {
+      try {
+        rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+      } catch {
+        // best effort
+      }
+    })
+  }
+  return isolatedProjectsFile
+}
+
+// Compone el entorno de un proceso hijo de la CLI:
+// - por defecto inyecta `ANCLETO_PROJECTS_FILE` temporal aislado (ignora el del runner)
+// - un `ANCLETO_PROJECTS_FILE` explícito del test prevalece
+// - `null`/`undefined` explícitos lo eliminan para simular ausencia
+export function runEnv(env = {}, base = process.env) {
+  const next = {}
+  for (const [k, v] of Object.entries(base || {})) {
+    if (k.toUpperCase() === 'ANCLETO_PROJECTS_FILE') continue
+    next[k] = v
+  }
+  for (const [k, v] of Object.entries(env || {})) {
+    if (k.toUpperCase() === 'ANCLETO_PROJECTS_FILE') continue
+    next[k] = v
+  }
+  const explicitKey = Object.keys(env || {}).find((k) => k.toUpperCase() === 'ANCLETO_PROJECTS_FILE')
+  if (explicitKey === undefined) {
+    next.ANCLETO_PROJECTS_FILE = defaultProjectsFile()
+  } else if (env[explicitKey] !== null && env[explicitKey] !== undefined) {
+    next[explicitKey] = env[explicitKey]
+  }
+  return next
+}
+
 export function run(args, cwd, env = {}) {
   return spawnSync(process.execPath, [CLI, ...args], {
     cwd,
     encoding: 'utf8',
-    env: { ...process.env, ...env },
+    env: runEnv(env),
     windowsHide: true
   })
 }

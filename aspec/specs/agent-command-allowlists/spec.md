@@ -10,9 +10,10 @@ TBD
 
 Los agentes con `bash: true` que usan los comandos del control plane determinista SHALL recibir
 allowlists acotadas por rol en su frontmatter de `agents/`: `@coder` y `@tester` SHALL permitir
-`ancleto state*` y `ancleto verify*`; `@documenter` SHALL permitir `ancleto state*` y
-`ancleto archive*`. `@technical-discovery` SHALL permanecer endurecido y recibir únicamente lectura
-`ancleto state` y `ancleto state next*`, sin `state transition`, `verify*` ni `archive*`,
+`ancleto state*`, `ancleto verify*`, `ancleto conformity*` y `ancleto risk*`; `@documenter` SHALL
+permitir `ancleto state*`, `ancleto archive*`, `ancleto conformity*` y `ancleto risk*`.
+`@technical-discovery` SHALL permanecer endurecido y recibir únicamente lectura `ancleto state` y
+`ancleto state next*`, sin `state transition`, `verify*`, `archive*`, `conformity*` ni `risk*`,
 conservando su deny `'*'` inicial y sus deny posteriores de metacaracteres/encadenamiento. Todos los
 agentes con bash SHALL conservar sus deny-lists de `push`, `npm publish`, ramas protegidas y
 comandos destructivos en orden last-match-wins. Los agentes sin bash NO SHALL recibir allowlists y
@@ -21,14 +22,14 @@ los mirrors `.opencode/agents/` SHALL sincronizarse por `ancleto upgrade`, nunca
 #### Scenario: Agentes habilitados reciben sus comandos por rol
 
 - **WHEN** se revisa el frontmatter de `agents/coder.md`, `agents/tester.md` y `agents/documenter.md`
-- **THEN** `@coder` y `@tester` permiten `ancleto state*` y `ancleto verify*`
-- **AND** `@documenter` permite `ancleto state*` y `ancleto archive*`
+- **THEN** `@coder` y `@tester` permiten `ancleto state*`, `ancleto verify*`, `ancleto conformity*` y `ancleto risk*`
+- **AND** `@documenter` permite `ancleto state*`, `ancleto archive*`, `ancleto conformity*` y `ancleto risk*`
 
 #### Scenario: `@technical-discovery` permanece endurecido
 
 - **WHEN** se evalúa la allowlist de `@technical-discovery`
 - **THEN** sólo permite lectura `ancleto state` y `ancleto state next*` además de sus allowlists previas
-- **AND** rechaza `ancleto state transition*`, `ancleto verify*`, `ancleto archive*` y comandos con metacaracteres o encadenamiento
+- **AND** rechaza `ancleto state transition*`, `ancleto verify*`, `ancleto archive*`, `ancleto conformity*`, `ancleto risk*` y comandos con metacaracteres o encadenamiento
 
 #### Scenario: Deny-lists de push y publish se conservan
 

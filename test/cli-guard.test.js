@@ -166,6 +166,46 @@ describe('CLI guard — contrato JSON y exit codes', () => {
     })
   })
 
+  it('un comando de otro ejecutable con texto archive/push/publish no infiere cierre ni bloquea el gate de seed', () => {
+    withDir((dir) => {
+      for (const command of [
+        "orca orchestration send --body 'no ejecutar ancleto archive todavia'",
+        "orca orchestration send --body 'git push'",
+        "orca orchestration send --body 'npm publish'",
+        'echo "npm publish"',
+        'echo "git push"',
+        'echo ancleto archive demo',
+        "orca orchestration send --body 'git.exe push'",
+        "orca orchestration send --body 'npm.cmd publish'",
+        "orca orchestration send --body 'ancleto.cmd archive slug'"
+      ]) {
+        const r = run(['guard', '--json', '--branch', 'feat/demo', '--command', command], dir)
+        assert.equal(r.status, 0, `${command}\n${r.stdout}\n${r.stderr}`)
+        const report = JSON.parse(r.stdout)
+        assert.equal(report.rules.find((x) => x.rule === 'seed-freshness').status, 'pass', command)
+      }
+      // Controles positivos: comandos reales de cierre siguen inferidos y bloqueando.
+      for (const command of [
+        'ancleto archive demo',
+        'ancleto.cmd archive demo',
+        'git push origin feat/demo',
+        'git.exe push origin feat/demo',
+        'GIT.EXE push origin feat/demo',
+        'npm publish',
+        'npm.cmd publish'
+      ]) {
+        const real = run(['guard', '--json', '--branch', 'feat/demo', '--command', command], dir)
+        assert.notEqual(real.status, 0, `${command}\n${real.stdout}`)
+        const realReport = JSON.parse(real.stdout)
+        assert.equal(realReport.rules.find((x) => x.rule === 'seed-freshness').status, 'block', command)
+      }
+      // git commit sigue siendo desarrollo: no bloquea el gate de seed por cierre.
+      const commit = run(['guard', '--json', '--branch', 'feat/demo', '--command', 'git commit -m demo'], dir)
+      assert.equal(commit.status, 0, commit.stdout)
+      assert.equal(JSON.parse(commit.stdout).rules.find((x) => x.rule === 'seed-freshness').status, 'pass')
+    })
+  })
+
   it('reporte legible sin --json muestra estado por regla', () => {
     withDir((dir) => {
       seedFixture(dir)

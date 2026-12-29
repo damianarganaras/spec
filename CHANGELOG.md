@@ -2,6 +2,27 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.50.0] - 2026-12-29
+
+### Added
+- **Paralelismo DAG en el control plane**: `ancleto state next --json` expone `parallelActions` aditivo (orden canónico) con `@coder` sobre `src/**` ∥ `@tester` sobre `test/**` ∥ seed check read-only sobre `docs/technical-discovery/**`, y `@reviewer` incremental por checkpoint sobre `affected-set` en `implementing`; los contratos de orquestador y playbook documentan la ejecución paralela con propiedad disjunta.
+- **Fast-lane determinista de conformidad (`ancleto conformity`)**: comando determinista `--ref 'spec:<capability>#<requirement>' --slug <slug> [--json]` que valida la cita con un resolvedor compartido fail-closed (`src/core/spec-citations.js`, reutilizado por `ancleto archive`) y genera `proposal.md` + `.state.json` atómicamente en estado `proposed`.
+- **Scorer determinista de riesgo (`ancleto risk`)**: comando read-only `--files <csv> | --base <ref> --json` con señales estables `low`/`medium`/`high`; docs/typo permitidos colapsan Path B a `ancleto pack` + `npm run lint` + commit y el riesgo `medium`/`high` escala automáticamente a Path A.
+
+### Changed
+- **Clasificación de operación de cierre por ejecutable real**: `isClosingOperation`/`inferCommandAction` en `src/core/guard.js` analizan segmentos quote-aware y el ejecutable real (`ancleto`, `npm`, `git`, con sufijos Windows normalizados), ignorando argumentos de otros ejecutables (`orca`, `echo`, etc.) y mensajes de `git commit`/`git tag`; `ancleto guard` infiere la acción con el mismo clasificador.
+- **Allowlists de comandos**: `@coder`, `@tester` y `@documenter` habilitan `ancleto conformity*` y `ancleto risk*` antes de las deny-lists; `@technical-discovery` permanece endurecido.
+
+### Fixed
+- **`ancleto guard`**: `ancleto risk` sin `--files` incluye archivos untracked (`git ls-files --others --exclude-standard --full-name`) en el conjunto de rutas cambiadas fail-closed; escritura de conformidad reclama el directorio del change de forma atómica sin borrar directorios ajenos.
+
+### Tests
+- Suites nuevas/actualizadas: `test/state.test.js`, `test/cli-state.test.js`, `test/guard.test.js`, `test/cli-guard.test.js`, `test/conformity.test.js`, `test/cli-conformity.test.js`, `test/risk-scorer.test.js`, `test/cli-risk.test.js`, `test/archive.test.js`, `test/content-guards.test.js` y `test/affected-tests.json`.
+
+### Notas
+- Change archivado: `aspec/changes/archive/2026-12-29-dag-parallelism-fast-lane/`; deltas sincronizados en `aspec/specs/**`.
+- Release MINOR 0.50.0 preparada en rama `feat/dag-parallelism-fast-lane`; push, PR, tag y publicación pendientes de Damián. Seed técnico `STALE`/`impact: material` archivado con `--allow-stale`, sin regenerar.
+
 ## [0.49.0] - 2026-12-29
 
 ### Added

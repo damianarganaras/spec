@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "change": "dag-parallelism-fast-lane",
+  "state": "archived",
+  "events": [
+    {
+      "event": "archive",
+      "from": "proposed",
+      "to": "archived",
+      "approved": true
+    }
+  ]
+}

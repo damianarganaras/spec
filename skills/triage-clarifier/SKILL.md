@@ -60,7 +60,7 @@ Classify without asking whenever possible:
 
 ## Conformity change
 
-See `agents/orchestrator.md` → `## Triage Rules` for the single definition and routing of a **change de conformidad**; do not restate it here. Citation resolution is verified with `ancleto specs check` and the archive's fail-closed preflight.
+See `agents/orchestrator.md` → `## Triage Rules` for the single definition and routing of a **change de conformidad**; do not restate it here. Citation resolution is verified with `ancleto specs check` and the archive's fail-closed preflight. A resolving citation can be scaffolded with `ancleto conformity` (without `@spec-writer`) and archives as `sin delta`; direct candidates use `ancleto risk --json`, and `medium`/`high` risk or a git failure escalates to `spec-required`.
 
 ## Single-question policy
 

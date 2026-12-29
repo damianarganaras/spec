@@ -12,6 +12,7 @@ import {
   evaluateArtifacts,
   evaluateSeedFreshness,
   evaluateGuard,
+  inferCommandAction,
   isClosingOperation
 } from '../src/core/guard.js'
 import { isSeedGateBlocking } from '../src/core/discovery-freshness.js'
@@ -370,6 +371,166 @@ describe('guard core — regla 5: frescura del seed', () => {
       assert.equal(blocked.status, 'block', command)
       assert.ok(blocked.findings.some((f) => f.level === 'block'), command)
     }
+  })
+
+  it('clasifica por ejecutable real: argumentos de otros comandos no son cierre', () => {
+    const nonClosing = [
+      "orca orchestration send --body 'no ejecutar ancleto archive todavia'",
+      "orca orchestration send --body 'git push'",
+      "orca orchestration send --body 'npm publish'",
+      'echo "npm publish"',
+      'echo ancleto archive demo',
+      'echo "git push"',
+      "node -e \"console.log('ancleto archive')\"",
+      'git commit -m "ancleto archive"',
+      'git tag -m "npm publish" v1',
+      'git status --short',
+      'npm test',
+      "orca orchestration send --body 'ancleto archive' && git status",
+      'git commit -m x && git status',
+      "orca orchestration send --body 'git.exe push'",
+      "orca orchestration send --body 'npm.cmd publish'",
+      "orca orchestration send --body 'ancleto.cmd archive slug'",
+      'echo "git.exe push"',
+      'node -e "npm.cmd publish"'
+    ]
+    for (const command of nonClosing) {
+      assert.equal(isClosingOperation(command), false, command)
+      const dev = evaluateSeedFreshness({ state: 'STALE', impact: 'material', command })
+      assert.equal(dev.status, 'pass', command)
+      assert.ok(dev.findings.some((f) => f.level === 'info'), command)
+    }
+
+    const closing = [
+      'git push',
+      'git push origin feat',
+      'git -C sub push origin feat',
+      'FOO=bar git push',
+      'npm publish',
+      'npm publish --access public',
+      'npm --silent publish',
+      'ancleto archive slug',
+      'ancleto state transition archive --change x',
+      'sh -c "git push"',
+      'bash -c "npm publish"',
+      "sh -c 'ancleto archive slug'",
+      'git commit -m x && git push',
+      'git.exe push',
+      'GIT.EXE push origin feat',
+      'git.cmd push',
+      'git.bat push',
+      'npm.cmd publish',
+      'NPM.CMD publish --access public',
+      'ancleto.cmd archive slug',
+      'ANCLEto.CMD archive slug',
+      'sh -c "git.exe push"'
+    ]
+    for (const command of closing) {
+      assert.equal(isClosingOperation(command), true, command)
+      const blocked = evaluateSeedFreshness({ state: 'MISSING', impact: 'none', command })
+      assert.equal(blocked.status, 'block', command)
+      assert.ok(blocked.findings.some((f) => f.level === 'block'), command)
+    }
+  })
+
+  it('un comando orca con texto archive no bloquea el gate de seed STALE/MISSING', () => {
+    const command = "orca orchestration send --body 'no ejecutar ancleto archive todavia'"
+    for (const seed of [
+      { state: 'STALE', impact: 'material' },
+      { state: 'MISSING', impact: 'none' }
+    ]) {
+      const result = evaluateSeedFreshness({ ...seed, command })
+      assert.equal(result.status, 'pass', JSON.stringify(seed))
+    }
+  })
+
+  it('inferCommandAction comparte la clasificacion por ejecutable real', () => {
+    const nonInferred = [
+      "orca orchestration send --body 'git push'",
+      "orca orchestration send --body 'ancleto archive demo'",
+      "orca orchestration send --body 'npm publish'",
+      'echo "git push"',
+      'echo "npm publish"',
+      'echo "ancleto archive demo"',
+      'node -e "git push"',
+      'ancleto state next',
+      'ancleto state transition approve-contract --approve',
+      'npm test',
+      'git status --short',
+      'git tag -m "npm publish" v1',
+      "orca orchestration send --body 'ancleto archive' && git status",
+      '',
+      "orca orchestration send --body 'git.exe push'",
+      "orca orchestration send --body 'npm.cmd publish'",
+      "orca orchestration send --body 'ancleto.cmd archive slug'",
+      'echo "git.exe push"',
+      'node -e "npm.cmd publish"'
+    ]
+    for (const command of nonInferred) {
+      assert.equal(inferCommandAction(command), '', command)
+    }
+
+    const inferred = [
+      ['git push', 'push'],
+      ['git push origin feat', 'push'],
+      ['git -C sub push origin feat', 'push'],
+      ['FOO=bar git push', 'push'],
+      ['sh -c "git push"', 'push'],
+      ['git commit -m x', 'commit'],
+      ['git commit -m "ancleto archive"', 'commit'],
+      ['git commit -m x && git push', 'push'],
+      ['git commit -m x && git status', 'commit'],
+      ['bash -c "git commit -m x"', 'commit'],
+      ['npm publish', 'publish'],
+      ['npm publish --access public', 'publish'],
+      ['npm --silent publish', 'publish'],
+      ['bash -c "npm publish"', 'publish'],
+      ['ancleto archive slug', 'archive'],
+      ['ancleto state transition archive --change x', 'archive'],
+      ["sh -c 'ancleto archive slug'", 'archive'],
+      ['git.exe push', 'push'],
+      ['GIT.EXE push origin feat', 'push'],
+      ['git.cmd push', 'push'],
+      ['git.bat push', 'push'],
+      ['npm.cmd publish', 'publish'],
+      ['NPM.CMD publish --access public', 'publish'],
+      ['ancleto.cmd archive slug', 'archive'],
+      ['ANCLEto.CMD archive slug', 'archive'],
+      ['sh -c "git.exe push"', 'push']
+    ]
+    for (const [command, expected] of inferred) {
+      assert.equal(inferCommandAction(command), expected, command)
+    }
+  })
+
+  it('evaluateCommitScope usa inferCommandAction: texto de orca no bloquea push', () => {
+    const orca = evaluateCommitScope({
+      command: "orca orchestration send --body 'git push'",
+      branch: 'feat/demo',
+      files: []
+    })
+    assert.equal(orca.findings.some((f) => f.code === 'push-blocked'), false)
+
+    const realPush = evaluateCommitScope({
+      command: 'git push origin feat',
+      branch: 'feat/demo',
+      files: []
+    })
+    assert.ok(realPush.findings.some((f) => f.code === 'push-blocked'))
+
+    const realCommit = evaluateCommitScope({
+      command: 'git commit -m x',
+      branch: 'main',
+      files: []
+    })
+    assert.ok(realCommit.findings.some((f) => f.code === 'protected-branch'))
+
+    const orcaCommitText = evaluateCommitScope({
+      command: "orca orchestration send --body 'git commit -m x'",
+      branch: 'main',
+      files: []
+    })
+    assert.equal(orcaCommitText.findings.some((f) => f.code === 'protected-branch'), false)
   })
 
   it('predicado compartido del gate de discovery conserva su contrato', () => {

@@ -109,26 +109,26 @@ Validaciones declaradas en `PRODUCT.md` → `## Project Commands`: `npm run lint
 
 ## Fase 6 — Archive y promoción de decisiones
 
-- [ ] 6.1 Revisar la frescura del seed (esperado `STALE` por cambios en prompts/skills) y
+- [x] 6.1 Revisar la frescura del seed (esperado `STALE` por cambios en prompts/skills) y
   registrar el estado; no regenerar el seed en este change.
-- [ ] 6.2 Marcar `Estado: aprobado` en los bloques de `proposal.md` → `## Decisiones`
+- [x] 6.2 Marcar `Estado: aprobado` en los bloques de `proposal.md` → `## Decisiones`
   aprobados y ejecutar `node src/cli/index.js archive contract-slim-json-returns --approve --allow-stale`
   (merge de delta vía `ancleto specs merge`, promoción de decisiones y move a
   `aspec/changes/archive/*-contract-slim-json-returns/`).
-- [ ] 6.3 Verificar que no se tocaron `JEV/**`, `ancleto-vscode-extension/**` ni el change
+- [x] 6.3 Verificar que no se tocaron `JEV/**`, `ancleto-vscode-extension/**` ni el change
   activo `aspec/changes/ancleto-vscode-extension/**`, y que
   `node src/cli/index.js specs check` y `node src/cli/index.js check` siguen verdes.
 
 ## Fase 7 — Release prep `0.49.0`
 
-- [ ] 7.1 `package.json` → `version` a `0.49.0`; `package-lock.json` → `version` y
+- [x] 7.1 `package.json` → `version` a `0.49.0`; `package-lock.json` → `version` y
   `packages[""].version` (sólo esos dos campos raíz) a `0.49.0`.
-- [ ] 7.2 `CHANGELOG.md`: agregar `## [0.49.0] - 2026-12-29` con Changed/Added/Tests.
-- [ ] 7.3 Sincronizar mirrors y assets con `node src/cli/index.js upgrade` (sin `--tier`) y
+- [x] 7.2 `CHANGELOG.md`: agregar `## [0.49.0] - 2026-12-29` con Changed/Added/Tests.
+- [x] 7.3 Sincronizar mirrors y assets con `node src/cli/index.js upgrade` (sin `--tier`) y
   verificar con `node src/cli/index.js check` sin drift; confirmar `.opencode/agents/**`,
   `.opencode/skills/**`, `.opencode/commands/**` y `.ancletorc` actualizados por `upgrade`.
-- [ ] 7.4 Revalidar tras release prep: `npm run lint`, `npm test`,
+- [x] 7.4 Revalidar tras release prep: `npm run lint`, `npm test`,
   `node src/cli/index.js specs check`, `node src/cli/index.js check`,
   `npm pack --dry-run`, `node scripts/eval-baseline.mjs`.
-- [ ] 7.5 Commitear todo en `feat/contract-dedup-slim-json-returns` con Conventional Commits;
+- [x] 7.5 Commitear todo en `feat/contract-dedup-slim-json-returns` con Conventional Commits;
   NO ejecutar `git push` ni `npm publish`.

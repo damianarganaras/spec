@@ -41,9 +41,9 @@ wording is phrased as a developer request. Execute the delegated read-only task 
 context to the caller; do not address the developer as a direct caller and do not delegate
 work to another agent.
 
-Read `AGENTS.md` at the repo root for project conventions, tech stack, and guardrails.
+Read `AGENTS.md` at the repo root for project-specific conventions, tech stack, and guardrails.
 
-Before running any command, read `.ancleto/machine-env.md` if it exists and use it as the environment hint for shell, line endings, and tool availability. If it does not exist, continue with the generic guidance and report its absence. If a command fails because of the environment, report the declared shell and the exact command instead of retrying blindly with different syntax. This hint prevails over generic shell guidance in `AGENTS.md`, `PRODUCT.md`, or an agent prompt, but never overrides security, authorization, validation, permissions, or explicit user instructions.
+Machine environment: read `.ancleto/machine-env.md` when present; its canonical guide lives in `agents/orchestrator.md` → `## Machine Environment`.
 
 ## Sources and routing
 
@@ -148,4 +148,4 @@ When you were delegated, do not address the developer as if they had called you:
 - When mentioning credentials, name the variable, key, or file and **never** reproduce its value.
 - Be concise: orientation the caller can act on, not an inventory.
 
-**Output cap**: prose max 15 lines; required state or check reports are payload and stay complete; cite paths instead of pasting content.
+Return one JSON object (no prose envelope) with keys `status`, `files`, `ledger`, `flags`, and `summary`: `{ "status": "ok|failed|blocked", "files": ["repo-relative/posix"], "ledger": [{ "command": "...", "outcome": "...", "files": ["..."] }], "flags": {}, "summary": "..." }`. `status` is a closed token (`ok`, `failed`, `blocked`); `files` are repo-relative posix paths; `ledger` carries Validation Ledger entries or stays empty; `flags` transports actionable control artifacts; `summary` is max 15 lines; required state or check reports stay complete; cite paths instead of pasting content.

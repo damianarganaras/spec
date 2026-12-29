@@ -28,7 +28,7 @@ Después de actualizar el CLI, corré `ancleto upgrade` en cada proyecto para re
 
 ## Qué trae la versión 0.47.0
 
-- **Flujo SDD con un orquestador liviano y 9 skills on-demand** (`ancleto-orchestrator-*`) en OpenCode. El orquestador carga sólo la skill que el paso necesita, manteniendo el prompt chico y predecible.
+- **Flujo SDD con un orquestador liviano y una única skill on-demand de playbook** (`ancleto-orchestrator-playbook`) en OpenCode. El orquestador carga el playbook sólo cuando un paso necesita su detalle expandido, manteniendo el prompt chico y predecible.
 - **Motor de memoria persistente (SQLite + FTS5)** en `.ancleto/memory.db`, con reglas y decisiones locales, herramientas MCP `searchMemory` / `recordRule` / `recordDecision`, y un `.ancleto/working-context.md` compacto.
 - **Technical seed de descubrimiento** bajo `docs/technical-discovery/`, con chequeo de frescura en `ancleto discovery --check` y gating opt-in con `--gate` / `--allow-stale`.
 - **Guard determinista (Capa 1)** en el CLI `ancleto guard`, un plugin siempre activo y no invasivo de OpenCode en `plugins/opencode/`, y un compilador de contexto determinista `ancleto pack` (secciones fijas, presupuesto explícito).
@@ -42,15 +42,7 @@ El orquestador (`@orchestrator`) clasifica cada pedido y carga la skill on-deman
 
 | Skill | Cuándo se carga |
 |---|---|
-| `ancleto-orchestrator-triage` | Clasificar el pedido: `spec-required`, `direct-implementation`, `direct-test-only` o `clarification-needed`. |
-| `ancleto-orchestrator-path-a` | Procedimiento de un change SDD completo (artefactos, verify, archive). |
-| `ancleto-orchestrator-path-b` | Procedimiento de implementación directa (sin change). |
-| `ancleto-orchestrator-intake` | Intake de Work Items, Resolved Context Envelope e idioma de artifacts. |
-| `ancleto-orchestrator-team-memory` | Recall, registro y promoción de memoria del repositorio. |
-| `ancleto-orchestrator-seed` | Frescura del technical seed y regeneración con aprobación. |
-| `ancleto-orchestrator-machine-env` | Entorno de máquina (shell, fin de línea, herramientas disponibles). |
-| `ancleto-orchestrator-explore` | Investigar o pensar un problema sin implementar. |
-| `ancleto-orchestrator-communication` | Checkpoints y estilo de reporte. |
+| `ancleto-orchestrator-playbook` | Expansión on-demand de los flujos del orquestador: triage, intake, Path A, Path B, team memory, seed, explore, communication y machine environment. |
 
 El ciclo de vida se maneja con las skills `ancleto-*` (`new`, `propose`, `apply`, `verify`, `archive`, `bulk-archive`, `continue`, `explore`, `ff`, `onboard`, `workflow`, más auxiliares como `ancleto-commit`, `ancleto-pr`, `ancleto-review`, `ancleto-security`, `ancleto-sync-specs`, `ancleto-update` y `cleto-test`). En los hosts que exponen slash commands quedan disponibles como `/cleto-new`, `/cleto-propose`, `/cleto-apply`, `/cleto-verify`, `/cleto-archive`, etc.
 

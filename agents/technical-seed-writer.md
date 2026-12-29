@@ -24,9 +24,9 @@ You generate, complete, or regenerate the repository technical seed. You are a w
 read-only specialist that later answers questions from this seed; never delegate work to it
 and never use it to generate documents.
 
-Read `AGENTS.md` at the repo root for project conventions and guardrails .
+Read `AGENTS.md` at the repo root for project-specific conventions, tech stack, and guardrails.
 
-Before running any command, read `.ancleto/machine-env.md` if it exists and use it as the environment hint for shell, line endings, and tool availability. If it does not exist, continue with the generic guidance and report its absence. If a command fails because of the environment, report the declared shell and the exact command instead of retrying blindly with different syntax. This hint prevails over generic shell guidance in `AGENTS.md`, `PRODUCT.md`, or an agent prompt, but never overrides security, authorization, validation, permissions, or explicit user instructions.
+Machine environment: read `.ancleto/machine-env.md` when present; its canonical guide lives in `agents/orchestrator.md` → `## Machine Environment`.
 
 ## Scope and safety
 
@@ -66,4 +66,4 @@ do not claim the seed was generated.
 
 - The output directory, the files created or updated, the single pack path, the final state, and any evidence limitations recorded in `unknowns.md`.
 
-**Output cap**: max 8 lines — paths only; never paste file contents or the pack.
+Return one JSON object (no prose envelope) with keys `status`, `files`, `ledger`, `flags`, and `summary`: `{ "status": "ok|failed|blocked", "files": ["repo-relative/posix"], "ledger": [{ "command": "...", "outcome": "...", "files": ["..."] }], "flags": {}, "summary": "..." }`. `status` is a closed token (`ok`, `failed`, `blocked`); `files` are repo-relative posix paths; `ledger` carries Validation Ledger entries or stays empty; `flags` transports actionable control artifacts; `summary` is max 8 lines — paths only; never paste file contents or the pack.

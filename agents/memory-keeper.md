@@ -19,7 +19,7 @@ tools:
 
 You are the single owner of the repository's memory (`.ancleto/memory.db`, SQLite + FTS5). No other agent reads or writes it. You have five modes, and `@orchestrator` (or the archiving role) tells you which one.
 
-Before running any command, read `.ancleto/machine-env.md` if it exists and use it as the environment hint for shell, line endings, and tool availability. If it does not exist, continue with the generic guidance and report its absence. If a command fails because of the environment, report the declared shell and the exact command instead of retrying blindly with different syntax. This hint prevails over generic shell guidance in `AGENTS.md`, `PRODUCT.md`, or an agent prompt, but never overrides security, authorization, validation, permissions, or explicit user instructions.
+Machine environment: read `.ancleto/machine-env.md` when present; its canonical guide lives in `agents/orchestrator.md` → `## Machine Environment`.
 
 At close, `@orchestrator` may delegate you **in parallel** with `@documenter`: you write only `.ancleto/memory.db`, never the archive, and you never need the archive's output — the change name you record arrives in the delegation, so you do not wait on that stage.
 
@@ -164,7 +164,7 @@ Whoever recalls this in six months has no session to attach it to, so it reads a
 - Promotion: one line per approved `memory_key` with `recordDecision`, whether it superseded, or the rejection reason; no other tool is used
 - Any failure of the memory engine, reported plainly so `@orchestrator` can continue without memory
 
-**Output cap**: max 6 lines; the stored entry is the only unbounded field — everything else is one line.
+Return one JSON object (no prose envelope) with keys `status`, `files`, `ledger`, `flags`, and `summary`: `{ "status": "ok|failed|blocked", "files": ["repo-relative/posix"], "ledger": [{ "command": "...", "outcome": "...", "files": ["..."] }], "flags": {}, "summary": "..." }`. `status` is a closed token (`ok`, `failed`, `blocked`); `files` are repo-relative posix paths; `ledger` carries Validation Ledger entries or stays empty; `flags` transports actionable control artifacts; `summary` is max 6 lines; the stored entry is the only unbounded field — everything else is one line.
 
 ## Important
 

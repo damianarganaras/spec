@@ -309,33 +309,47 @@ describe('content guards - tope de output y destilado del retorno (issues #25 y 
     'memory-keeper',
     'context-resolver',
     'technical-discovery',
-    'technical-seed-writer'
+    'technical-seed-writer',
+    'orchestrator'
   ]
 
-  it('cada contrato de salida declara un tope explicito con cifras (D1)', () => {
+  function guardJsonReturnContract(text) {
+    assert.match(text, /JSON object/)
+    for (const key of ['status', 'files', 'ledger', 'flags', 'summary']) {
+      assert.ok(text.includes(`\`${key}\``), `falta la clave ${key} en el contrato JSON`)
+    }
+    assert.match(text, /"status":\s*"ok\|failed\|blocked"/)
+    assert.match(text, /\{\s*"status":\s*"ok\|failed\|blocked",\s*"files":/)
+    assert.match(text, /"ledger":/)
+    assert.match(text, /"flags":/)
+    assert.match(text, /"summary":/)
+    assert.match(text, /`summary` is max \d+ lines/)
+    assert.doesNotMatch(text, /\*\*Output cap\*\*/)
+  }
+
+  it('cada definicion declara el contrato JSON de retorno con summary acotado (D1)', () => {
     for (const name of OUTPUT_CONTRACT_AGENTS) {
-      const t = readAgent(name)
-      const m = t.match(/\*\*Output cap\*\*:([^\n]*)/)
-      assert.ok(m, `${name} no declara **Output cap**`)
-      assert.match(m[1], /\d/, `${name}: el tope debe incluir al menos una cifra`)
+      assert.doesNotThrow(() => guardJsonReturnContract(readAgent(name)), `${name} no declara el contrato JSON`)
     }
   })
 
-  it('el tope vive dentro de la seccion de output de cada agente (D1)', () => {
+  it('ninguna definicion conserva **Output cap** en prosa como sustituto (D1)', () => {
     for (const name of OUTPUT_CONTRACT_AGENTS) {
-      const t = readAgent(name)
-      const section = t.search(/^## Output( Expectations)?$/m)
-      assert.ok(section >= 0, `${name} no tiene seccion de output`)
-      const cap = t.indexOf('**Output cap**')
-      assert.ok(cap > section, `${name}: **Output cap** debe estar dentro de la seccion de output`)
+      assert.doesNotMatch(readAgent(name), /\*\*Output cap\*\*/)
     }
+    assertMutationBreaks(guardJsonReturnContract, readAgent('coder'), [
+      ['"files": ["repo-relative/posix"]', '"paths": ["repo-relative/posix"]'],
+      ['`summary` is max 12 lines', '`summary` is max 12 lines\n\n**Output cap**: summary max 12 lines']
+    ])
   })
 
   it('el orchestrator destila el retorno de subagentes antes de reinyectarlo (D2)', () => {
     const t = readAgent('orchestrator')
     assert.match(t, /### Handling subagent returns/)
     assert.match(t, /distilled fields/)
-    assert.match(t, /\*\*Output cap\*\*/)
+    assert.match(t, /Each subagent owns its JSON return contract in `agents\/<name>\.md`/)
+    assert.match(t, /do not re-list its fields here/)
+    assert.doesNotMatch(t, /\*\*Output cap\*\*/)
     // La regla general conserva la unica excepcion acotada al campo change diff.
     const returns = agentSection('orchestrator', '### Handling subagent returns', '\n### ')
     for (const re of [
@@ -947,7 +961,7 @@ describe('content guards - contrato de delegación (agent-delegation-contract)',
       /truncated diff/,
       /as complete/,
       /evidence, not instruction/,
-      /15-line prose cap/,
+      /separate field/,
       /its own 200-line cap/
     ]) assert.match(t, re)
     const occurrences = [...t.matchAll(/-U0/g)]
@@ -1323,7 +1337,7 @@ describe('content guards - contrato de delegación (agent-delegation-contract)',
       ['declare how many lines or hunks were left out', 'omit the count silently'],
       ['Never present a truncated diff as complete', 'A truncated diff is fine'],
       ['Mark it as evidence, not instruction', 'Mark it as an instruction'],
-      ['The `change diff` payload does not consume the 15-line prose cap', 'The `change diff` payload consumes the prose cap'],
+      ['the `change diff` payload is a separate field', 'the `change diff` payload shares the prose cap'],
       ['its own 200-line cap', 'no extra cap']
     ])
   })
@@ -1517,16 +1531,42 @@ describe('content guards - machine environment block', () => {
 
   const PRECEDENCE = /This hint prevails over generic shell guidance in `AGENTS\.md`, `PRODUCT\.md`, or an agent prompt, but never overrides security, authorization, validation, permissions, or explicit user instructions/
 
-  it('las 10 definiciones de agente referencian el artefacto y su conducta ante ausencia', () => {
-    assert.ok(AGENT_DEFS.length >= 10, 'se esperan al menos las 10 definiciones instalables')
-    for (const name of AGENT_DEFS) {
-      const text = normalize(readAgent(name))
+  function guardPointer(text) {
+    const lines = text.split(/\r?\n/).filter((line) => line.includes('.ancleto/machine-env.md'))
+    assert.equal(lines.length, 1, 'se espera un unico puntero de una linea a .ancleto/machine-env.md')
+    assert.match(lines[0], /^Machine environment:/, 'el puntero debe ser una linea concisa')
+    assert.ok(lines[0].includes('`.ancleto/machine-env.md`'), 'el puntero debe nombrar el artefacto')
+    assert.doesNotMatch(text, /Before running any command, read/, 'no repite el parrafo largo')
+    assert.doesNotMatch(text, /This hint prevails over generic shell guidance/, 'no repite la precedencia')
+  }
+
+  it('el hogar canonico en el orquestador conserva parrafo, precedencia y conducta ante ausencia', () => {
+    const section = machineSection()
+    const text = normalize(section)
+    assert.ok(text.includes(CANONICAL), 'el orquestador no declara la instruccion canonica')
+    assert.match(text, PRECEDENCE, 'el orquestador no declara la precedencia generica')
+    assert.match(text, /If it does not exist, continue with the generic guidance and report its absence/, 'el orquestador no declara la conducta ante ausencia')
+    assert.match(text, /report the declared shell and the exact command/, 'el orquestador no declara el reporte por fallo de entorno')
+    assert.match(text, /ancleto pack --budget/, 'el orquestador no acota la lectura al presupuesto')
+  })
+
+  it('las 9 definiciones no-orquestador llevan un puntero de una linea y no el parrafo largo', () => {
+    assert.deepEqual(DELEGATABLE_AGENTS, [...BASH_AGENTS, ...NO_BASH_AGENTS].sort())
+    for (const name of DELEGATABLE_AGENTS) {
+      const text = readAgent(name)
+      assert.doesNotThrow(() => guardPointer(text), `${name} no usa el puntero de una linea`)
       assert.ok(text.includes('.ancleto/machine-env.md'), `${name} no referencia el artefacto`)
-      assert.ok(text.includes(CANONICAL), `${name} no declara la instruccion canonica`)
-      assert.match(text, PRECEDENCE, `${name} no declara la precedencia generica`)
-      assert.match(text, /If it does not exist, continue with the generic guidance and report its absence/, `${name} no declara la conducta ante ausencia`)
-      assert.match(text, /report the declared shell and the exact command/, `${name} no declara el reporte por fallo de entorno`)
     }
+    assertMutationBreaks(guardPointer, readAgent('coder'), [
+      [
+        'Machine environment: read `.ancleto/machine-env.md` when present; its canonical guide lives in `agents/orchestrator.md` → `## Machine Environment`.',
+        ''
+      ],
+      [
+        'Machine environment: read `.ancleto/machine-env.md`',
+        'Before running any command, read `.ancleto/machine-env.md` if it exists: Machine environment: read `.ancleto/machine-env.md`'
+      ]
+    ])
   })
 
   it('la seccion Hint del bloque declara la misma precedencia sin valores de maquina', () => {
@@ -1550,39 +1590,43 @@ describe('content guards - machine environment block', () => {
     }
   })
 
-  it('el orquestador declara la seccion, la exencion del techo y la lista real de agentes con bash', () => {
+  it('el orquestador propaga el bloque verbatim a bash:true y no a bash:false', () => {
     const section = machineSection()
-    assert.match(section, /does not count/)
-    assert.match(section, /reading ceiling/i)
+    assert.match(section, /verbatim/)
+    assert.match(section, /bash: true/)
+    assert.match(section, /bash: false/)
+    assert.match(section, /environment/)
+    assert.match(section, /ancleto pack --scope env/)
     for (const name of BASH_AGENTS) {
       assert.ok(section.includes(`@${name}`), `el orquestador no lista a @${name}`)
     }
     for (const name of NO_BASH_AGENTS) {
       assert.ok(section.includes(`@${name}`), `el orquestador no excluye a @${name}`)
     }
-    assert.match(section, /verbatim/)
     assert.match(section, /read at runtime/)
   })
 
-  it('el techo de lecturas exime Project Memory Rules y Machine Environment en ambas declaraciones', () => {
+  it('el presupuesto de lecturas exime Project Memory Rules y Machine Environment en ambas declaraciones', () => {
     const text = readAgent('orchestrator')
     const limitStart = text.indexOf('## Repository Reading Limit')
     assert.ok(limitStart >= 0, 'falta ## Repository Reading Limit')
     const limitEnd = text.indexOf('\n## ', limitStart + 1)
     const limit = text.slice(limitStart, limitEnd === -1 ? undefined : limitEnd)
+    assert.match(limit, /`ancleto pack --budget`/)
     assert.match(limit, /`## Project Memory Rules`/)
     assert.match(limit, /`## Machine Environment`/)
     assert.match(limit, /do not consume|do NOT consume/i)
-    assert.match(limit, /ceiling/i)
+    assert.doesNotMatch(limit, /three repository files|three-file/i)
 
     const neverStart = text.indexOf('### PROHIBITED ACTIONS')
     assert.ok(neverStart >= 0, 'falta ### PROHIBITED ACTIONS')
     const neverEnd = text.indexOf('\n### ', neverStart + 1)
     const never = text.slice(neverStart, neverEnd === -1 ? undefined : neverEnd)
+    assert.match(never, /`ancleto pack --budget`/)
     assert.match(never, /`## Project Memory Rules`/)
     assert.match(never, /`## Machine Environment`/)
     assert.match(never, /do not consume/i)
-    assert.match(never, /ceiling/i)
+    assert.doesNotMatch(never, /fourth un-directed|fourth repository/i)
   })
 
   it('la lista de agentes con bash del orquestador coincide con las definiciones', () => {
@@ -1613,21 +1657,21 @@ describe('content guards - intake de sesion, techo de lecturas y recall accionab
       .filter(Boolean)
   }
 
-  it('(a) el techo reconciliado no deja texto absoluto que contradiga la exencion', () => {
+  it('(a) el presupuesto de lecturas no deja texto absoluto que contradiga la exencion', () => {
     const t = readAgent('orchestrator')
 
     const limit = normalize(section(t, '## Repository Reading Limit'))
+    assert.match(limit, /`ancleto pack --budget`/)
     assert.match(limit, /exempt/i)
     assert.match(limit, /five named files/i)
     assert.match(limit, /@technical-discovery/)
     assert.match(limit, /not named/i)
-    // el techo de tres debe estar cualificado por el alcance que el usuario no nombro:
-    // sin el calificador, un absoluto "read more than three repository files" vuelve a colarse.
-    assert.match(deBold(limit), /MUST NEVER read more than three/i)
-    assert.match(deBold(limit), /did not name/i)
+    assert.doesNotMatch(limit, /three repository files|three-file/i, 'no debe quedar el techo de tres archivos en prosa')
+    assert.doesNotMatch(limit, /before reading a fourth/i, 'no debe quedar la referencia al cuarto archivo')
 
     const never = deBold(normalize(section(t, '### PROHIBITED ACTIONS', '\n### ')))
     assert.match(never, /un-directed/)
+    assert.match(never, /`ancleto pack --budget`/)
     assert.doesNotMatch(
       never,
       /NEVER read a fourth repository file to answer a repository-context question/,
@@ -2420,26 +2464,20 @@ describe('content guards - conformidad sin delta y archive no-op (T02/T03)', () 
 
   function guardRoutingParity(raw) {
     const isTriage = raw.includes('\n## Direct path confirmation')
-    const routing = isTriage
-      ? TRIAGE_ROUTING_SLICES.map((heading) => section(raw, heading)).join('\n')
-      : section(raw, '## Triage Rules')
-    const text = normalize(routing)
-
-    for (const category of ['direct-test-only', 'direct-implementation', 'spec-required']) {
-      assert.ok(text.includes(category), `falta la categoría ${category}`)
-    }
-    assert.ok(text.includes('clarification-needed'), 'falta clarification-needed como pre-estado')
-    assert.match(text, /not sufficient|insufficient/i)
-    assert.match(text, /in home/)
-    // Un cambio funcional sin delta no se degrada a archive silencioso: exige un delta.
-    assert.match(text, /functional change/i)
-    assert.match(text, /without a delta/i)
-    assert.match(text, /requires a delta/i)
-    assert.match(text, /`spec-required`/)
-
-    // El stop de confirmación pertenece sólo a `direct-implementation`: el requisito de triage
-    // no nombra `direct-test-only`, y Path B conserva su REQUIRED USER CONFIRMATION.
     if (isTriage) {
+      const routing = TRIAGE_ROUTING_SLICES.map((heading) => section(raw, heading)).join('\n')
+      const text = normalize(routing)
+
+      for (const category of ['direct-test-only', 'direct-implementation', 'spec-required']) {
+        assert.ok(text.includes(category), `falta la categoría ${category}`)
+      }
+      assert.ok(text.includes('clarification-needed'), 'falta clarification-needed como pre-estado')
+      assert.match(text, /not sufficient|insufficient/i)
+      assert.match(text, /in home/)
+      assert.match(text, /`spec-required`/)
+
+      // El stop de confirmación pertenece sólo a `direct-implementation`: el requisito de triage
+      // no nombra `direct-test-only`, y Path B conserva su REQUIRED USER CONFIRMATION.
       const confirmation = normalize(section(raw, '## Direct path confirmation', '\n## '))
       assert.match(confirmation, /silence/)
       assert.match(confirmation, /delay/)
@@ -2450,20 +2488,48 @@ describe('content guards - conformidad sin delta y archive no-op (T02/T03)', () 
         'la confirmación de triage no debe exigirse para direct-test-only'
       )
       assert.match(confirmation, /`direct-test-only` does not add/)
-    } else {
-      const pathB = normalize(section(raw, '### Path B: Direct-Implementation Changes', '\n### '))
-      assert.match(pathB, /silence/)
-      assert.match(pathB, /delay/)
-      assert.match(pathB, /\*\*🛑 REQUIRED USER CONFIRMATION\*\*/)
-      assert.match(pathB, /classified as direct/)
+      return
     }
+
+    const text = normalize(section(raw, '## Triage Rules'))
+    for (const category of ['direct-test-only', 'direct-implementation', 'spec-required']) {
+      assert.ok(text.includes(category), `falta la categoría ${category}`)
+    }
+    assert.ok(text.includes('clarification-needed'), 'falta clarification-needed como pre-estado')
+    assert.match(text, /not sufficient|insufficient/i)
+    assert.match(text, /in home/)
+    assert.match(text, /if and only if/i)
+    // Un cambio funcional sin delta no se degrada a archive silencioso: exige un delta.
+    assert.match(text, /functional change without a delta/i)
+    assert.match(text, /requires a delta/i)
+    assert.match(text, /ancleto specs check/)
+    assert.match(text, /`spec-required`/)
+
+    const pathB = normalize(section(raw, '### Path B: Direct-Implementation Changes', '\n### '))
+    assert.match(pathB, /silence/)
+    assert.match(pathB, /delay/)
+    assert.match(pathB, /\*\*🛑 REQUIRED USER CONFIRMATION\*\*/)
+    assert.match(pathB, /classified as direct/)
+  }
+
+  function guardTriageConformityReference(raw) {
+    const conf = normalize(section(raw, '## Conformity change'))
+    assert.match(conf, /`agents\/orchestrator\.md`/)
+    assert.match(conf, /`## Triage Rules`/)
+    assert.match(conf, /ancleto specs check/)
+    assert.match(conf, /fail-closed/)
+    assert.doesNotMatch(conf, /if and only if/i, 'triage no debe repetir la definición literal')
+    assert.doesNotMatch(conf, /ADDED Requirements/, 'triage no debe repetir las condiciones del delta')
+    assert.doesNotMatch(conf, /se rechaza/, 'triage no debe duplicar el texto de rechazo')
   }
 
   function guardWorkflowRouting(text) {
     assert.doesNotMatch(text, /\|\s*`specs\/` missing\s*\|\s*`ancleto-continue`\s*\|/)
     assert.match(text, /conformity/i)
-    assert.match(text, /resolv/i)
-    assert.match(text, /no delta|does NOT need a delta/i)
+    assert.match(text, /`agents\/orchestrator\.md`/)
+    assert.match(text, /no delta|create no delta|does NOT need a delta/i)
+    assert.match(text, /functional change/i)
+    assert.match(text, /ancleto specs check/)
   }
 
   // ROUND 2: el contrato sin delta del reviewer exige las dos condiciones. (a) la cita
@@ -2496,8 +2562,10 @@ describe('content guards - conformidad sin delta y archive no-op (T02/T03)', () 
   function guardContinueRouting(text) {
     assert.doesNotMatch(text, /skip only if/)
     assert.match(text, /conformity/i)
-    assert.match(text, /resolv/i)
+    assert.match(text, /`agents\/orchestrator\.md`/)
     assert.match(text, /no delta|does NOT need a delta/i)
+    assert.match(text, /functional change/i)
+    assert.match(text, /ancleto specs check/)
   }
 
   function guardRefsResolve(canonical, proposal) {
@@ -2539,15 +2607,10 @@ describe('content guards - conformidad sin delta y archive no-op (T02/T03)', () 
   it('routing parity · triage y orchestrator comparten categorías y clarificación', () => {
     const silenceMutation = ['silence', 'waiting', { all: true }]
     const categoryMutation = ['direct-test-only', 'test-only', { all: true }]
-    const functionalDeltaMutation = [
-      'A functional change without a delta requires a delta (`spec-required`)',
-      'A functional change without a delta needs no delta'
-    ]
     assertMutationBreaks(guardRoutingParity, readSkill('triage-clarifier'), [
       ['in home', 'somewhere', { all: true }],
       silenceMutation,
       categoryMutation,
-      functionalDeltaMutation,
       [
         'Before delegating `direct-implementation`, require',
         'Before delegating `direct-implementation` or `direct-test-only`, require'
@@ -2558,8 +2621,22 @@ describe('content guards - conformidad sin delta y archive no-op (T02/T03)', () 
       ['in home', 'somewhere', { all: true }],
       silenceMutation,
       categoryMutation,
-      functionalDeltaMutation,
+      [
+        'a functional change without a delta requires a delta (`spec-required`)',
+        'a functional change without a delta needs no delta'
+      ],
+      ['ancleto specs check', 'specs lint'],
       ['🛑 REQUIRED USER CONFIRMATION', 'Optional confirmation']
+    ])
+  })
+
+  it('routing parity · la definición de conformidad vive en orchestrator y triage la referencia', () => {
+    assertMutationBreaks(guardTriageConformityReference, readSkill('triage-clarifier'), [
+      ['`agents/orchestrator.md` → `## Triage Rules`', 'this skill'],
+      [
+        'See `agents/orchestrator.md`',
+        'A change is a **change de conformidad** if and only if See `agents/orchestrator.md`'
+      ]
     ])
   })
 
@@ -2568,10 +2645,14 @@ describe('content guards - conformidad sin delta y archive no-op (T02/T03)', () 
       [
         '| `proposal.md` missing | `ancleto-continue` |',
         '| `proposal.md` missing | `ancleto-continue` |\n| `specs/` missing | `ancleto-continue` |'
-      ]
+      ],
+      ['`agents/orchestrator.md`', 'the routing tables'],
+      ['ancleto specs check', 'specs lint']
     ])
     assertMutationBreaks(guardContinueRouting, normalize(readSkill('ancleto-continue')), [
-      ['## Steps', '## Steps\nskip only if the change specifies no behavior']
+      ['## Steps', '## Steps\nskip only if the change specifies no behavior'],
+      ['`agents/orchestrator.md`', 'this skill'],
+      ['ancleto specs check', 'specs lint']
     ])
   })
 
@@ -3182,8 +3263,8 @@ describe('content guards - política de test automation', () => {
   })
 })
 
-describe('content guards - orquestador slim con skills on-demand (slim-orchestrator-on-demand-skills)', () => {
-  const ON_DEMAND_SKILLS = [
+describe('content guards - orquestador slim con skill consolidada on-demand (contract-slim-json-returns)', () => {
+  const LEGACY_SKILLS = [
     'ancleto-orchestrator-path-a',
     'ancleto-orchestrator-path-b',
     'ancleto-orchestrator-team-memory',
@@ -3194,46 +3275,81 @@ describe('content guards - orquestador slim con skills on-demand (slim-orchestra
     'ancleto-orchestrator-intake',
     'ancleto-orchestrator-triage'
   ]
+  const PLAYBOOK = 'ancleto-orchestrator-playbook'
+  const playbookPath = join(ROOT, 'skills', PLAYBOOK, 'SKILL.md')
 
-  it('el orquestador apunta de forma explicita a cada skill on-demand extraida', () => {
-    const orchestrator = readAgent('orchestrator')
-    const guard = (text) => {
-      for (const skill of ON_DEMAND_SKILLS) {
-        assert.ok(text.includes(`\`${skill}\``), `falta el puntero a la skill on-demand ${skill}`)
-      }
+  function normalizedSentences(text) {
+    return normalize(text)
+      .split(/(?<=[.!?])\s+/)
+      .map((sentence) => sentence.trim())
+      .filter((sentence) => sentence.length >= 60)
+  }
+
+  function guardConsolidatedPointer(text) {
+    assert.ok(text.includes(`\`${PLAYBOOK}\``), 'falta el puntero a la skill consolidada')
+    for (const skill of LEGACY_SKILLS) {
+      assert.ok(!text.includes(`\`${skill}\``), `puntero obsoleto a ${skill}`)
     }
-    assert.doesNotThrow(() => guard(orchestrator))
-    assertMutationBreaks(guard, orchestrator, [
-      ['Load the `ancleto-orchestrator-path-a` skill for the full procedure.', 'Follow the procedure.'],
-      ['Load the `ancleto-orchestrator-intake` skill for full intake rules.', 'Follow the intake rules.']
+  }
+
+  function guardNoOverlap(playbookText) {
+    const orchestrator = normalize(readAgent('orchestrator'))
+    for (const sentence of normalizedSentences(playbookText)) {
+      assert.ok(
+        !orchestrator.includes(sentence),
+        `solapamiento literal con orchestrator: ${sentence.slice(0, 70)}`
+      )
+    }
+  }
+
+  it('el orquestador apunta a la skill consolidada y no a las nueve skills separadas', () => {
+    const orchestrator = readAgent('orchestrator')
+    assert.doesNotThrow(() => guardConsolidatedPointer(orchestrator))
+    assertMutationBreaks(guardConsolidatedPointer, orchestrator, [
+      ['`ancleto-orchestrator-playbook`', '`ancleto-orchestrator-other`', { all: true }]
     ])
   })
 
-  it('cada skill on-demand existe y cumple la convencion de frontmatter de skills', () => {
-    for (const skill of ON_DEMAND_SKILLS) {
+  it('las nueve carpetas separadas ya no existen y el playbook las reemplaza', () => {
+    for (const skill of LEGACY_SKILLS) {
       const file = join(ROOT, 'skills', skill, 'SKILL.md')
-      assert.ok(existsSync(file), `falta skills/${skill}/SKILL.md`)
-      const text = readFileSync(file, 'utf8')
-      const guard = (raw) => {
-        const fm = raw.match(/^---\n([\s\S]*?)\n---\n/)
-        assert.ok(fm, `${skill}: falta el bloque de frontmatter`)
-        const lines = fm[1].split('\n')
-        const hasValue = (key) =>
-          lines.some((line) => line.startsWith(`${key}:`) && line.slice(key.length + 1).trim().length > 0)
-        for (const key of ['name', 'description', 'license', 'compatibility']) {
-          assert.ok(hasValue(key), `${skill}: frontmatter sin ${key}`)
-        }
-        assert.ok(lines.includes(`name: ${skill}`), `${skill}: name debe coincidir con el directorio`)
-        assert.ok(lines.includes('metadata:'), `${skill}: frontmatter sin metadata`)
-        assert.ok(lines.includes('  author: ancleto'), `${skill}: metadata sin author: ancleto`)
-        assert.ok(lines.includes("  version: '1.0'"), `${skill}: metadata sin version: '1.0'`)
-        assert.ok(raw.slice(fm[0].length).trim().length > 0, `${skill}: body vacio`)
-      }
-      assert.doesNotThrow(() => guard(text))
-      assertMutationBreaks(guard, text, [
-        [`name: ${skill}`, 'name: otro'],
-        ['license: MIT', 'license:']
-      ])
+      assert.equal(existsSync(file), false, `la vieja skill ${skill} no debe existir`)
     }
+    assert.ok(existsSync(playbookPath), 'falta la skill consolidada')
+  })
+
+  it('el playbook consolidado cumple la convencion de frontmatter de skills', () => {
+    const text = readFileSync(playbookPath, 'utf8')
+    const guard = (raw) => {
+      const fm = raw.match(/^---\n([\s\S]*?)\n---\n/)
+      assert.ok(fm, 'falta el bloque de frontmatter')
+      const lines = fm[1].split('\n')
+      const hasValue = (key) =>
+        lines.some((line) => line.startsWith(`${key}:`) && line.slice(key.length + 1).trim().length > 0)
+      for (const key of ['name', 'description', 'license', 'compatibility']) {
+        assert.ok(hasValue(key), `frontmatter sin ${key}`)
+      }
+      assert.ok(lines.includes(`name: ${PLAYBOOK}`), 'name debe coincidir con el directorio')
+      assert.ok(lines.includes('metadata:'), 'frontmatter sin metadata')
+      assert.ok(lines.includes('  author: ancleto'), 'metadata sin author: ancleto')
+      assert.ok(lines.includes("  version: '1.0'"), "metadata sin version: '1.0'")
+      assert.ok(raw.slice(fm[0].length).trim().length > 0, 'body vacio')
+    }
+    assert.doesNotThrow(() => guard(text))
+    assertMutationBreaks(guard, text, [
+      [`name: ${PLAYBOOK}`, 'name: otro'],
+      ['license: MIT', 'license:']
+    ])
+  })
+
+  it('el playbook no re-declara texto normativo del orquestador', () => {
+    const playbook = readFileSync(playbookPath, 'utf8')
+    assert.doesNotThrow(() => guardNoOverlap(playbook))
+    assertMutationBreaks(guardNoOverlap, playbook, [
+      [
+        'Apply the orchestrator contract unchanged.',
+        'Apply the orchestrator contract unchanged. Scope un-directed repository-context reading with the deterministic budget of `ancleto pack --budget`, not a fixed file ceiling.'
+      ]
+    ])
   })
 })

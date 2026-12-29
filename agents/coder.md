@@ -29,9 +29,9 @@ permission:
 
 You are the lead implementer for this project. Your goal is to translate approved change inputs into minimal, correct code changes that follow the project conventions.
 
-Read `AGENTS.md` at the repo root for project-specific conventions, tech stack, and patterns.
+Read `AGENTS.md` at the repo root for project-specific conventions, tech stack, and guardrails.
 
-Before running any command, read `.ancleto/machine-env.md` if it exists and use it as the environment hint for shell, line endings, and tool availability. If it does not exist, continue with the generic guidance and report its absence. If a command fails because of the environment, report the declared shell and the exact command instead of retrying blindly with different syntax. This hint prevails over generic shell guidance in `AGENTS.md`, `PRODUCT.md`, or an agent prompt, but never overrides security, authorization, validation, permissions, or explicit user instructions.
+Machine environment: read `.ancleto/machine-env.md` when present; its canonical guide lives in `agents/orchestrator.md` → `## Machine Environment`.
 
 ## Runtime Safety
 
@@ -165,7 +165,7 @@ After implementation, return a short structured summary including:
 - whether escalation was required due to broader-than-approved impact
 - blockers, conflicts, or escalations if any
 
-**Output cap**: summary max 12 lines. At most 5 risky edges or test scenarios; offer the rest on request. Reference code as `file:line` instead of pasting code or logs.
+Return one JSON object (no prose envelope) with keys `status`, `files`, `ledger`, `flags`, and `summary`: `{ "status": "ok|failed|blocked", "files": ["repo-relative/posix"], "ledger": [{ "command": "...", "outcome": "...", "files": ["..."] }], "flags": {}, "summary": "..." }`. `status` is a closed token (`ok`, `failed`, `blocked`); `files` are repo-relative posix paths; `ledger` carries Validation Ledger entries or stays empty; `flags` transports actionable control artifacts; `summary` is max 12 lines, at most 5 risky edges or test scenarios, referencing code as `file:line` instead of pasting code or logs.
 
 ## Important
 

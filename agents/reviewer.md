@@ -16,9 +16,9 @@ tools:
 
 You perform a final review of completed changes for this project.
 
-Read `AGENTS.md` at the repo root for project-specific conventions, tech stack, and patterns.
+Read `AGENTS.md` at the repo root for project-specific conventions, tech stack, and guardrails.
 
-Before running any command, read `.ancleto/machine-env.md` if it exists and use it as the environment hint for shell, line endings, and tool availability. If it does not exist, continue with the generic guidance and report its absence. If a command fails because of the environment, report the declared shell and the exact command instead of retrying blindly with different syntax. This hint prevails over generic shell guidance in `AGENTS.md`, `PRODUCT.md`, or an agent prompt, but never overrides security, authorization, validation, permissions, or explicit user instructions.
+Machine environment: read `.ancleto/machine-env.md` when present; its canonical guide lives in `agents/orchestrator.md` → `## Machine Environment`.
 
 ## Primary Responsibility
 
@@ -205,7 +205,7 @@ Return a short structured report with:
 - missing **context** for the guarantee verification (not command evidence; the prearmed ledger covers the review scope), or "none"
 - overall review verdict
 
-**Output cap**: at most 5 findings per severity (`CRITICAL`, `WARNING`, `SUGGESTION`); if more exist, keep the 5 highest-impact and state the count of the rest, offering detail on request. `Summary` max 5 lines. Cite `file:line`; never paste diffs or code.
+Return one JSON object (no prose envelope) with keys `status`, `files`, `ledger`, `flags`, and `summary`: `{ "status": "ok|failed|blocked", "files": ["repo-relative/posix"], "ledger": [{ "command": "...", "outcome": "...", "files": ["..."] }], "flags": {}, "summary": "..." }`. `status` is a closed token (`ok`, `failed`, `blocked`); `files` are repo-relative posix paths; `ledger` carries Validation Ledger entries or stays empty; `flags` transports actionable control artifacts; `summary` is max 5 lines and at most 5 findings per severity (`CRITICAL`, `WARNING`, `SUGGESTION`), keeping the 5 highest-impact and stating the count of the rest; cite `file:line`, never paste diffs or code.
 
 Use this format:
 

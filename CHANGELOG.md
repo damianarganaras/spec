@@ -2,6 +2,23 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.47.0] - 2026-12-28
+
+### Added
+- **`ancleto pack` (Context Compiler)**: compilador determinista en una invocación con 8 secciones en orden fijo (`STATE`, `SPECS`, `MEMORY`, `ENV`, `DIFF`, `FILES`, `CHECKS`, `SEED`), presupuesto en tokens con `truncated`/`omitted` explícitos y fallback `--scope`; reutiliza los módulos core (`affected-set`, `discovery-freshness`, `memory/engine`, `machine-env`, `guard.parseProjectCommands`, `test-selection`) sin dependencias nuevas.
+- **Plugin OpenCode always-on `ancleto-guard.js`**: cableado en `opencode.json` del repo y materializado idempotentemente por `install`/`upgrade` en `.opencode/plugins/` (solo host `opencode`, con `check` de ausencia/drift y `plugins/` publicado en `files`); resuelve el runner Node en hosts Bun/compilados (`ANCLETO_NODE` o `node` del PATH), lanza error estructurado al bloquear y hace fail-open ante CLI ausente o salida inválida.
+- **Allowlists `ancleto pack*`** en `@technical-discovery`, `@coder`, `@tester`, `@documenter` y `@technical-seed-writer`, con denies de metacaracteres/encadenamiento acotados a `@technical-discovery` y denies de push/ramas protegidas preservados por last-match-wins.
+
+### Docs
+- Documentación de `ancleto pack`, del plugin always-on/opt-out y de la medición real de overhead por comando en `README.md`, `README.es.md` y `plugins/opencode/README.md`.
+
+### Tests
+- Suites nuevas/actualizadas: `test/context-pack.test.js`, `test/cli-pack.test.js`, `test/guard-plugin.test.js`, `test/host-matrix.test.js`, `test/content-guards.test.js` y `test/test-selection.test.js` (couplings en `test/affected-tests.json`).
+
+### Notas
+- Change archivado: `aspec/changes/archive/2026-12-28-ancleto-pack-context-compiler/`; deltas sincronizados en `aspec/specs/context-pack/spec.md` y `aspec/specs/opencode-guard-plugin/spec.md`.
+- Release MINOR 0.47.0 preparada en rama `feat/ancleto-pack-context-compiler`, rebasada sobre `origin/main` `3ce2fb4` (preserva la release 0.46.0 y el seed regenerado de main); push/PR/tag/publicación pendientes de Marley.
+
 ## [0.46.0] - 2026-12-23
 
 ### Added

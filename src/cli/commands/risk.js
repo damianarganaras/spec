@@ -77,7 +77,7 @@ function gitChangedPaths(base) {
   const diffArgs = base ? ['diff', '--name-only', base, '--'] : ['diff', '--name-only', 'HEAD', '--']
   const diff = runGit(diffArgs, 'git diff')
   if (!diff.ok) return diff
-  const untracked = runGit(['ls-files', '--others', '--exclude-standard'], 'git ls-files')
+  const untracked = runGit(['ls-files', '--others', '--exclude-standard', '--full-name'], 'git ls-files')
   if (!untracked.ok) return untracked
   return { ok: true, paths: [...new Set([...diff.paths, ...untracked.paths])] }
 }

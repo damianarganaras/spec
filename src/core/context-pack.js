@@ -226,8 +226,8 @@ function statusEntryPaths(entries) {
 }
 
 function formatStatusEntry(entry) {
-  const code = entry.code.trim()
-  return entry.oldPath ? `${code} ${entry.oldPath} -> ${entry.path}` : `${code} ${entry.path}`
+  const display = entry.oldPath ? `${entry.oldPath} -> ${entry.path}` : entry.path
+  return `${entry.code} ${display}`
 }
 
 function defaultSearchMemory(rootDir, query, limit) {

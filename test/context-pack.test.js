@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { SECTIONS, SECTION_PRIORITY, compileContextPack, readSeedStatus } from '../src/core/context-pack.js'
 
 function withTree(fn, files = {}) {
@@ -204,19 +205,51 @@ describe('context-pack — compilador determinista', () => {
       assert.equal(git(['init', '-q']).status, 0)
       mkdirSync(join(dir, 'src'), { recursive: true })
       writeFileSync(join(dir, 'src', 'old.js'), 'export function oldFn() {\n  return 1\n}\n')
+      writeFileSync(join(dir, 'src', 'mod.js'), 'export const mod = 1\n')
       assert.equal(git(['add', '-A']).status, 0)
       assert.equal(git(['-c', 'user.email=test@example.com', '-c', 'user.name=Test', 'commit', '-q', '-m', 'init']).status, 0)
       assert.equal(git(['mv', 'src/old.js', 'src/new file.js']).status, 0)
       writeFileSync(join(dir, 'src', 'café file.js'), 'export const cafe = 1\n')
+      writeFileSync(join(dir, 'src', 'mod.js'), 'export const mod = 2\n')
+      writeFileSync(join(dir, 'src', 'staged.js'), 'export const staged = 1\n')
+      assert.equal(git(['add', 'src/staged.js']).status, 0)
 
       const pack = compileContextPack({ rootDir: dir, topic: 'x', budget: 20000, deps: { searchMemory: DEPS.searchMemory } })
-      assert.match(pack.content, /status: R src\/old\.js -> src\/new file\.js/)
+      assert.match(pack.content, /status: R  src\/old\.js -> src\/new file\.js/)
+      assert.match(pack.content, /status:  M src\/mod\.js/)
+      assert.match(pack.content, /status: A  src\/staged\.js/)
       assert.match(pack.content, /changed: src\/old\.js/)
       assert.match(pack.content, /changed: src\/new file\.js/)
       assert.match(pack.content, /changed: src\/café file\.js/)
       assert.equal(pack.content.includes('"src/'), false, 'sin comillas de quotepath residuales')
       assert.match(pack.content, /src\/new file\.js:1 export function oldFn\(\)/)
       assert.match(pack.content, /src\/café file\.js:1 export const cafe = 1/)
+    })
+  })
+
+  it('readSeedStatus coincide con discovery --check en el mismo fixture', () => {
+    const cli = fileURLToPath(new URL('../src/cli/index.js', import.meta.url))
+    const check = (dir) => {
+      const res = spawnSync(process.execPath, [cli, 'discovery', '--check'], { cwd: dir, encoding: 'utf8' })
+      const parsed = JSON.parse(res.stdout)
+      return { state: parsed.state, impact: parsed.impact }
+    }
+    withTree((dir) => {
+      assert.deepEqual(readSeedStatus(dir), { state: 'MISSING', impact: 'none' })
+      assert.deepEqual(readSeedStatus(dir), check(dir))
+      const outDir = join(dir, 'docs', 'technical-discovery')
+      mkdirSync(outDir, { recursive: true })
+      writeFileSync(join(outDir, 'index.md'), '# index\n')
+      assert.deepEqual(readSeedStatus(dir), { state: 'PARTIAL', impact: 'none' })
+      assert.deepEqual(readSeedStatus(dir), check(dir))
+      const docs = ['index.md', 'overview.md', 'setup.md', 'inventory.md', 'integrations.md', 'decisions.md', 'unknowns.md', 'units/_map.md']
+      for (const d of docs) {
+        const full = join(outDir, d)
+        mkdirSync(join(full, '..'), { recursive: true })
+        if (d !== 'index.md') writeFileSync(full, `# ${d}\n`)
+      }
+      assert.deepEqual(readSeedStatus(dir), { state: 'STALE', impact: 'material' })
+      assert.deepEqual(readSeedStatus(dir), check(dir))
     })
   })
 })

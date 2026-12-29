@@ -244,13 +244,18 @@ describe('content guards - matriz de permisos de agentes (issue #13)', () => {
       const packIdx = t.indexOf("'ancleto pack*': allow")
       if (name === 'technical-discovery') {
         assert.ok(t.indexOf("'*': deny") < packIdx, 'technical-discovery: pack allow despues de *: deny')
-      } else if (name !== 'technical-seed-writer') {
-        const base = t.indexOf("'*': allow")
-        assert.ok(base >= 0 && packIdx > base, `${name}: pack allow despues de *: allow`)
-      }
-      for (const denied of metacharDenies) {
-        const denyIdx = t.indexOf(`'${denied}': deny`)
-        assert.ok(denyIdx > packIdx, `${name}: deny ${denied} posterior al pack allow (last-match-wins)`)
+        for (const denied of metacharDenies) {
+          const denyIdx = t.indexOf(`'${denied}': deny`)
+          assert.ok(denyIdx > packIdx, `technical-discovery: deny ${denied} posterior al pack allow (last-match-wins)`)
+        }
+      } else {
+        if (name !== 'technical-seed-writer') {
+          const base = t.indexOf("'*': allow")
+          assert.ok(base >= 0 && packIdx > base, `${name}: pack allow despues de *: allow`)
+        }
+        for (const denied of metacharDenies) {
+          assert.equal(t.includes(`'${denied}': deny`), false, `${name}: sin deny de metacaracteres (fuera de alcance)`)
+        }
       }
       for (const denied of denies) {
         const denyIdx = t.indexOf(`'${denied}': deny`)
@@ -1190,8 +1195,8 @@ describe('content guards - contrato de delegación (agent-delegation-contract)',
         guardPushDeniedAcrossDefinitions(
           mutateAgent(
             'tester',
-            "    '*': allow\n    'ancleto pack*': allow\n    '*&&*': deny\n    '*;*': deny\n    '*|*': deny\n    '*>*': deny\n    '*<*': deny\n    '*`*': deny\n    '*$(*': deny\n    '*az *': deny\n    '*git push*': deny\n",
-            "    '*git push*': deny\n    '*': allow\n    'ancleto pack*': allow\n    '*&&*': deny\n    '*;*': deny\n    '*|*': deny\n    '*>*': deny\n    '*<*': deny\n    '*`*': deny\n    '*$(*': deny\n    '*az *': deny\n"
+            "    '*': allow\n    'ancleto pack*': allow\n    '*az *': deny\n    '*git push*': deny\n",
+            "    '*git push*': deny\n    '*': allow\n    'ancleto pack*': allow\n    '*az *': deny\n"
           )
         ),
       'mover el deny de push arriba del allow global debe romper el guard'

@@ -14,13 +14,6 @@ permission:
   bash:
     '*': allow
     'ancleto pack*': allow
-    '*&&*': deny
-    '*;*': deny
-    '*|*': deny
-    '*>*': deny
-    '*<*': deny
-    '*`*': deny
-    '*$(*': deny
     '*az *': deny
     '*git push*': deny
 ---

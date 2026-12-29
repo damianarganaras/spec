@@ -53,7 +53,7 @@ las tablas de modelos. La recomendación SHALL ser determinista y sin efectos se
 
 `ancleto risk --json` y `ancleto state next --json` SHALL exponer la recomendación de tier como un
 campo nuevo `routing` con la forma `{ tier, step, risk, reason, models }`, sin cambiar nombre, tipo
-ni valor de ningún campo existente y conservando `schemaVersion: 1`.
+ni valor de ningún campo existente (los payloads reales no incluyen `schemaVersion`).
 
 En `ancleto risk --json`, `risk` SHALL ser el nivel calculado por el scorer y `step` SHALL derivarse
 de `recommendedPath`: `fast-lane` → `general` y `spec-required` → `implementation`; `models` SHALL
@@ -79,7 +79,7 @@ control plane.
 #### Scenario: `ancleto state next --json` agrega `routing` según el próximo paso
 
 - **WHEN** el change está en estado `implementing` (próximo paso `tester-pass`) y se ejecuta `ancleto state next --json`
-- **THEN** los campos existentes (`change`, `state`, `next`, `pendingGates`, `parallelActions`, `schemaVersion`) no cambian
+- **THEN** los campos existentes (`change`, `state`, `next`, `pendingGates`, `parallelActions`, `events`, `inferred`) no cambian
 - **AND** `routing` expone tier `2` con step `tests`
 - **AND** en el paso `reviewer-verdict` expone tier `3` con step `review` y `models: null`
 

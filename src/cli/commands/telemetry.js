@@ -156,6 +156,7 @@ function printHuman(payload) {
     `reglas ${memory.rules.active}/${memory.rules.superseded} · decisiones ${memory.decisions.active}/${memory.decisions.superseded} · ` +
     `candidatos de poda ${memory.pruneCandidates.length}`
   )
+  if (memory.status === 'error') console.log(`    memoria error: ${memory.error}`)
   for (const candidate of memory.pruneCandidates) {
     console.log(`    poda candidata: ${candidate.memory_key} (${candidate.createdAt}, ${candidate.reason})`)
   }
@@ -194,6 +195,7 @@ export async function telemetryCmd(args = []) {
     process.exitCode = 1
     return
   }
+  if (payload.memory && payload.memory.status === 'error') process.exitCode = 1
   if (parsed.json) console.log(JSON.stringify(payload, null, 2))
   else printHuman(payload)
 }

@@ -99,20 +99,36 @@ sección de memoria.
 
 ### Requirement: Minería read-only de .ancleto/memory.db y reporte CASD comparable al baseline
 
-`ancleto telemetry` SHALL minar `.ancleto/memory.db` relativo al directorio actual en modo
-read-only (sin escribir ni migrar): si no existe o no contiene `memory_nodes`, SHALL reportar
-`memory.status = "not-configured"` con conteos en 0 y sin fallar (exit `0`). Cuando existe, SHALL
-reportar nodos activos y superseded totales y por tipo (`rule`/`decision`), y SHALL listar como
-candidatos de poda las reglas activas con antigüedad mayor a `--prune-days` (default `30`) que no
-tengan bloque `Refs:` propio y cuya `memory_key` no esté citada en el contenido de otro nodo
-activo, ordenadas por `memory_key` y sin borrar nada.
+`ancleto telemetry` SHALL minar `.ancleto/memory.db` relativo al directorio actual con el mismo
+camino de copia segura que la base OpenCode: copiar el archivo principal y, si existen, `<db>-wal`
+y `<db>-shm` a un directorio temporal propio; abrir la copia con `node:sqlite` en modo
+`readOnly: true`, `PRAGMA query_only = ON` y `PRAGMA busy_timeout = 5000`; cerrar y eliminar el
+temporal en `finally`. La base original y su directorio NO SHALL abrirse ni tocarse: no se crean
+`-wal`/`-shm` ni otros sidecars junto a la fuente (la memoria real usa `journal_mode = WAL`
+persistente). Si `.ancleto/memory.db` no existe o la copia no contiene `memory_nodes`, SHALL
+reportar `memory.status = "not-configured"` con conteos en 0, `pruneCandidates: []` y exit `0`.
+Un error real de copia, apertura o consulta (p. ej. `SQLITE_BUSY`, archivo corrupto o lado WAL
+inconsistente) NO SHALL reportarse como `not-configured`: SHALL emitir `memory.status = "error"`
+con `memory.error` (mensaje) y exit `1` (fail-closed), emitiendo igual la salida humana/`--json`
+con las métricas de OpenCode ya calculadas. Cuando la copia es legible, SHALL reportar nodos
+activos y superseded totales y por tipo (`rule`/`decision`), y SHALL listar como candidatos de
+poda las reglas activas con antigüedad mayor a `--prune-days` (default `30`) que no tengan bloque
+`Refs:` propio y cuya `memory_key` no esté citada en el contenido de otro nodo activo, ordenadas
+por `memory_key` y sin borrar nada.
 
 El bloque `casd` SHALL preparar el loop offline con `casd.baselineComparable` usando las mismas
 claves que `summarizeStats` de `scripts/eval-baseline.mjs` (`range`, `sessions`, `prompts`,
 `steps`, `activeDays`, `tokens.input/output/reasoning/cacheRead/cacheWrite`, `cost`,
-`tools.calls/succeeded/failed/unfinished`, `modelsCount`), con `null` en los campos que la base no
-pueda derivar, y con `casd.reviewQueue` ordenado por costo descendente con desempate estable. El
-comando NO SHALL escribir archivos del repositorio, ni consultar red, ni invocar un LLM.
+`tools.calls/succeeded/failed/unfinished`, `modelsCount`): `tokens.cacheWrite` SHALL derivarse de
+`tokens.cache.write` (v2) o `tokens_cache_write` (legacy), `tools.succeeded` de tool parts
+`completed`, `tools.failed` de tool parts `error` o exit distinto de 0, y `tools.unfinished` de
+tool parts en estado no terminal presente (`pending`, `running`, etc.). SHALL emitir `null` sólo
+en los campos que la base realmente no pueda derivar (por ejemplo, sin dato de `cache.write` o sin
+parts de tool), y su valor numérico (incluido `0`) cuando sea derivable; `casd.reviewQueue` SHALL
+ordenarse por costo descendente con desempate estable. El comando NO SHALL escribir en el
+proyecto: ni en `opencode.db`, ni en `.ancleto/memory.db`, ni en el directorio de cualquiera de
+las dos; sólo usa directorios temporales propios que elimina en `finally`. NO SHALL consultar red
+ni invocar un LLM.
 
 #### Scenario: Sin `.ancleto/memory.db` la sección queda vacía sin fallar
 
@@ -123,13 +139,28 @@ comando NO SHALL escribir archivos del repositorio, ni consultar red, ni invocar
 #### Scenario: Minería de memoria con candidatos de poda
 
 - **WHEN** `.ancleto/memory.db` contiene reglas activas antiguas sin citas, reglas citadas, decisiones y nodos superseded
-- **THEN** los conteos separan activos/superseded y `rule`/`decision`
+- **THEN** `memory.status` es `"ok"` y los conteos separan activos/superseded y `rule`/`decision`
 - **AND** `pruneCandidates` sólo incluye reglas activas sin citas propias ni citadas por otro nodo activo y más antiguas que `--prune-days`
-- **AND** la base de memoria permanece sin cambios
+- **AND** la base de memoria y su directorio permanecen sin cambios
+
+#### Scenario: Memoria WAL se mina sobre copia temporal sin sidecars junto a la fuente
+
+- **WHEN** `.ancleto/memory.db` existe en modo WAL con `-wal`/`-shm` presentes y se ejecuta `ancleto telemetry --json`
+- **THEN** la minería opera sobre una copia en directorio temporal propio, abierta con `readOnly: true`, `query_only` y `busy_timeout = 5000`, y sale con exit `0`
+- **AND** la base original y sus `-wal`/`-shm` conservan bytes y estado sin cambios y no se crean sidecars nuevos junto a la fuente
+- **AND** el temporal se elimina al terminar
+
+#### Scenario: Error real de minería de memoria falla cerrado con exit 1
+
+- **WHEN** falla la copia, apertura o consulta de `.ancleto/memory.db` (por ejemplo `SQLITE_BUSY`, archivo corrupto o lado WAL inconsistente)
+- **THEN** `memory.status` es `"error"` con `memory.error` (mensaje) y el comando sale con exit `1` (fail-closed)
+- **AND** la salida humana/`--json` se emite igual con las métricas de OpenCode ya calculadas
+- **AND** el estado nunca se reporta como `not-configured`
 
 #### Scenario: CASD exponen claves comparables al baseline
 
 - **WHEN** se inspecciona el bloque `casd` de `ancleto telemetry --json`
-- **THEN** `casd.baselineComparable` contiene las mismas claves que `summarizeStats` de `scripts/eval-baseline.mjs`, usando `null` donde no hay dato
+- **THEN** `casd.baselineComparable` contiene las mismas claves que `summarizeStats` de `scripts/eval-baseline.mjs`
+- **AND** `tokens.cacheWrite` y `tools.succeeded`/`tools.failed`/`tools.unfinished` se derivan de la base cuando son derivables, y vale `null` sólo cuando la base no puede derivar el campo (sin dato de `cache.write` o sin parts de tool)
 - **AND** `casd.reviewQueue` está ordenado de forma determinista por `costUsd` descendente y desempate estable
-- **AND** el comando no escribe archivos ni modifica `opencode.db` o `.ancleto/memory.db`
+- **AND** el comando no escribe en el proyecto: ni en `opencode.db`, ni en `.ancleto/memory.db`, ni en sus directorios; sólo usa temporales propios que elimina

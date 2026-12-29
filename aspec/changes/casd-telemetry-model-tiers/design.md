@@ -75,9 +75,13 @@ ancleto telemetry [--since <N>d] [--db <path>] [--prune-days <N>] [--json] [--he
   `ANCLETO_OPENCODE_DB` o `~/.local/share/opencode/opencode.db`.
 - `--json` emite JSON parseable con `schemaVersion: 1`; sin `--json` imprime un resumen humano
   legible (totales, tabla por proyecto/change, sección memoria, nota CASD).
-- Exit codes: `0` ok; `1` base ausente, esquema no soportado/columnas faltantes o error de
-  lectura SQLite (fail-closed); `2` uso inválido. Con `--json` y exit 1 se emite
+- Exit codes: `0` ok (incluye `memory.status = "not-configured"`); `1` base opencode ausente,
+  esquema no soportado/columnas faltantes, error de lectura SQLite o error real de minería de
+  memoria (fail-closed); `2` uso inválido. Si falla la apertura/lectura de `opencode.db`, con
+  `--json` se emite
   `{ "ok": false, "error": { "code": "DB_NOT_FOUND|SCHEMA_UNSUPPORTED|SCHEMA_INVALID|SQLITE_ERROR", "message": "..." } }`.
+  Si el error es sólo de minería de memoria, la salida (humana/`--json`) se emite igual con las
+  métricas de opencode ya calculadas, `memory.status = "error"` y `memory.error`, y el exit es `1`.
 - `--help` imprime `TELEMETRY_USAGE` y sale 0.
 - `src/cli/index.js` registra el subcomando en el dispatch y en la ayuda.
 
@@ -97,7 +101,9 @@ Flujo (mismo camino para default y `--db`):
 
 La base original nunca se abre ni se escribe (verificable comparando estado/bytes del fixture
 antes y después en los tests). La llamada `opencodeDbPath()` de `src/cli/index.js` delega en
-`resolveOpencodeDbPath()` de `src/core/telemetry.js` para no duplicar la resolución.
+`resolveOpencodeDbPath()` de `src/core/telemetry.js` para no duplicar la resolución. El mismo
+mecanismo de copia segura se usa para `.ancleto/memory.db` (§3.5): la fuente y su directorio nunca
+se abren.
 
 ### 3.3 Detección de esquema y fail-closed
 
@@ -128,9 +134,13 @@ Definiciones:
 
 - `sessions.root`: sesiones con `parent_id` nulo o vacío; `sessions.child`: con `parent_id`.
 - `assistantTurns`: filas de mensaje con `data.role === 'assistant'`.
-- `toolCalls`: parts con `data.type === 'tool'`.
+- `toolCalls`: parts con `data.type === 'tool'`. Para `casd.baselineComparable`, un tool part con
+  estado `completed` cuenta como `succeeded`, `error` o exit distinto de 0 como `failed`, y un
+  estado no terminal presente (`pending`, `running`, etc.) como `unfinished`.
 - Tokens: de `data.tokens` de mensajes assistant → `input`, `cacheRead` (`tokens.cache.read` o
-  `tokens_cache_read` legacy), `output`, `reasoning`.
+  `tokens_cache_read` legacy), `output`, `reasoning`. `cacheWrite` (`tokens.cache.write` o
+  `tokens_cache_write` legacy) NO se acumula en las métricas por sesión/proyecto/change: vive sólo
+  en `casd.baselineComparable` (§3.6).
 - `costUsd`: suma de `data.cost` de mensajes assistant (redondeo a 4 decimales).
 - `durationMs`: por sesión, `max(0, time_updated - time_created)` para sesiones con al menos un
   turno assistant; `p50`/`p90` por rango más cercano (`ceil(p/100 * n)`-ésimo valor ordenado).
@@ -171,7 +181,8 @@ Contrato `--json` (aditivo y versionado):
     }
   ],
   "memory": {
-    "status": "ok|not-configured",
+    "status": "ok|not-configured|error",
+    "error": null,
     "active": 0,
     "superseded": 0,
     "rules": { "active": 0, "superseded": 0 },
@@ -185,9 +196,9 @@ Contrato `--json` (aditivo y versionado):
       "prompts": 0,
       "steps": 0,
       "activeDays": 0,
-      "tokens": { "input": 0, "output": 0, "reasoning": 0, "cacheRead": 0, "cacheWrite": null },
+      "tokens": { "input": 0, "output": 0, "reasoning": 0, "cacheRead": 0, "cacheWrite": 0 },
       "cost": 0,
-      "tools": { "calls": 0, "succeeded": null, "failed": 0, "unfinished": null },
+      "tools": { "calls": 0, "succeeded": 0, "failed": 0, "unfinished": 0 },
       "modelsCount": 0
     },
     "reviewQueue": [{ "change": "slug", "project": "D:/repo", "sessions": 0, "turns": 0, "toolCalls": 0, "tokens": {}, "costUsd": 0, "models": [] }]
@@ -201,12 +212,23 @@ documente.
 
 ### 3.5 Minería de `.ancleto/memory.db`
 
+`.ancleto/memory.db` es WAL persistente (`src/core/memory/database.js` fija `journal_mode = WAL`):
+abrirla read-only directamente materializa `<db>-shm` y `<db>-wal` junto a la fuente. Por eso la
+minería usa el MISMO camino de copia segura que `opencode.db`:
+
 - Ruta fija: `join(process.cwd(), '.ancleto', 'memory.db')`, relativa al proyecto actual.
 - Si no existe: `memory.status = "not-configured"` con conteos en 0 y `pruneCandidates: []`, sin
   fallar ni bajar el exit code.
-- Si existe: apertura read-only (`DatabaseSync(path, { readOnly: true })` +
-  `PRAGMA query_only = ON`); nunca se copia ni se modifica. Se valida que exista `memory_nodes`
-  (si falta → `memory.status = "not-configured"` con aviso, sin romper la telemetría).
+- Si existe: copiar el archivo principal y, si existen, `<db>-wal` y `<db>-shm` a un directorio
+  temporal propio; abrir la copia con `DatabaseSync(copyPath, { readOnly: true })`, ejecutar
+  `PRAGMA query_only = ON` y `PRAGMA busy_timeout = 5000`; cerrar la copia y eliminar el temporal
+  en `finally`. La base original y su directorio nunca se abren ni se tocan: no se crean sidecars
+  nuevos junto a la fuente.
+- Si la copia no contiene `memory_nodes`: `memory.status = "not-configured"` (sin fallar).
+- Un error real de copia, apertura o consulta (p. ej. `SQLITE_BUSY`, archivo corrupto o lado WAL
+  inconsistente) NO se reporta como `not-configured`: se emite `memory.status = "error"` con
+  `memory.error` (mensaje), exit code `1` (fail-closed), y la salida humana/`--json` se emite igual
+  con las métricas de opencode ya calculadas.
 - Conteos: totales `active`/`superseded` y desglose `rules`/`decisions` por `type`/`status`.
 - Candidatos de poda (`--prune-days`, default 30): nodos `type = 'rule'`, `status = 'active'`,
   `created_at` anterior a `now - pruneDays*86400000`, sin bloque `Refs:` en `content` y cuyo
@@ -217,15 +239,22 @@ documente.
 
 ### 3.6 CASD y comparación con el baseline
 
-El bloque `casd` no ejecuta LLM, no escribe archivos ni aplica cambios: prepara insumos para el
-loop offline (revisión → destilación → gate con `scripts/eval-baseline.mjs`).
+El bloque `casd` no ejecuta LLM, no escribe en el proyecto (no toca `opencode.db`,
+`.ancleto/memory.db` ni sus directorios; sólo usa temporales propios que elimina) ni aplica
+cambios: prepara insumos para el loop offline (revisión → destilación → gate con
+`scripts/eval-baseline.mjs`).
 
 - `casd.baselineComparable` usa las mismas claves que `summarizeStats` de
   `scripts/eval-baseline.mjs` (`range`, `sessions`, `prompts`, `steps`, `activeDays`,
   `tokens.{input,output,reasoning,cacheRead,cacheWrite}`, `cost`, `tools.{calls,succeeded,failed,unfinished}`,
   `modelsCount`). `prompts` = mensajes con `data.role === 'user'`; `steps` = turnos assistant;
-  `activeDays` = días UTC distintos con actividad; donde la DB no tiene el dato (`cacheWrite`,
-  `tools.succeeded`, `tools.unfinished`) se emite `null`, igual que `summarizeStats`.
+  `activeDays` = días UTC distintos con actividad; `tokens.cacheWrite` = suma de `tokens.cache.write`
+  (v2) o `tokens_cache_write` (legacy) de mensajes assistant; `tools.succeeded` = tool parts
+  `completed`; `tools.failed` = tool parts `error` o exit distinto de 0; `tools.unfinished` = tool
+  parts en estado no terminal presente (`pending`, `running`, etc.). Se emite `null` sólo cuando la
+  base realmente no puede derivar el campo (por ejemplo, ningún mensaje assistant expone cache
+  write en la ventana o la base no tiene parts de tool); si el dato es derivable se emite su valor
+  numérico, incluido `0`.
 - Cómo comparar: correr `node scripts/eval-baseline.mjs --out baseline.json` (usa `opencode stats
   --days 30 --json` y `--project .`) y `ancleto telemetry --since 30d --json`; comparar campo a
   campo `baseline.statsProject.summary` (o `stats30d.summary` para toda la máquina) contra
@@ -286,7 +315,9 @@ loop offline (revisión → destilación → gate con `scripts/eval-baseline.mjs
 
 Los tests exactos actuales (`test/cli-risk.test.js` con `deepEqual`, `test/cli-state.test.js`)
 se actualizan agregando `routing` a la forma esperada sin alterar aserciones de campos
-existentes; `schemaVersion` sigue en `1`.
+existentes; los payloads reales conservan sus campos actuales (en `risk`: `ok`, `risk`,
+`recommendedPath`, `paths`, `signals`; en `state next`: `change`, `state`, `next`, `pendingGates`,
+`parallelActions`, `events`, `inferred`) y ninguno agrega `schemaVersion`.
 
 ## 5. Allowlists y mirrors (R4)
 
@@ -327,7 +358,7 @@ existentes; `schemaVersion` sigue en `1`.
 | WAL inconsistente al copiar | Copiar `<db>-wal` y `<db>-shm` cuando existan; la apertura read-only falla cerrado (`SQLITE_ERROR`) si SQLite no puede resolverla. |
 | Nombres de columnas v2 no relevados | Validación con `PRAGMA table_info` y fixture; si falta una columna requerida, fail-closed; nunca se abre la DB viva. |
 | "Uso" de reglas no registrado en `.ancleto/memory.db` | Heurística determinista documentada (citas por otros nodos activos + antigüedad) y salida sólo como candidatos para revisión humana, nunca borrado. |
-| `routing` aditivo rompe tests de forma exacta | Actualizar las expectativas `deepEqual` agregando el campo nuevo sin cambiar los campos existentes; `schemaVersion` permanece en `1`. |
+| `routing` aditivo rompe tests de forma exacta | Actualizar las expectativas `deepEqual` agregando el campo nuevo sin cambiar los campos existentes; los payloads conservan exactamente sus campos actuales. |
 | `state next` excede 50 ms | `routing` es puro en CLI y no lee catálogo ni disco; modelos sólo se resuelven en `ancleto risk`. |
 | `windowsHide` no se prueba visualmente en CI Linux | Guard estático sobre todos los call sites + test dinámico del plugin que captura opciones; opción inocua fuera de Windows. |
 | Privacidad de telemetría | Todo es local, read-only sobre copia, sin red ni escritura; no se agrega telemetría remota. |

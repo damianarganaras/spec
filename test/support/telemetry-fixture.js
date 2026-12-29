@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -42,6 +42,20 @@ export function fileFingerprint(filePath) {
   }
   const hash = createHash('sha256').update(readFileSync(filePath)).digest('hex')
   return { size: st.size, mtimeMs: st.mtimeMs, hash }
+}
+
+export function snapshotFiles(dir) {
+  const out = {}
+  for (const name of readdirSync(dir).sort()) {
+    const abs = join(dir, name)
+    const st = statSync(abs)
+    if (st.isDirectory()) {
+      out[`${name}/`] = snapshotFiles(abs)
+    } else {
+      out[name] = fileFingerprint(abs)
+    }
+  }
+  return out
 }
 
 // Crea una base opencode fixture con esquema v2 o legacy. Devuelve la conexion
@@ -123,10 +137,20 @@ export function buildOpencodeDatabase({ dbPath, schema = 'v2', data = {}, wal = 
   }
 }
 
-export function createMemoryDatabase({ memoryPath, rows = [], createTable = true }) {
+export function createMemoryDatabase({
+  memoryPath,
+  rows = [],
+  createTable = true,
+  wal = false,
+  keepOpen = false
+}) {
   mkdirSync(dirname(memoryPath), { recursive: true })
   const db = new DatabaseSync(memoryPath)
   try {
+    if (wal) {
+      db.exec('PRAGMA journal_mode = WAL')
+      db.exec('PRAGMA wal_autocheckpoint = 0')
+    }
     if (createTable) {
       db.exec(`
         CREATE TABLE memory_nodes (
@@ -144,8 +168,14 @@ export function createMemoryDatabase({ memoryPath, rows = [], createTable = true
         insert.run(row.memory_key, row.type, row.status, row.content ?? '', row.created_at)
       }
     }
+    if (keepOpen) return db
+  } catch (error) {
+    try { db.close() } catch { /* conexion ya cerrada */ }
+    throw error
   } finally {
-    db.close()
+    if (!keepOpen) {
+      try { db.close() } catch { /* conexion ya cerrada */ }
+    }
   }
 }
 

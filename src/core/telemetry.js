@@ -73,9 +73,9 @@ export function detectTelemetrySchema(db) {
   return { schema: selected, tables: spec }
 }
 
-function openCopiedDatabase(dbPath) {
+function openCopiedDatabase(dbPath, { prefix = 'ancleto-telemetry-', label = 'base de opencode', busyTimeoutMs = null } = {}) {
   if (!dbPath || !existsSync(dbPath)) {
-    throw new TelemetryError('DB_NOT_FOUND', `no se encontro la base de opencode en ${dbPath}`)
+    throw new TelemetryError('DB_NOT_FOUND', `no se encontro la ${label} en ${dbPath}`)
   }
   let tempDir = null
   let db = null
@@ -90,7 +90,7 @@ function openCopiedDatabase(dbPath) {
     }
   }
   try {
-    tempDir = mkdtempSync(join(tmpdir(), 'ancleto-telemetry-'))
+    tempDir = mkdtempSync(join(tmpdir(), prefix))
     const copyPath = join(tempDir, basename(dbPath))
     copyFileSync(dbPath, copyPath)
     for (const suffix of ['-wal', '-shm']) {
@@ -99,11 +99,12 @@ function openCopiedDatabase(dbPath) {
     }
     db = new DatabaseSync(copyPath, { readOnly: true })
     db.exec('PRAGMA query_only = ON')
+    if (busyTimeoutMs !== null) db.exec(`PRAGMA busy_timeout = ${Number(busyTimeoutMs)}`)
     return { db, close }
   } catch (error) {
     close()
     if (error instanceof TelemetryError) throw error
-    throw new TelemetryError('SQLITE_ERROR', `no se pudo abrir la base de opencode: ${error?.message || error}`)
+    throw new TelemetryError('SQLITE_ERROR', `no se pudo abrir la ${label}: ${error?.message || error}`)
   }
 }
 
@@ -144,6 +145,13 @@ function tokensFromMessage(data) {
   }
 }
 
+function hasCacheWriteData(data) {
+  const tokens = data.tokens && typeof data.tokens === 'object' ? data.tokens : {}
+  const cache = tokens.cache && typeof tokens.cache === 'object' ? tokens.cache : {}
+  const value = cache.write ?? data.tokens_cache_write
+  return value !== undefined && value !== null
+}
+
 function modelFromMessage(data) {
   const nested = data.model && typeof data.model === 'object' ? data.model : {}
   const provider = data.providerID ?? data.provider_id ?? nested.providerID ?? nested.provider
@@ -156,12 +164,15 @@ function modelFromMessage(data) {
   return provider ? `${provider}/${model}` : model
 }
 
-function isToolFailure(data) {
+function toolOutcome(data) {
   const state = data.state && typeof data.state === 'object' ? data.state : null
-  if (!state) return false
-  if (state.status === 'error') return true
-  const exit = state.metadata && state.metadata.exit
-  return exit !== undefined && exit !== null && toNumber(exit) !== 0
+  const status = state && typeof state.status === 'string' ? state.status : null
+  const exit = state && state.metadata ? state.metadata.exit : undefined
+  const failedExit = exit !== undefined && exit !== null && toNumber(exit) !== 0
+  if (status === 'error') return 'failed'
+  if (status === 'completed') return failedExit ? 'failed' : 'succeeded'
+  if (status !== null) return 'unfinished'
+  return failedExit ? 'failed' : 'unfinished'
 }
 
 function percentile(sorted, p) {
@@ -176,7 +187,6 @@ function emptyMetrics() {
     assistantTurns: 0,
     toolCalls: 0,
     tokens: { input: 0, cacheRead: 0, output: 0, reasoning: 0 },
-    cacheWrite: 0,
     costUsd: 0,
     durations: [],
     models: new Set()
@@ -188,7 +198,6 @@ function addMessageToMetrics(metrics, tokens, cost, model) {
   metrics.tokens.output += tokens.output
   metrics.tokens.reasoning += tokens.reasoning
   metrics.tokens.cacheRead += tokens.cacheRead
-  metrics.cacheWrite += tokens.cacheWrite
   metrics.costUsd += toNumber(cost)
   if (model) metrics.models.add(model)
 }
@@ -262,8 +271,8 @@ function attributeChange(title, knownSlugs) {
   return matches[0]
 }
 
-function emptyMemory(status) {
-  return {
+function emptyMemory(status, error = null) {
+  const memory = {
     status,
     active: 0,
     superseded: 0,
@@ -271,6 +280,8 @@ function emptyMemory(status) {
     decisions: { active: 0, superseded: 0 },
     pruneCandidates: []
   }
+  if (status === 'error') memory.error = error || 'error al leer la base de memoria'
+  return memory
 }
 
 function parseTimestamp(value) {
@@ -285,10 +296,14 @@ function parseTimestamp(value) {
 function readMemoryTelemetry({ cwd, now, pruneDays }) {
   const memoryPath = join(cwd, '.ancleto', 'memory.db')
   if (!existsSync(memoryPath)) return emptyMemory('not-configured')
-  let db = null
+  let handle = null
   try {
-    db = new DatabaseSync(memoryPath, { readOnly: true })
-    db.exec('PRAGMA query_only = ON')
+    handle = openCopiedDatabase(memoryPath, {
+      prefix: 'ancleto-telemetry-memory-',
+      label: 'base de memoria',
+      busyTimeoutMs: 5000
+    })
+    const db = handle.db
     if (!tableNames(db).has('memory_nodes')) return emptyMemory('not-configured')
     const rows = db.prepare('SELECT rowid AS rid, memory_key, type, status, content, created_at FROM memory_nodes').all()
     const active = rows.filter((row) => row.status === 'active')
@@ -334,12 +349,10 @@ function readMemoryTelemetry({ cwd, now, pruneDays }) {
       decisions,
       pruneCandidates
     }
-  } catch {
-    return emptyMemory('not-configured')
+  } catch (error) {
+    return emptyMemory('error', error?.message || String(error))
   } finally {
-    if (db) {
-      try { db.close() } catch { /* base de memoria ya cerrada */ }
-    }
+    if (handle) handle.close()
   }
 }
 
@@ -390,6 +403,10 @@ export function collectTelemetry({
     const activeDays = new Set()
     let prompts = 0
     let toolFailed = 0
+    let toolSucceeded = 0
+    let toolUnfinished = 0
+    let cacheWriteTotal = 0
+    let hasCacheWrite = false
 
     for (const session of sessionRows) {
       const sessionId = String(session.id)
@@ -424,13 +441,18 @@ export function collectTelemetry({
         if (data.role !== 'assistant') continue
         sessionMetrics.assistantTurns += 1
         const tokens = tokensFromMessage(data)
+        if (hasCacheWriteData(data)) hasCacheWrite = true
+        cacheWriteTotal += tokens.cacheWrite
         addMessageToMetrics(sessionMetrics, tokens, data.cost, modelFromMessage(data))
       }
       const parts = partsBySession.get(sessionId) || []
       for (const data of parts) {
         if (data.type !== 'tool') continue
         sessionMetrics.toolCalls += 1
-        if (isToolFailure(data)) toolFailed += 1
+        const outcome = toolOutcome(data)
+        if (outcome === 'succeeded') toolSucceeded += 1
+        else if (outcome === 'failed') toolFailed += 1
+        else toolUnfinished += 1
       }
 
       const timeCreated = toNumber(session.time_created)
@@ -451,7 +473,6 @@ export function collectTelemetry({
         target.tokens.cacheRead += sessionMetrics.tokens.cacheRead
         target.tokens.output += sessionMetrics.tokens.output
         target.tokens.reasoning += sessionMetrics.tokens.reasoning
-        target.cacheWrite += sessionMetrics.cacheWrite
         target.costUsd += sessionMetrics.costUsd
         target.durations.push(...sessionMetrics.durations)
         for (const model of sessionMetrics.models) target.models.add(model)
@@ -466,7 +487,6 @@ export function collectTelemetry({
         changeMetrics.tokens.cacheRead += sessionMetrics.tokens.cacheRead
         changeMetrics.tokens.output += sessionMetrics.tokens.output
         changeMetrics.tokens.reasoning += sessionMetrics.tokens.reasoning
-        changeMetrics.cacheWrite += sessionMetrics.cacheWrite
         changeMetrics.costUsd += sessionMetrics.costUsd
         changeMetrics.durations.push(...sessionMetrics.durations)
         for (const model of sessionMetrics.models) changeMetrics.models.add(model)
@@ -538,14 +558,14 @@ export function collectTelemetry({
           output: totalsAcc.tokens.output,
           reasoning: totalsAcc.tokens.reasoning,
           cacheRead: totalsAcc.tokens.cacheRead,
-          cacheWrite: null
+          cacheWrite: hasCacheWrite ? cacheWriteTotal : null
         },
         cost: globalMetrics.costUsd,
         tools: {
           calls: globalMetrics.toolCalls,
-          succeeded: null,
+          succeeded: globalMetrics.toolCalls > 0 ? toolSucceeded : null,
           failed: toolFailed,
-          unfinished: null
+          unfinished: globalMetrics.toolCalls > 0 ? toolUnfinished : null
         },
         modelsCount: totalsAcc.models.size
       },

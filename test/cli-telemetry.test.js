@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { run, withDir, snapshotTree } from './support/cli.js'
 import {
@@ -86,6 +86,14 @@ describe('CLI telemetry — contrato JSON, salida humana y errores', () => {
       assert.deepEqual(Object.keys(payload.casd), ['baselineComparable', 'reviewQueue'])
       assert.equal(payload.casd.baselineComparable.range, '90d')
       assert.equal(payload.casd.baselineComparable.sessions, 3)
+      assert.equal(payload.casd.baselineComparable.tokens.cacheWrite, 15)
+      assert.deepEqual(payload.casd.baselineComparable.tools, {
+        calls: 3,
+        succeeded: 2,
+        failed: 1,
+        unfinished: 0
+      })
+      assert.equal(Object.hasOwn(payload.totals.tokens, 'cacheWrite'), false)
       assert.equal(payload.casd.reviewQueue.length, 1)
       assert.deepEqual(snapshotTree(dir), before, 'telemetry es read-only')
       assert.deepEqual(readdirSync(tmpRoot), [], 'el temporal se limpia en exito')
@@ -274,6 +282,133 @@ describe('CLI telemetry — contrato JSON, salida humana y errores', () => {
         }
       ])
       assert.deepEqual(snapshotTree(dir), before, 'memory.db permanece sin cambios')
+    })
+  })
+
+  it('memory.db WAL cerrado se mina por copia temporal sin crear sidecars junto a la fuente', () => {
+    withDir((dir) => {
+      const { env, tmpRoot } = setupCliFixture(dir)
+      const memoryPath = join(dir, '.ancleto', 'memory.db')
+      const oldIso = new Date(Date.now() - 60 * DAY_MS).toISOString()
+      createMemoryDatabase({
+        memoryPath,
+        rows: [
+          {
+            memory_key: 'rule-wal',
+            type: 'rule',
+            status: 'active',
+            content: 'contenido en wal',
+            created_at: oldIso
+          }
+        ],
+        wal: true
+      })
+      const walPath = `${memoryPath}-wal`
+      const shmPath = `${memoryPath}-shm`
+      assert.equal(existsSync(walPath), false, 'el fixture WAL cerrado no deja -wal')
+      assert.equal(existsSync(shmPath), false, 'el fixture WAL cerrado no deja -shm')
+      const before = snapshotTree(dir)
+      const r = run(['telemetry', '--db', 'opencode.db', '--json'], dir, env)
+      assert.equal(r.status, 0, r.stderr || r.stdout)
+      const payload = JSON.parse(r.stdout)
+      assert.equal(payload.memory.status, 'ok')
+      assert.equal(payload.memory.active, 1)
+      assert.deepEqual(payload.memory.pruneCandidates.map((c) => c.memory_key), ['rule-wal'])
+      assert.equal(existsSync(walPath), false, 'no crea -wal junto a la fuente')
+      assert.equal(existsSync(shmPath), false, 'no crea -shm junto a la fuente')
+      assert.deepEqual(snapshotTree(dir), before, 'la fuente y su directorio quedan intactos')
+      assert.deepEqual(readdirSync(tmpRoot), [], 'el temporal se limpia')
+    })
+  })
+
+  it('memory.db WAL abierto con -wal/-shm conserva bytes y estado de la fuente', () => {
+    withDir((dir) => {
+      const { env, tmpRoot } = setupCliFixture(dir)
+      const memoryPath = join(dir, '.ancleto', 'memory.db')
+      const oldIso = new Date(Date.now() - 10 * DAY_MS).toISOString()
+      let memHandle = null
+      try {
+        memHandle = createMemoryDatabase({
+          memoryPath,
+          rows: [
+            {
+              memory_key: 'rule-wal-open',
+              type: 'rule',
+              status: 'active',
+              content: 'contenido en wal abierto',
+              created_at: oldIso
+            }
+          ],
+          wal: true,
+          keepOpen: true
+        })
+        const walPath = `${memoryPath}-wal`
+        const shmPath = `${memoryPath}-shm`
+        assert.equal(existsSync(walPath), true, 'el fixture WAL abierto tiene -wal')
+        assert.equal(existsSync(shmPath), true, 'el fixture WAL abierto tiene -shm')
+        const before = snapshotTree(dir)
+        const r = run(['telemetry', '--db', 'opencode.db', '--json'], dir, env)
+        assert.equal(r.status, 0, r.stderr || r.stdout)
+        const payload = JSON.parse(r.stdout)
+        assert.equal(payload.memory.status, 'ok')
+        assert.equal(payload.memory.active, 1)
+        assert.deepEqual(snapshotTree(dir), before, 'memory.db, -wal y -shm sin cambios')
+        assert.deepEqual(readdirSync(tmpRoot), [], 'el temporal se limpia')
+      } finally {
+        try { if (memHandle) memHandle.close() } catch { /* conexion ya cerrada */ }
+      }
+    })
+  })
+
+  it('memoria corrupta sale 1 con memory.status error y emite igual JSON y salida humana', () => {
+    withDir((dir) => {
+      const { env, tmpRoot } = setupCliFixture(dir)
+      const memoryPath = join(dir, '.ancleto', 'memory.db')
+      mkdirSync(dirname(memoryPath), { recursive: true })
+      writeFileSync(memoryPath, 'esto no es una base sqlite valida')
+      const before = snapshotTree(dir)
+
+      const jsonRun = run(['telemetry', '--db', 'opencode.db', '--json'], dir, env)
+      assert.equal(jsonRun.status, 1, jsonRun.stderr || jsonRun.stdout)
+      const payload = JSON.parse(jsonRun.stdout)
+      assert.equal(payload.ok, true)
+      assert.deepEqual(payload.totals, EXPECTED_TOTALS)
+      assert.equal(payload.memory.status, 'error')
+      assert.equal(typeof payload.memory.error, 'string')
+      assert.ok(payload.memory.error.length > 0)
+      assert.equal(payload.memory.active, 0)
+      assert.deepEqual(payload.memory.pruneCandidates, [])
+      assert.equal(payload.casd.baselineComparable.range, '90d')
+      assert.deepEqual(snapshotTree(dir), before)
+      assert.deepEqual(readdirSync(tmpRoot), [])
+
+      const humanRun = run(['telemetry', '--db', 'opencode.db'], dir, env)
+      assert.equal(humanRun.status, 1, humanRun.stderr || humanRun.stdout)
+      assert.match(humanRun.stdout, /ancleto: telemetry/)
+      assert.match(humanRun.stdout, /turnos assistant: 3/)
+      assert.match(humanRun.stdout, /memoria \(\.ancleto\/memory\.db\): error/)
+      assert.match(humanRun.stdout, /memoria error: /)
+      assert.match(humanRun.stdout, /casd: baseline comparable 90d/)
+      assert.deepEqual(snapshotTree(dir), before)
+      assert.deepEqual(readdirSync(tmpRoot), [])
+    })
+  })
+
+  it('memory.db sin tabla memory_nodes sale 0 con memory.status not-configured', () => {
+    withDir((dir) => {
+      const { env, tmpRoot } = setupCliFixture(dir)
+      const memoryPath = join(dir, '.ancleto', 'memory.db')
+      createMemoryDatabase({ memoryPath, rows: [], createTable: false })
+      const before = snapshotTree(dir)
+      const r = run(['telemetry', '--db', 'opencode.db', '--json'], dir, env)
+      assert.equal(r.status, 0, r.stderr || r.stdout)
+      const payload = JSON.parse(r.stdout)
+      assert.equal(payload.memory.status, 'not-configured')
+      assert.equal(payload.memory.active, 0)
+      assert.equal(payload.memory.superseded, 0)
+      assert.deepEqual(payload.memory.pruneCandidates, [])
+      assert.deepEqual(snapshotTree(dir), before)
+      assert.deepEqual(readdirSync(tmpRoot), [])
     })
   })
 

@@ -30,8 +30,8 @@ function listSourceFiles(dir) {
   return out
 }
 
-// Encuentra el ')' que cierra el '(' en `openIndex`, ignorando strings y comentarios.
-function findClosingParen(source, openIndex) {
+// Encuentra el delimitador de cierre que balancea `openIndex`, ignorando strings y comentarios.
+function findClosingDelimiter(source, openIndex, openChar, closeChar) {
   let depth = 0
   let quote = null
   for (let i = openIndex; i < source.length; i += 1) {
@@ -54,13 +54,21 @@ function findClosingParen(source, openIndex) {
       i = end + 1
       continue
     }
-    if (ch === '(') depth += 1
-    if (ch === ')') {
+    if (ch === openChar) depth += 1
+    if (ch === closeChar) {
       depth -= 1
       if (depth === 0) return i
     }
   }
   return -1
+}
+
+function findClosingParen(source, openIndex) {
+  return findClosingDelimiter(source, openIndex, '(', ')')
+}
+
+function findClosingBrace(source, openIndex) {
+  return findClosingDelimiter(source, openIndex, '{', '}')
 }
 
 function splitTopLevelArgs(text) {
@@ -130,6 +138,32 @@ function maskCommentsAndStrings(source) {
   return out.join('')
 }
 
+function objectDeclarations(source, masked) {
+  const declarations = new Map()
+  const declRe = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*\{/g
+  let match
+  while ((match = declRe.exec(masked)) !== null) {
+    const openIndex = masked.indexOf('{', match.index)
+    const closeIndex = findClosingBrace(source, openIndex)
+    if (closeIndex !== -1) declarations.set(match[1], source.slice(openIndex, closeIndex + 1))
+  }
+  return declarations
+}
+
+function countWindowsHide(text, declarations, seen = new Set()) {
+  let count = (text.match(/\bwindowsHide\b/g) || []).length
+  const spreadRe = /\.\.\.\s*([A-Za-z_$][\w$]*)/g
+  let match
+  while ((match = spreadRe.exec(text)) !== null) {
+    const name = match[1]
+    if (seen.has(name)) continue
+    seen.add(name)
+    const body = declarations.get(name)
+    if (body) count += countWindowsHide(body, declarations, seen)
+  }
+  return count
+}
+
 function scanSpawnCallSites() {
   const roots = ['plugins', join('src'), join('scripts'), join('test', 'support')]
   const violations = []
@@ -138,6 +172,7 @@ function scanSpawnCallSites() {
     for (const file of listSourceFiles(join(ROOT, rootRel))) {
       const source = readFileSync(file, 'utf8')
       const masked = maskCommentsAndStrings(source)
+      const declarations = objectDeclarations(source, masked)
       SPAWN_CALL.lastIndex = 0
       let match
       while ((match = SPAWN_CALL.exec(masked)) !== null) {
@@ -159,8 +194,11 @@ function scanSpawnCallSites() {
           violations.push(`${label}: falta el objeto de opciones`)
           continue
         }
-        if (!/windowsHide\s*:\s*true/.test(options)) {
-          violations.push(`${label}: opciones sin windowsHide: true -> ${options.trim()}`)
+        const hideCount = countWindowsHide(options, declarations)
+        if (!/windowsHide\s*:\s*true/.test(options) || hideCount !== 1) {
+          violations.push(
+            `${label}: opciones deben incluir windowsHide: true exactamente una vez (encontradas ${hideCount}) -> ${options.trim()}`
+          )
         }
       }
     }

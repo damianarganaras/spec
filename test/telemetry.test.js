@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import {
   TELEMETRY_SCHEMA_VERSION,
@@ -20,6 +20,7 @@ import {
   createMemoryDatabase,
   fileFingerprint,
   sampleTelemetryData,
+  snapshotFiles,
   withTempDir
 } from './support/telemetry-fixture.js'
 
@@ -185,11 +186,18 @@ describe('telemetria core — copia segura de opencode.db y agregacion', () => {
             prompts: 2,
             steps: 3,
             activeDays: 3,
-            tokens: { input: 350, output: 130, reasoning: 30, cacheRead: 200, cacheWrite: null },
+            tokens: { input: 350, output: 130, reasoning: 30, cacheRead: 200, cacheWrite: 15 },
             cost: 0.6123,
-            tools: { calls: 3, succeeded: null, failed: 1, unfinished: null },
+            tools: { calls: 3, succeeded: 2, failed: 1, unfinished: 0 },
             modelsCount: 2
           })
+          assert.equal(Object.hasOwn(result.totals.tokens, 'cacheWrite'), false)
+          assert.equal(Object.hasOwn(result.projects[0].totals.tokens, 'cacheWrite'), false)
+          assert.equal(
+            Object.hasOwn(result.projects[0].changes[0].totals.tokens, 'cacheWrite'),
+            false
+          )
+          assert.equal(Object.hasOwn(result.casd.reviewQueue[0].tokens, 'cacheWrite'), false)
           assert.deepEqual(result.casd.reviewQueue, [
             {
               change: 'demo-telemetry',
@@ -241,6 +249,124 @@ describe('telemetria core — copia segura de opencode.db y agregacion', () => {
       } finally {
         if (handle) handle.close()
       }
+    })
+  })
+
+  it('deriva cacheWrite y outcomes de tools; null solo cuando no hay datos derivables', () => {
+    withTempDir('ancleto-telemetry-derived-', (dir) => {
+      const projectDir = join(dir, 'project')
+      mkdirSync(projectDir, { recursive: true })
+      const created = TELEMETRY_NOW - DAY_MS
+      const baseSession = {
+        id: 's1',
+        parent_id: null,
+        title: 'trabajo',
+        directory: projectDir,
+        time_created: created,
+        time_updated: created + 1000
+      }
+      const buildFixture = (name, data) => {
+        const dbPath = join(dir, `${name}.db`)
+        const db = buildOpencodeDatabase({ dbPath, schema: 'v2', data })
+        db.close()
+        return dbPath
+      }
+
+      const derivedPath = buildFixture('derived', {
+        sessions: [baseSession],
+        messages: [
+          {
+            id: 'm1',
+            session_id: 's1',
+            data: {
+              role: 'assistant',
+              tokens: { input: 10, output: 5, reasoning: 1, cache: { read: 2, write: 3 } },
+              cost: 0
+            }
+          },
+          {
+            id: 'm2',
+            session_id: 's1',
+            data: {
+              role: 'assistant',
+              tokens_input: 10,
+              tokens_output: 5,
+              tokens_reasoning: 1,
+              tokens_cache_read: 2,
+              tokens_cache_write: 7,
+              cost: 0
+            }
+          }
+        ],
+        parts: [
+          { id: 'p1', session_id: 's1', data: { type: 'tool', state: { status: 'completed' } } },
+          { id: 'p2', session_id: 's1', data: { type: 'tool', state: { status: 'error' } } },
+          {
+            id: 'p3',
+            session_id: 's1',
+            data: { type: 'tool', state: { status: 'completed', metadata: { exit: 2 } } }
+          },
+          { id: 'p4', session_id: 's1', data: { type: 'tool', state: { status: 'pending' } } },
+          { id: 'p5', session_id: 's1', data: { type: 'tool', state: { status: 'running' } } },
+          { id: 'p6', session_id: 's1', data: { type: 'text', text: 'ignorado' } }
+        ]
+      })
+      const derived = collectTelemetry({
+        dbPath: derivedPath,
+        cwd: projectDir,
+        now: TELEMETRY_NOW
+      })
+      assert.equal(derived.casd.baselineComparable.tokens.cacheWrite, 10)
+      assert.deepEqual(derived.casd.baselineComparable.tools, {
+        calls: 5,
+        succeeded: 1,
+        failed: 2,
+        unfinished: 2
+      })
+
+      const barePath = buildFixture('bare', {
+        sessions: [baseSession],
+        messages: [
+          {
+            id: 'm1',
+            session_id: 's1',
+            data: {
+              role: 'assistant',
+              tokens: { input: 10, output: 5, reasoning: 1, cache: { read: 2 } },
+              cost: 0
+            }
+          }
+        ],
+        parts: []
+      })
+      const bare = collectTelemetry({ dbPath: barePath, cwd: projectDir, now: TELEMETRY_NOW })
+      assert.equal(bare.casd.baselineComparable.tokens.cacheWrite, null)
+      assert.deepEqual(bare.casd.baselineComparable.tools, {
+        calls: 0,
+        succeeded: null,
+        failed: 0,
+        unfinished: null
+      })
+
+      const zeroPath = buildFixture('zero', {
+        sessions: [baseSession],
+        messages: [
+          {
+            id: 'm1',
+            session_id: 's1',
+            data: {
+              role: 'assistant',
+              tokens: { input: 10, output: 5, reasoning: 1, cache: { read: 2, write: 0 } },
+              cost: 0
+            }
+          }
+        ],
+        parts: []
+      })
+      const zero = collectTelemetry({ dbPath: zeroPath, cwd: projectDir, now: TELEMETRY_NOW })
+      assert.equal(zero.casd.baselineComparable.tokens.cacheWrite, 0)
+      assert.equal(zero.casd.baselineComparable.tools.succeeded, null)
+      assert.equal(zero.casd.baselineComparable.tools.unfinished, null)
     })
   })
 
@@ -448,6 +574,124 @@ describe('telemetria core — mineria read-only de .ancleto/memory.db y casd', (
       } finally {
         if (handle) handle.close()
       }
+    })
+  })
+
+  it('mina memory.db WAL cerrado sobre copia temporal sin crear sidecars junto a la fuente', () => {
+    withTempDir('ancleto-telemetry-memory-wal-closed-', (dir) => {
+      const { projectDir, dbPath, handle } = setupFixture(dir)
+      const memoryPath = join(projectDir, '.ancleto', 'memory.db')
+      const memoryDir = dirname(memoryPath)
+      const oldIso = new Date(TELEMETRY_NOW - 60 * DAY_MS).toISOString()
+      const rows = [
+        { memory_key: 'rule-old', type: 'rule', status: 'active', content: 'vieja', created_at: oldIso }
+      ]
+      try {
+        createMemoryDatabase({ memoryPath, rows, wal: true })
+        const walPath = `${memoryPath}-wal`
+        const shmPath = `${memoryPath}-shm`
+        assert.equal(existsSync(walPath), false, 'el fixture WAL cerrado no deja -wal')
+        assert.equal(existsSync(shmPath), false, 'el fixture WAL cerrado no deja -shm')
+        const before = snapshotFiles(memoryDir)
+        withIsolatedTmp((tmpRoot) => {
+          const result = collectTelemetry({
+            dbPath,
+            cwd: projectDir,
+            pruneDays: 30,
+            now: TELEMETRY_NOW
+          })
+          assert.equal(result.memory.status, 'ok')
+          assert.equal(result.memory.active, 1)
+          assert.deepEqual(result.memory.pruneCandidates.map((c) => c.memory_key), ['rule-old'])
+          assert.deepEqual(readdirSync(tmpRoot), [], 'limpia el temporal de memoria en exito')
+        })
+        assert.deepEqual(snapshotFiles(memoryDir), before, 'memory.db y su directorio quedan intactos')
+        assert.equal(existsSync(walPath), false, 'no materializa -wal junto a la fuente')
+        assert.equal(existsSync(shmPath), false, 'no materializa -shm junto a la fuente')
+      } finally {
+        if (handle) handle.close()
+      }
+    })
+  })
+
+  it('con memory.db WAL abierto y sidecars presentes conserva bytes y estado de la fuente', () => {
+    withTempDir('ancleto-telemetry-memory-wal-open-', (dir) => {
+      const { projectDir, dbPath, handle } = setupFixture(dir)
+      const memoryPath = join(projectDir, '.ancleto', 'memory.db')
+      const memoryDir = dirname(memoryPath)
+      const oldIso = new Date(TELEMETRY_NOW - 60 * DAY_MS).toISOString()
+      const rows = [
+        { memory_key: 'rule-old', type: 'rule', status: 'active', content: 'vieja', created_at: oldIso }
+      ]
+      let memHandle = null
+      try {
+        memHandle = createMemoryDatabase({ memoryPath, rows, wal: true, keepOpen: true })
+        const walPath = `${memoryPath}-wal`
+        const shmPath = `${memoryPath}-shm`
+        assert.equal(existsSync(walPath), true, 'el fixture WAL abierto tiene -wal')
+        assert.equal(existsSync(shmPath), true, 'el fixture WAL abierto tiene -shm')
+        const before = snapshotFiles(memoryDir)
+        withIsolatedTmp((tmpRoot) => {
+          const result = collectTelemetry({
+            dbPath,
+            cwd: projectDir,
+            pruneDays: 30,
+            now: TELEMETRY_NOW
+          })
+          assert.equal(result.memory.status, 'ok')
+          assert.equal(result.memory.active, 1)
+          assert.deepEqual(readdirSync(tmpRoot), [], 'limpia el temporal con sidecars presentes')
+        })
+        assert.deepEqual(snapshotFiles(memoryDir), before, 'memory.db, -wal y -shm sin cambios')
+      } finally {
+        try { if (memHandle) memHandle.close() } catch { /* conexion ya cerrada */ }
+        if (handle) handle.close()
+      }
+    })
+  })
+
+  it('reporta memory.status error ante memoria corrupta o error de copia sin perder metricas', () => {
+    withTempDir('ancleto-telemetry-memory-error-', (dir) => {
+      const { projectDir, dbPath, handle } = setupFixture(dir)
+      const memoryPath = join(projectDir, '.ancleto', 'memory.db')
+      const memoryDir = dirname(memoryPath)
+      mkdirSync(memoryDir, { recursive: true })
+      writeFileSync(memoryPath, 'esto no es una base sqlite valida')
+      try {
+        const before = snapshotFiles(memoryDir)
+        withIsolatedTmp((tmpRoot) => {
+          const result = collectTelemetry({
+            dbPath,
+            cwd: projectDir,
+            now: TELEMETRY_NOW
+          })
+          assert.equal(result.memory.status, 'error')
+          assert.equal(typeof result.memory.error, 'string')
+          assert.ok(result.memory.error.length > 0, 'memory.error no debe estar vacio')
+          assert.equal(result.memory.active, 0)
+          assert.equal(result.memory.superseded, 0)
+          assert.deepEqual(result.memory.pruneCandidates, [])
+          assert.deepEqual(result.totals, EXPECTED_TOTALS, 'las metricas de opencode se emiten igual')
+          assert.deepEqual(readdirSync(tmpRoot), [], 'limpia el temporal tras error de memoria')
+        })
+        assert.deepEqual(snapshotFiles(memoryDir), before, 'la fuente corrupta queda intacta')
+        assert.equal(existsSync(`${memoryPath}-wal`), false, 'sin -wal junto a la fuente')
+        assert.equal(existsSync(`${memoryPath}-shm`), false, 'sin -shm junto a la fuente')
+      } finally {
+        if (handle) handle.close()
+      }
+
+      const copyErrorDir = join(dir, 'copy-error')
+      mkdirSync(join(copyErrorDir, '.ancleto', 'memory.db'), { recursive: true })
+      withIsolatedTmp((tmpRoot) => {
+        const result = collectTelemetry({ dbPath, cwd: copyErrorDir, now: TELEMETRY_NOW })
+        assert.equal(result.memory.status, 'error')
+        assert.equal(typeof result.memory.error, 'string')
+        assert.ok(result.memory.error.length > 0)
+        assert.deepEqual(result.totals, EXPECTED_TOTALS)
+        assert.deepEqual(readdirSync(tmpRoot), [])
+      })
+      assert.deepEqual(readdirSync(join(copyErrorDir, '.ancleto')), ['memory.db'])
     })
   })
 

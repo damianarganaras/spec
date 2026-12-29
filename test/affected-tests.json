@@ -12,6 +12,8 @@
         "test/cli-state.test.js",
         "test/cli-verify.test.js",
         "test/cli-archive.test.js",
+        "test/cli-conformity.test.js",
+        "test/cli-risk.test.js",
         "test/cli.test.js",
         "test/discovery-freshness.test.js",
         "test/curation.test.js",
@@ -199,6 +201,16 @@
       "trigger": ["src/core/archive.js", "src/cli/commands/archive.js", "src/cli/index.js"],
       "tests": ["test/archive.test.js", "test/cli-archive.test.js"],
       "reason": "archive and cli-archive cover the fail-closed archive pipeline and its CLI"
+    },
+    {
+      "trigger": ["src/core/spec-citations.js", "src/core/conformity.js", "src/cli/commands/conformity.js", "src/cli/index.js"],
+      "tests": ["test/conformity.test.js", "test/cli-conformity.test.js", "test/archive.test.js", "test/cli-archive.test.js"],
+      "reason": "spec-citations is the shared resolver for conformity and archive preflight; conformity suites cover deterministic generation and its CLI"
+    },
+    {
+      "trigger": ["src/core/risk-scorer.js", "src/cli/commands/risk.js", "src/cli/index.js"],
+      "tests": ["test/risk-scorer.test.js", "test/cli-risk.test.js"],
+      "reason": "risk-scorer and cli-risk cover the pure risk classifier and its fail-closed CLI"
     }
   ]
 }

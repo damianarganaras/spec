@@ -13,10 +13,12 @@ cambiada SHALL clasificarse `low` con `recommendedPath: 'fast-lane'`. Cualquier 
 `agents/**`, `skills/**`, `commands/**`, `templates/**`, `plugins/**`, `scripts/**`,
 `aspec/specs/**`, `aspec/changes/**`, `.github/**`, `package.json`, `package-lock.json` o con
 extensión de código o configuración (`.js`, `.mjs`, `.cjs`, `.ts`, `.json`, `.yml`, `.yaml`, `.sh`,
-`.ps1`) fuera de la allowlist documental SHALL emitir señal `high` y `recommendedPath:
-'spec-required'`. Los cambios en `test/**`, las rutas desconocidas, la lista vacía de rutas y las
-entradas ambiguas SHALL emitir al menos una señal `medium` y `recommendedPath: 'spec-required'`
-(fail-closed). `risk` SHALL ser `high` si existe al menos una señal `high`, `medium` si no hay
+`.ps1`) fuera de la allowlist documental y fuera de `test/**` SHALL emitir señal `high` y
+`recommendedPath: 'spec-required'`. Los cambios en `test/**` SHALL emitir señal `test-path` de nivel
+`medium` con `recommendedPath: 'spec-required'` sin emitir señal `high` por extensión de código o
+configuración (la regla de `test-path` prevalece sobre la de extensión). Las rutas desconocidas, la
+lista vacía de rutas y las entradas ambiguas SHALL emitir al menos una señal `medium` y
+`recommendedPath: 'spec-required'` (fail-closed). `risk` SHALL ser `high` si existe al menos una señal `high`, `medium` si no hay
 señales `high` y existe al menos una `medium`, y `low` sólo si hay al menos una ruta y todas sus
 señales son `low`. La misma entrada SHALL producir siempre la misma salida y el mismo orden de
 señales. El scorer NO SHALL clasificar riesgos de comportamiento, API o persistencia como
@@ -51,9 +53,11 @@ señales. El scorer NO SHALL clasificar riesgos de comportamiento, API o persist
 
 `ancleto risk [--files <csv>] [--base <ref>] [--json] [--help|-h]` SHALL exponer el scorer de forma
 determinista y read-only: con `--files` SHALL evaluar exactamente esas rutas repo-relative con
-separador `/`; sin `--files` SHALL obtener las rutas cambiadas mediante git (`--base` o el diff de
-trabajo/HEAD) y un fallo de git SHALL devolver exit code `2` con `ok: false` y escalamiento
-fail-closed a `spec-required`. El comando SHALL emitir JSON parseable con `ok`, `risk`,
+separador `/` (con precedencia total sobre la obtención por git, sin invocar git); sin `--files`
+SHALL obtener las rutas cambiadas mediante git como la unión deduplicada del diff (`git diff
+--name-only` contra `--base` o `HEAD`) y de los archivos no trackeados (`git ls-files --others
+--exclude-standard --full-name`), y un fallo de cualquiera de esos comandos git SHALL devolver exit
+code `2` con `ok: false` y escalamiento fail-closed a `spec-required`. El comando SHALL emitir JSON parseable con `ok`, `risk`,
 `recommendedPath`, `paths` y `signals`, con exit code `0` también cuando el riesgo sea `medium` o
 `high`, y exit code `2` para uso o entrada inválida; `--help`/`-h` SHALL salir con `0` sin escribir.
 En Path B, cuando `recommendedPath` sea `'fast-lane'`, el orquestador SHALL colapsar el flujo
@@ -73,11 +77,18 @@ editar código ni omitir la spec. El comando NO SHALL escribir archivos.
 - **THEN** el orquestador escala automáticamente a Path A (`spec-required`)
 - **AND** reporta las señales que dispararon el escalamiento
 
-#### Scenario: Fallo de git falla cerrado y escala
+#### Scenario: Fallo de cualquiera de los comandos git falla cerrado y escala
 
-- **WHEN** se ejecuta `ancleto risk --json` sin `--files` en un entorno donde git falla o no está disponible
+- **WHEN** se ejecuta `ancleto risk --json` sin `--files` en un entorno donde `git diff` o `git ls-files` falla o git no está disponible
 - **THEN** el comando termina con exit code `2` y `ok: false`
 - **AND** el orquestador trata el fallo como `spec-required`
+
+#### Scenario: Rutas no trackeadas se incluyen y deduplican
+
+- **WHEN** se ejecuta `ancleto risk --json` sin `--files` en un repo con rutas modificadas en el diff y archivos no trackeados
+- **THEN** `paths` incluye la unión deduplicada de las rutas del diff y de `git ls-files --others --exclude-standard --full-name`
+- **AND** las rutas duplicadas entre ambas fuentes aparecen una sola vez
+- **AND** `--files` tiene precedencia y omite la invocación de git
 
 #### Scenario: Salida JSON y códigos de salida del contrato
 

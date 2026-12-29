@@ -140,32 +140,32 @@ texto entre comillas del `--body`— sin verificar el ejecutable real del comand
   **Descartado:** agregar estados o eventos nuevos a la máquina de estados o cambiar la versión del esquema JSON.
   **Justificación:** la elegibilidad paralela se deriva de forma pura y determinista del estado actual en `src/core/state.js`, sin persistencia nueva y sin romper consumidores existentes.
   **Refs:** `spec:control-plane-state#Acción siguiente determinista con ancleto state next y gates explícitos`, `spec:prompt-contracts#Paralelización de la finalización y el registro de memoria`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** conformity-shared-citation-resolver
   **Elección:** extraer la resolución de citas `spec:<capability>#<requirement>` a un resolvedor compartido usado por el preflight de `ancleto archive` y por el nuevo `ancleto conformity`.
   **Descartado:** duplicar la resolución dentro del comando nuevo o parsear la salida textual de `ancleto specs check`.
   **Justificación:** una única fuente fail-closed evita divergencia entre archive y fast-lane y mantiene el comando en proceso, sin subprocesos, dentro del objetivo de 50 ms.
   **Refs:** `spec:prompt-contracts#Clasificación de conformidad frente a cambio funcional`, `spec:archive-command#Archivo determinista en un comando con ancleto archive`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** conformity-fast-lane-standalone-command
   **Elección:** exponer el fast-lane como comando dedicado `ancleto conformity --ref ... --slug ... [--json]` que genera atómicamente `proposal.md` y `.state.json`, permite omitir `@spec-writer` y archivar `sin delta`.
   **Descartado:** integrar la generación dentro de `ancleto specs check` o de `ancleto state`/`ancleto state transition`.
   **Justificación:** separa la validación read-only de la generación de artefactos, conserva los gates humanos con `--approve` y garantiza 0 turnos LLM con salida determinista y exit codes explícitos.
   **Refs:** `spec:prompt-contracts#Archive de un change de conformidad sin delta`, `spec:agent-command-allowlists#Allowlists de comandos state verify y archive en agentes habilitados`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** risk-scorer-path-allowlist-fail-closed
   **Elección:** scorer puro por allowlist de rutas documentales en `src/core/risk-scorer.js` expuesto por `ancleto risk`; sólo `low` colapsa Path B docs/typo a `pack + lint + commit`, y `medium`, `high` o error escalan a `spec-required`.
   **Descartado:** integrar el scoring dentro de `ancleto pack` o `ancleto state`, o usar heurísticas de diff/LLM no deterministas.
   **Justificación:** el scorer debe operar antes de que exista un change y ser auditable y determinista; `pack` y `state` dependen del contexto del change activo y del presupuesto de bytes. La allowlist explícita con default fail-closed evita clasificar comportamiento, API o persistencia como docs/typo.
   **Refs:** `spec:prompt-contracts#Clasificación de conformidad frente a cambio funcional`, `spec:prompt-contracts#Fuente única de las reglas compartidas entre skill y agente`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** guard-closing-by-real-executable
   **Elección:** clasificar operaciones de cierre en `isClosingOperation` por el ejecutable real del segmento (`ancleto`, `npm`, `git`) con parseo quote-aware y desenvolvimiento recursivo de `sh -c`/`bash -c`, ignorando argumentos y mensajes de otros ejecutables.
   **Descartado:** mantener regexes sobre el texto completo del segmento o agregar una excepción específica para `orca`.
   **Justificación:** el defecto es estructural (cualquier ejecutable con texto de archivo en argumentos bloquea el gate); clasificar por ejecutable real elimina la causa y preserva los casos existentes de `git push` y `sh -c "git push"`.
   **Refs:** `spec:guard#Regla de frescura del seed como gate determinista`, `spec:guard#Contrato CLI de ancleto guard con salida JSON, exit code y ayuda`
-  **Estado:** propuesto
+  **Estado:** aprobado

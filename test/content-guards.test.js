@@ -266,9 +266,9 @@ describe('content guards - matriz de permisos de agentes (issue #13)', () => {
 
   it('allowlists de control plane se insertan antes de las deny-lists y conservan push/publish', () => {
     const expectations = {
-      coder: { allows: ['ancleto state*', 'ancleto verify*'], denies: ['*az *', '*git push*', '*git reset*', '*git checkout*', '*git rebase*', '*rm -rf*', '*npm publish*'] },
-      tester: { allows: ['ancleto state*', 'ancleto verify*'], denies: ['*az *', '*git push*'] },
-      documenter: { allows: ['ancleto state*', 'ancleto archive*'], denies: ['*az *', '*git push*'] }
+      coder: { allows: ['ancleto state*', 'ancleto verify*', 'ancleto conformity*', 'ancleto risk*'], denies: ['*az *', '*git push*', '*git reset*', '*git checkout*', '*git rebase*', '*rm -rf*', '*npm publish*'] },
+      tester: { allows: ['ancleto state*', 'ancleto verify*', 'ancleto conformity*', 'ancleto risk*'], denies: ['*az *', '*git push*'] },
+      documenter: { allows: ['ancleto state*', 'ancleto archive*', 'ancleto conformity*', 'ancleto risk*'], denies: ['*az *', '*git push*'] }
     }
     for (const [name, { allows, denies }] of Object.entries(expectations)) {
       const t = readAgent(name)
@@ -285,6 +285,55 @@ describe('content guards - matriz de permisos de agentes (issue #13)', () => {
         assert.ok(idx > allowIdx, `${name}: deny ${deny} posterior a los allows (last-match-wins)`)
       }
     }
+  })
+
+  it('@technical-discovery permanece endurecido y rechaza ancleto conformity/risk', () => {
+    const t = readAgent('technical-discovery')
+    const rules = []
+    for (const line of t.replace(/\r\n/g, '\n').split('\n')) {
+      const m = line.match(/^ {4}'(.*)': (allow|deny|ask)$/)
+      if (m) rules.push({ pattern: m[1], action: m[2] })
+    }
+    assert.ok(rules.length > 0, 'technical-discovery declara reglas bash')
+    assert.deepEqual(rules[0], { pattern: '*', action: 'deny' })
+    const globToRegExp = (glob) => {
+      const escaped = glob
+        .split('*')
+        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.*')
+      return new RegExp(`^${escaped}$`)
+    }
+    const decision = (command) => {
+      let action = null
+      for (const rule of rules) {
+        if (globToRegExp(rule.pattern).test(command)) action = rule.action
+      }
+      return action
+    }
+    for (const command of [
+      'ancleto state',
+      'ancleto state next --json',
+      'ancleto pack',
+      'ancleto discovery --check',
+      'git status --short'
+    ]) {
+      assert.equal(decision(command), 'allow', command)
+    }
+    for (const command of [
+      'ancleto state transition approve-contract',
+      'ancleto verify --json',
+      'ancleto archive demo',
+      'ancleto conformity --ref spec:demo#Req --slug demo',
+      'ancleto risk --files README.md --json',
+      'ancleto pack && git status',
+      'ancleto pack; echo hola',
+      'ancleto pack | cat',
+      'ancleto pack > out.txt'
+    ]) {
+      assert.equal(decision(command), 'deny', command)
+    }
+    assert.equal(t.includes("'ancleto conformity*': allow"), false)
+    assert.equal(t.includes("'ancleto risk*': allow"), false)
   })
 
   it('agentes sin bash no reciben allowlist de ancleto pack', () => {
@@ -1234,13 +1283,22 @@ describe('content guards - contrato de delegación (agent-delegation-contract)',
       'sin la denegacion global el agente con bash ya no deniega push'
     )
     // (a) last-match-wins: mover el deny de push arriba del allow global lo anula.
+    // La mutacion se deriva del texto real del agente para no quedar acoplada a una allowlist exacta.
+    const testerText = readAgent('tester')
+    const newline = String.fromCharCode(10)
+    const baseAllowLine = `    '*': allow${newline}`
+    const pushDenyLine = `    '*git push*': deny${newline}`
+    const movedTester = testerText
+      .replace(pushDenyLine, '')
+      .replace(baseAllowLine, `${pushDenyLine}${baseAllowLine}`)
+    assert.notEqual(movedTester, testerText, 'la mutacion debe mover el deny de push')
     assert.throws(
       () =>
         guardPushDeniedAcrossDefinitions(
           mutateAgent(
             'tester',
-            "    '*': allow\n    'ancleto pack*': allow\n    'ancleto state*': allow\n    'ancleto verify*': allow\n    '*az *': deny\n    '*git push*': deny\n",
-            "    '*git push*': deny\n    '*': allow\n    'ancleto pack*': allow\n    'ancleto state*': allow\n    'ancleto verify*': allow\n    '*az *': deny\n"
+            testerText,
+            movedTester
           )
         ),
       'mover el deny de push arriba del allow global debe romper el guard'
@@ -1782,7 +1840,10 @@ describe('content guards - intake de sesion, techo de lecturas y recall accionab
     for (const command of [
       'ancleto state transition approve-contract --approve',
       'ancleto verify --ledger',
-      'ancleto archive demo --approve'
+      'ancleto archive demo --approve',
+      'ancleto conformity --ref spec:demo#Req --slug demo',
+      'ancleto risk --files README.md --json',
+      'ancleto conformity --ref spec:demo#Req --slug demo && git status'
     ]) {
       const allowed = allows.some((pattern) => {
         const glob = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')
@@ -3493,5 +3554,121 @@ describe('content guards - envelope estructurado, directiva AGENTS.md y boilerpl
         'Work Item grounding (when the request references a Work Item) is owned by `@context-resolver`.\n\n**Input**:'
       ]
     ])
+  })
+})
+
+describe('content guards - paralelismo DAG y fast-lanes (dag-parallelism-fast-lane)', () => {
+  const readSkill = (name) => readFileSync(join(ROOT, 'skills', name, 'SKILL.md'), 'utf8')
+  const orchestratorTriage = () => agentSection('orchestrator', '## Triage Rules', '\n## ')
+  const orchestratorPathA = () =>
+    agentSection('orchestrator', '### Path A: Spec-Required Changes', '\n### ')
+  const orchestratorPathB = () =>
+    agentSection('orchestrator', '### Path B: Direct-Implementation Changes', '\n### ')
+  const playbookPathA = () =>
+    normalize(section(readSkill('ancleto-orchestrator-playbook'), '## Path A (spec-required)', '\n## '))
+  const playbookPathB = () =>
+    normalize(
+      section(
+        readSkill('ancleto-orchestrator-playbook'),
+        '## Path B (direct-implementation)',
+        '\n## '
+      )
+    )
+
+  function guardParallelContract(text) {
+    assert.match(text, /parallelActions/)
+    assert.match(text, /@coder[^\n]*src\/\*\*/)
+    assert.match(text, /@tester[^\n]*test\/\*\*/)
+    assert.match(text, /docs\/technical-discovery\/\*\*/)
+    assert.match(text, /@reviewer[^\n]*(?:incremental|frozen checkpoint)/i)
+    assert.match(text, /affected-set/)
+    assert.match(text, /ownership[^.;]*disjoint/i)
+    assert.match(text, /serializ/i)
+  }
+
+  function guardConformityFastLane(text, closedPattern) {
+    assert.match(text, /ancleto conformity/)
+    assert.match(text, /@spec-writer/)
+    assert.match(text, /sin delta/)
+    assert.match(text, closedPattern)
+  }
+
+  function guardRiskEscalation(text) {
+    assert.match(text, /ancleto risk --json/)
+    assert.match(text, /recommendedPath: 'fast-lane'/)
+    assert.match(text, /ancleto pack/)
+    assert.match(text, /npm run lint/)
+    assert.match(text, /spec-required/)
+    assert.match(text, /escalat/i)
+  }
+
+  const guardOrchestratorConformity = (text) => guardConformityFastLane(text, /fails closed/i)
+  const guardPlaybookConformity = (text) => guardConformityFastLane(text, /closed failure/i)
+
+  it('agents/orchestrator.md documenta el contrato DAG en Path A y los fast-lanes en Triage/Path B', () => {
+    const pathA = orchestratorPathA()
+    const triage = orchestratorTriage()
+    const pathB = orchestratorPathB()
+    guardParallelContract(pathA)
+    guardOrchestratorConformity(pathA)
+    guardRiskEscalation(triage)
+    guardRiskEscalation(pathB)
+
+    assertMutationBreaks(guardParallelContract, pathA, [
+      ['parallelActions', 'parallelBranches'],
+      ['Ownership is disjoint per branch', 'Ownership is shared per branch'],
+      ['serializ', 'batch', { all: true }]
+    ])
+    assertMutationBreaks(guardOrchestratorConformity, pathA, [
+      ['ancleto conformity', 'ancleto scaffold', { all: true }],
+      ['sin delta', 'sin cambio']
+    ])
+    assertMutationBreaks(guardRiskEscalation, triage, [
+      ['ancleto risk --json', 'ancleto risk --text']
+    ])
+    assertMutationBreaks(guardRiskEscalation, pathB, [
+      ["recommendedPath: 'fast-lane'", "recommendedPath: 'slow-lane'"]
+    ])
+  })
+
+  it('el playbook expande el paralelismo y los fast-lanes con los mismos anclajes', () => {
+    const pathA = playbookPathA()
+    const pathB = playbookPathB()
+    guardParallelContract(pathA)
+    guardPlaybookConformity(pathA)
+    guardRiskEscalation(pathB)
+
+    assertMutationBreaks(guardParallelContract, pathA, [
+      ['parallelActions', 'parallelBranches'],
+      ['keep ownership disjoint', 'share ownership'],
+      ['incrementally on each frozen checkpoint', 'at the end of the change']
+    ])
+    assertMutationBreaks(guardPlaybookConformity, pathA, [
+      ['ancleto conformity', 'ancleto scaffold', { all: true }],
+      ['sin delta', 'sin cambio']
+    ])
+    assertMutationBreaks(guardRiskEscalation, pathB, [
+      ['ancleto pack', 'ancleto bundle']
+    ])
+  })
+
+  it('workflow y triage-clarifier apuntan a los fast-lanes sin redefinir el contrato', () => {
+    const workflow = normalize(readSkill('ancleto-workflow'))
+    const triage = normalize(readSkill('triage-clarifier'))
+    assert.match(workflow, /ancleto conformity/)
+    assert.match(workflow, /ancleto risk/)
+    assert.match(triage, /ancleto conformity/)
+    assert.match(triage, /ancleto risk --json/)
+    assert.match(triage, /`agents\/orchestrator\.md`[^\n]*`## Triage Rules`/)
+    assert.match(triage, /do not restate it here/i)
+
+    assertMutationBreaks(
+      (text) => {
+        assert.match(text, /ancleto conformity/)
+        assert.match(text, /ancleto risk --json/)
+      },
+      triage,
+      [['ancleto risk --json', 'ancleto risk --text']]
+    )
   })
 })

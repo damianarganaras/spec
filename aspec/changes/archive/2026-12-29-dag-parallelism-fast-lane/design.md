@@ -236,8 +236,8 @@ Ruta (POSIX, relativa a la raíz del repo):
 |---|---|---|
 | `docs-allowlist` | `low` | `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/**/*.md`, `aspec/backlog.md` |
 | `implementation-path` | `high` | `src/**`, `agents/**`, `skills/**`, `commands/**`, `templates/**`, `plugins/**`, `scripts/**`, `aspec/specs/**`, `aspec/changes/**`, `.github/**` |
-| `manifest-config` | `high` | `package.json`, `package-lock.json`, y cualquier ruta con extensión `.js`, `.mjs`, `.cjs`, `.ts`, `.json`, `.yml`, `.yaml`, `.sh`, `.ps1` fuera de la allowlist documental |
-| `test-path` | `medium` | `test/**` |
+| `manifest-config` | `high` | `package.json`, `package-lock.json`, y cualquier ruta fuera de la allowlist documental, fuera de `test/**` y con extensión `.js`, `.mjs`, `.cjs`, `.ts`, `.json`, `.yml`, `.yaml`, `.sh`, `.ps1` |
+| `test-path` | `medium` | `test/**` (prevalece sobre `manifest-config`: una ruta de test nunca emite señal `high` por extensión) |
 | `unknown-path` | `medium` | cualquier ruta no clasificada por las señales anteriores |
 | `no-paths` | `medium` | lista de rutas vacía |
 
@@ -257,10 +257,12 @@ ancleto risk [--files <csv>] [--base <ref>] [--json] [--help|-h]
 
 - `--files`: lista separada por comas de rutas repo-relative con `/`; evita invocar git y hace el
   comando testeable sin repo git.
-- Sin `--files`: obtiene rutas cambiadas con git usando `--base <ref>` si se pasa (diff contra
-  `<ref>`) o el diff de trabajo/HEAD; si git no está disponible o falla, exit `2` con
-  `{ ok: false, error: { code: 'GIT_UNAVAILABLE', message } }` y el orquestador escala fail-closed a
-  `spec-required`.
+- Sin `--files`: obtiene las rutas cambiadas con git combinando el diff (`git diff --name-only`
+  contra `--base <ref>` o `HEAD`) con los archivos no trackeados
+  (`git ls-files --others --exclude-standard --full-name`), y deduplica la unión. `--files` tiene
+  precedencia y omite la invocación de git. Si `git diff` o `git ls-files` no está disponible o
+  falla, exit `2` con `{ ok: false, error: { code: 'GIT_UNAVAILABLE', message } }` y el orquestador
+  escala fail-closed a `spec-required`.
 - `--json` éxito:
   `{ "ok": true, "risk": "...", "recommendedPath": "...", "paths": [...], "signals": [...] }`.
 - Exit codes: `0` con clasificación calculada (incluido `medium`/`high`), `2` uso o entrada inválida
@@ -361,7 +363,7 @@ Los mirrors `.opencode/agents/*.md` NO se editan a mano: se regeneran con
 - **Compatibilidad de `state next`**: campo aditivo, `schemaVersion: 1`; tests de contrato cubren
   campos existentes.
 - **By-pass de spec por falsos `low`**: allowlist explícita mínima y default `medium`/fail-closed;
-  cualquier extensión de código o config es `high`.
+  cualquier extensión de código o config fuera de `test/**` es `high` y `test/**` es `medium`.
 - **Divergencia archive/conformity**: resolvedor único compartido en `src/core/spec-citations.js`.
 - **Regresión de `guard.js`**: tests existentes de `sh -c`, git commit/tag y comandos de desarrollo
   se conservan y amplían.

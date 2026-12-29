@@ -6,6 +6,7 @@ import { computeAffectedSet } from './affected-set.js'
 import { matchesGlob } from './discovery-glob.js'
 import { computeImpact, isEphemeralOnlyChange, isEphemeralSource, normalizeRootPackageJson } from './discovery-freshness.js'
 import { parseProjectCommands } from './guard.js'
+import { readState, nextAction, stateFileExists, isValidChangeSlug } from './state.js'
 import { machineEnvPath } from './machine-env.js'
 import { createReadonlyMemoryEngine, defaultMemoryDbPath } from './memory/engine.js'
 
@@ -304,9 +305,23 @@ function readRequirementHeadings(text) {
   return out
 }
 
-function collectState({ topic, change, changes, gitAvailable, runGit }) {
+function collectState({ rootDir, topic, change, changes, gitAvailable, runGit }) {
   const items = [`topic: ${oneLine(topic)}`]
   if (change) items.push(`change: ${oneLine(change)}`)
+  const stateChange = change || (changes.available && changes.names.length === 1 ? changes.names[0] : null)
+  if (stateChange && isValidChangeSlug(stateChange)) {
+    try {
+      const doc = readState({ rootDir, change: stateChange })
+      const view = nextAction({ change: stateChange, state: doc.state })
+      const exists = stateFileExists({ rootDir, change: stateChange })
+      items.push(`state: ${view.state}${exists ? '' : ' (inicial inferido)'}`)
+      items.push(`pending gates: ${view.pendingGates.length ? view.pendingGates.join(', ') : '(ninguna)'}`)
+      if (view.next) items.push(`next: ${view.next.action} (${view.next.suggestedAgent}) - ${view.next.suggestedCommand}`)
+      else items.push('next: (ninguna)')
+    } catch {
+      items.push('state: no disponible (estado ilegible)')
+    }
+  }
   if (!gitAvailable) {
     items.push('branch: no disponible (sin .git)', 'head: no disponible (sin .git)', 'status: no disponible (sin .git)')
   } else {
@@ -507,7 +522,7 @@ function buildBlocks({ rootDir, topic, change, files, scope, deps }) {
   const computeAffected = deps.computeAffectedSet || computeAffectedSet
   const searchMemory = deps.searchMemory || defaultSearchMemory
   const collectors = {
-    state: () => collectState({ topic, change, changes, gitAvailable, runGit }),
+    state: () => collectState({ rootDir, topic, change: change || changeInfo?.change || null, changes, gitAvailable, runGit }),
     specs: () => collectSpecs({ rootDir, topic, changeInfo }),
     memory: () => collectMemory({ rootDir, topic, searchMemory }),
     env: () => collectEnv({ rootDir }),

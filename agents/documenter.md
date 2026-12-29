@@ -14,6 +14,8 @@ permission:
   bash:
     '*': allow
     'ancleto pack*': allow
+    'ancleto state*': allow
+    'ancleto archive*': allow
     '*az *': deny
     '*git push*': deny
 ---

@@ -25,16 +25,35 @@ drift de contenido.
 - No reimplementa las cinco reglas: toda la evaluación vive en `ancleto guard`
   (0 turnos LLM; la evaluación determinista es sub-milisegundo y el overhead real
   por comando es el arranque del proceso Node).
+- **Frescura del seed acotada**: la regla `seed-stale-material` solo bloquea con
+  `ancleto guard --gate` o en operaciones de cierre/archivo/release (`git commit`,
+  `git tag`, `git push`, `npm publish`, `ancleto archive`, `ancleto state transition
+  archive`); comandos de lectura/test/lint/build (`node --version`, `npm test`,
+  `git status --short`, `ancleto discovery --check`) pasan aunque el seed esté
+  `STALE` material o `MISSING`, que se reporta como hallazgo no bloqueante.
+- Hook de finalización `tool.execute.after` (V1 `server()` y V2 `setup()`) **fail-open**:
+  si el comando ejecutado coincide con un comando de validación declarado en
+  `PRODUCT.md` → `## Project Commands`, registra su resultado en el Validation Ledger
+  del change activo vía core (`src/core/validation-ledger.js`); sin turnos LLM, sin
+  red y sin alterar la salida ni el exit code del comando. Cualquier error del CLI o
+  del ledger se ignora y nunca bloquea.
+- Expone `state next` (`stateNext`) de forma read-only delegando en `ancleto state
+  next --json` (timeout acotado), sin invocar al modelo ni acceder a red.
 - No muta el system prompt ni las definiciones de tools (sin hooks de transformación
-  de prompt/tools), preservando el prompt cache de OpenCode.
-- No escribe archivos.
+  de prompt/tools), preservando el prompt cache de OpenCode; no inyecta texto
+  dinámico, estado ni timestamps en el prefijo cacheado.
+- No escribe `.ancleto/memory.db` ni `opencode.json`; el único registro opcional es
+  el `validation-ledger.json` del change activo.
 
 ## `ancleto guard`
 
 - **Propósito**: gate determinista y read-only con 5 reglas (validación declarativa,
   commit acotado/no-push/ramas protegidas, comandos destructivos, idioma y keywords
   de artifacts, frescura del seed).
-- **Uso**: `ancleto guard --json`, `ancleto guard --help`, `ancleto guard --command "<cmd>"`.
+- **Uso**: `ancleto guard --json`, `ancleto guard --gate`, `ancleto guard --help`,
+  `ancleto guard --command "<cmd>"`. `--gate` hace bloqueante la frescura
+  `MISSING`/`STALE material`; sin `--gate` solo bloquea en operaciones de
+  cierre/archivo/release.
 - **Exit codes**: `0` cuando pasa, no-cero cuando bloquea. `--json` emite JSON parseable
   (`version`, `status`, `rules[]` con `findings[]`).
 
@@ -79,11 +98,17 @@ El objetivo de diseño es overhead acotado (un proceso Node + evaluación pura),
 trabajo adicional por comando ni lecturas extra de `PRODUCT.md`; cualquier valor en
 milisegundos es una medición real del entorno, no un contrato.
 
+El hook `tool.execute.after` solo agrega trabajo cuando el comando coincide con una
+validación declarada en `PRODUCT.md` → `## Project Commands`; el resto de los comandos
+no abre el ledger. La consulta `stateNext` (`ancleto state next --json`) es determinista
+y se mide como objetivo < 50 ms en el repositorio (verificado por test), sin spawn de
+llamadas LLM ni acceso a red.
+
 ## Cómo desactivarlo
 
 - Quitar `"./plugins/opencode"` de `plugins` en `opencode.json(c)` (o borrar la
   copia `.opencode/plugins/ancleto-guard.js`).
 - Opcional por configuración: `{ "package": "./plugins/opencode", "options": { "enabled": false } }`
-  (también corta la activación sin desinstalar el archivo).
+  (también corta la activación sin desinstalar el archivo; desactiva los hooks `before` y `after`).
 
 No modifica `AGENTS.md`, prompts de agentes ni definiciones de tools.

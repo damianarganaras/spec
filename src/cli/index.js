@@ -16,6 +16,7 @@ import { escapeRe } from '../core/discovery-glob.js'
 import { computeAffectedSet } from '../core/affected-set.js'
 import { planTestSelection } from '../core/test-selection.js'
 import { mergeSpecText, createCanonicalSpecText } from '../core/specs-merge.js'
+import { specIssues } from '../core/spec-check.js'
 import {
   PROBE_TIMEOUT_MS,
   JEV_SPEC_VERSION,
@@ -29,6 +30,9 @@ import { flagValue } from './lib/flags.js'
 import { memoryCmd, MEMORY_USAGE } from './commands/memory.js'
 import { guardCmd, GUARD_USAGE } from './commands/guard.js'
 import { packCmd, PACK_USAGE } from './commands/pack.js'
+import { stateCmd, STATE_USAGE } from './commands/state.js'
+import { verifyCmd, VERIFY_USAGE } from './commands/verify.js'
+import { archiveCmd, ARCHIVE_USAGE } from './commands/archive.js'
 import { discovery } from './commands/discovery.js'
 import { showBanner, selectOption, selectMultiple, stopBanner } from './ui.js'
 import { TIERS, TIER_CHAINS, declaredModelIds, resolveTierModels, loadModelCatalog, modelIdsFromCatalog, gratisModel, isKnownGratisModel, freeTierOnPrimary } from '../core/tier-models.js'
@@ -85,6 +89,17 @@ Uso:
                                     Aplica el delta del change sobre los specs canonicos existentes
                                     (ADDED/MODIFIED/REMOVED/RENAMED por titulo exacto; fail-closed;
                                     crea la spec canonica de una capability nueva con delta ADDED-only)
+  ancleto state [--change <slug>] [--json]
+  ancleto state next [--change <slug>] [--json]
+  ancleto state transition <event> [--change <slug>] [--approve] [--json]
+                                   Maquina de estados determinista del change (.state.json)
+  ancleto verify --ledger [--change <slug>] [--json]
+                                   Compila el Validation Ledger (PRODUCT.md Project Commands,
+                                   affected-set y test-selection)
+  ancleto archive <slug> [--approve] [--allow-stale] [--json]
+                                   Merge de specs, preflight, candidatos de promocion y move a
+                                   aspec/changes/archive/YYYY-MM-DD-<slug>/
+  ancleto guard [--gate] [--json]  Reglas deterministas; --gate bloquea seed stale/material
   ancleto affected [--cwd <dir>] [--json] [--tests] <archivo...>
                                    Computa el affected-set (clausura de dependientes por el grafo
                                    de imports) sembrado por los archivos dados (read-only; reporta
@@ -2814,21 +2829,6 @@ async function checkTierOrphan(cwd) {
 // Un spec es canonico cuando usa los keywords literales en ingles. Detecta specs
 // traducidos (p. ej. "#### RF1:" + "**Dado**/**Cuando**/**Entonces**"), que rompen
 // la cobertura por keywords y el merge de deltas.
-function specIssues(content) {
-  const missing = []
-  if (!/^###\s+Requirement:/m.test(content)) missing.push('### Requirement:')
-  if (/^####\s+Scenario:/m.test(content)) {
-    if (!/\bWHEN\b/.test(content)) missing.push('WHEN')
-    if (!/\bTHEN\b/.test(content)) missing.push('THEN')
-  }
-  const unexpected = []
-  const re = /^####\s+(.+)$/gm
-  let m
-  while ((m = re.exec(content)) !== null) {
-    if (!/^Scenario\b/.test(m[1])) unexpected.push(`#### ${m[1]}`)
-  }
-  return { missing, unexpected }
-}
 
 async function collectSpecFiles(dir) {
   const out = []
@@ -4572,6 +4572,9 @@ const SUBCOMMAND_HELP = {
   memory: ['ancleto memory <subcomando> [opciones]', ...MEMORY_USAGE].join('\n'),
   guard: GUARD_USAGE,
   pack: PACK_USAGE,
+  state: STATE_USAGE,
+  verify: VERIFY_USAGE,
+  archive: ARCHIVE_USAGE,
   import: `ancleto import <bundle> [--repair]    Restaura el bundle regenerando el MCP local
 ancleto import --repair               Repara in place la config MCP rota`,
   export: 'ancleto export [--tar <file>]         Empaqueta lo portable del proyecto (bundle + manifest.json sin rutas)',
@@ -4619,6 +4622,15 @@ if (helpText) {
     break
   case 'pack':
     await packCmd(rest)
+    break
+  case 'state':
+    await stateCmd(rest)
+    break
+  case 'verify':
+    await verifyCmd(rest)
+    break
+  case 'archive':
+    await archiveCmd(rest)
     break
   case 'judge':
     await judgeCommand(rest)

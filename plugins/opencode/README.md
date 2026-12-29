@@ -26,9 +26,10 @@ drift de contenido.
   (0 turnos LLM; la evaluación determinista es sub-milisegundo y el overhead real
   por comando es el arranque del proceso Node).
 - **Frescura del seed acotada**: la regla `seed-stale-material` solo bloquea con
-  `ancleto guard --gate` o en operaciones de cierre/archivo/release (`git commit`,
-  `git tag`, `git push`, `npm publish`, `ancleto archive`, `ancleto state transition
-  archive`); comandos de lectura/test/lint/build (`node --version`, `npm test`,
+  `ancleto guard --gate` o en operaciones de release/archivo (`git push`,
+  `npm publish`, `ancleto archive`, `ancleto state transition archive`);
+  operaciones de desarrollo como `git commit` o `git tag` no se bloquean.
+  Comandos de lectura/test/lint/build (`node --version`, `npm test`,
   `git status --short`, `ancleto discovery --check`) pasan aunque el seed esté
   `STALE` material o `MISSING`, que se reporta como hallazgo no bloqueante.
 - Hook de finalización `tool.execute.after` (V1 `server()` y V2 `setup()`) **fail-open**:

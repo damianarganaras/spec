@@ -335,12 +335,13 @@ export function evaluateArtifacts(input = {}) {
   return result('artifacts-language-keywords', findings)
 }
 
-// Operacion de cierre/archivo/release que hace bloqueante la frescura del seed.
+// Operacion de release/archivo que hace bloqueante la frescura del seed.
+// `git commit` y `git tag` son operaciones de desarrollo y no se bloquean.
 export function isClosingOperation(command = '', action = '') {
   const cmd = String(command || '')
   const act = String(action || '').trim().toLowerCase()
-  if (['commit', 'push', 'tag', 'publish', 'archive'].includes(act)) return true
-  if (/\bgit\s+(commit|tag|push)\b/i.test(cmd)) return true
+  if (['push', 'publish', 'archive'].includes(act)) return true
+  if (/\bgit\s+push\b/i.test(cmd)) return true
   if (/\bnpm\s+publish\b/i.test(cmd)) return true
   if (/\bancleto\s+archive\b/i.test(cmd)) return true
   if (/\bancleto\s+state\s+transition\s+archive\b/i.test(cmd)) return true

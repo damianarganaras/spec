@@ -72,16 +72,17 @@ export async function archiveCmd(args = []) {
     else printReport(report)
   } catch (error) {
     const report = error instanceof ArchiveError ? error.report : null
+    const exitCode = error?.code === 'APPROVAL_REQUIRED' || error?.code === 'INVALID_CHANGE' ? 2 : 1
     if (report && asJson) {
       printJson({ ok: false, code: error.code || 'ARCHIVE_ERROR', message: error.message, ...report })
+      process.exitCode = exitCode
     } else {
-      fail(error?.message || String(error), error?.code === 'APPROVAL_REQUIRED' || error?.code === 'INVALID_CHANGE' ? 2 : 1)
+      fail(error?.message || String(error), exitCode)
     }
     if (report?.errors && !asJson) {
       for (const item of report.errors) {
         console.error(`- ${item.memory_key ? `${item.memory_key} ` : ''}(${item.location || 'proposal.md'}): ${item.reason}`)
       }
-      process.exitCode = 1
     }
   }
 }

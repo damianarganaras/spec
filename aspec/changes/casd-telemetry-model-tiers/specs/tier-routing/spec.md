@@ -78,9 +78,9 @@ control plane.
 
 #### Scenario: `ancleto state next --json` agrega `routing` según el próximo paso
 
-- **WHEN** el change está en estado `implementing` y se ejecuta `ancleto state next --json`
+- **WHEN** el change está en estado `implementing` (próximo paso `tester-pass`) y se ejecuta `ancleto state next --json`
 - **THEN** los campos existentes (`change`, `state`, `next`, `pendingGates`, `parallelActions`, `schemaVersion`) no cambian
-- **AND** `routing` expone tier `2` con step `implementation`
+- **AND** `routing` expone tier `2` con step `tests`
 - **AND** en el paso `reviewer-verdict` expone tier `3` con step `review` y `models: null`
 
 #### Scenario: La latencia de `state next` se mantiene bajo 50 ms

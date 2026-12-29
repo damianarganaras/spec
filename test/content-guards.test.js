@@ -266,9 +266,9 @@ describe('content guards - matriz de permisos de agentes (issue #13)', () => {
 
   it('allowlists de control plane se insertan antes de las deny-lists y conservan push/publish', () => {
     const expectations = {
-      coder: { allows: ['ancleto state*', 'ancleto verify*', 'ancleto conformity*', 'ancleto risk*'], denies: ['*az *', '*git push*', '*git reset*', '*git checkout*', '*git rebase*', '*rm -rf*', '*npm publish*'] },
-      tester: { allows: ['ancleto state*', 'ancleto verify*', 'ancleto conformity*', 'ancleto risk*'], denies: ['*az *', '*git push*'] },
-      documenter: { allows: ['ancleto state*', 'ancleto archive*', 'ancleto conformity*', 'ancleto risk*'], denies: ['*az *', '*git push*'] }
+      coder: { allows: ['ancleto state*', 'ancleto verify*', 'ancleto conformity*', 'ancleto risk*', 'ancleto telemetry*'], denies: ['*az *', '*git push*', '*git reset*', '*git checkout*', '*git rebase*', '*rm -rf*', '*npm publish*'] },
+      tester: { allows: ['ancleto state*', 'ancleto verify*', 'ancleto conformity*', 'ancleto risk*', 'ancleto telemetry*'], denies: ['*az *', '*git push*'] },
+      documenter: { allows: ['ancleto state*', 'ancleto archive*', 'ancleto conformity*', 'ancleto risk*', 'ancleto telemetry*'], denies: ['*az *', '*git push*'] }
     }
     for (const [name, { allows, denies }] of Object.entries(expectations)) {
       const t = readAgent(name)
@@ -325,6 +325,8 @@ describe('content guards - matriz de permisos de agentes (issue #13)', () => {
       'ancleto archive demo',
       'ancleto conformity --ref spec:demo#Req --slug demo',
       'ancleto risk --files README.md --json',
+      'ancleto telemetry --json',
+      'ancleto telemetry --db opencode.db --since 30d',
       'ancleto pack && git status',
       'ancleto pack; echo hola',
       'ancleto pack | cat',
@@ -334,6 +336,7 @@ describe('content guards - matriz de permisos de agentes (issue #13)', () => {
     }
     assert.equal(t.includes("'ancleto conformity*': allow"), false)
     assert.equal(t.includes("'ancleto risk*': allow"), false)
+    assert.equal(t.includes("'ancleto telemetry*': allow"), false)
   })
 
   it('agentes sin bash no reciben allowlist de ancleto pack', () => {

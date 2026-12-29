@@ -14,6 +14,7 @@
         "test/cli-archive.test.js",
         "test/cli-conformity.test.js",
         "test/cli-risk.test.js",
+        "test/cli-telemetry.test.js",
         "test/cli.test.js",
         "test/discovery-freshness.test.js",
         "test/curation.test.js",
@@ -211,6 +212,21 @@
       "trigger": ["src/core/risk-scorer.js", "src/cli/commands/risk.js", "src/cli/index.js"],
       "tests": ["test/risk-scorer.test.js", "test/cli-risk.test.js"],
       "reason": "risk-scorer and cli-risk cover the pure risk classifier and its fail-closed CLI"
+    },
+    {
+      "trigger": ["src/core/telemetry.js", "src/cli/commands/telemetry.js"],
+      "tests": ["test/telemetry.test.js", "test/cli-telemetry.test.js"],
+      "reason": "the telemetry core and CLI suites cover safe DB copy, schema validation, metrics, memory mining and the CASD block"
+    },
+    {
+      "trigger": ["src/core/tier-routing.js", "src/cli/commands/risk.js", "src/cli/commands/state.js"],
+      "tests": ["test/tier-routing.test.js", "test/cli-risk.test.js", "test/cli-state.test.js"],
+      "reason": "tier-routing covers the pure risk+step matrix and the additive routing field exposed by risk and state next"
+    },
+    {
+      "trigger": ["plugins/**", "src/**", "scripts/**", "test/support/**"],
+      "tests": ["test/windows-hide.test.js"],
+      "reason": "windows-hide scans spawn call sites and pure modules as text and exercises the plugin/runner wrappers without importing every covered module"
     }
   ]
 }

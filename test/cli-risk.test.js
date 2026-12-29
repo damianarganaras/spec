@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { run, withDir, snapshotTree } from './support/cli.js'
+import { TIERS } from '../src/core/tier-models.js'
 
 const GIT_PROBE = spawnSync('git', ['--version'], { encoding: 'utf8' })
 const GIT_READY = !GIT_PROBE.error && GIT_PROBE.status === 0
@@ -57,7 +58,14 @@ describe('cli risk', () => {
             path: 'docs/guia.md',
             reason: 'documentacion markdown bajo docs/'
           }
-        ]
+        ],
+        routing: {
+          tier: 1,
+          step: 'general',
+          risk: 'low',
+          reason: 'tier-1-simple',
+          models: TIERS.normal
+        }
       })
       assert.deepEqual(snapshotTree(dir), before, 'risk es read-only')
     })
@@ -74,11 +82,25 @@ describe('cli risk', () => {
       assert.deepEqual(payload.paths, ['src/core/state.js'])
       assert.equal(payload.signals[0].id, 'implementation-path')
       assert.equal(payload.signals[0].level, 'high')
+      assert.deepEqual(payload.routing, {
+        tier: 2,
+        step: 'implementation',
+        risk: 'high',
+        reason: 'tier-2-default',
+        models: TIERS.normal
+      })
 
       const config = run(['risk', '--files=package.json', '--json'], dir)
       assert.equal(config.status, 0, config.stderr || config.stdout)
       assert.equal(JSON.parse(config.stdout).risk, 'high')
       assert.equal(JSON.parse(config.stdout).signals[0].id, 'manifest-config')
+      assert.deepEqual(JSON.parse(config.stdout).routing, {
+        tier: 2,
+        step: 'implementation',
+        risk: 'high',
+        reason: 'tier-2-default',
+        models: TIERS.normal
+      })
     })
   })
 
@@ -90,6 +112,13 @@ describe('cli risk', () => {
       assert.equal(testPayload.risk, 'medium')
       assert.equal(testPayload.recommendedPath, 'spec-required')
       assert.equal(testPayload.signals[0].id, 'test-path')
+      assert.deepEqual(testPayload.routing, {
+        tier: 2,
+        step: 'implementation',
+        risk: 'medium',
+        reason: 'tier-2-default',
+        models: TIERS.normal
+      })
 
       const empty = run(['risk', '--files', ',', '--json'], dir)
       assert.equal(empty.status, 0, empty.stderr || empty.stdout)

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { join, isAbsolute, relative, resolve, sep } from 'node:path'
 import { mergeSpecText, createCanonicalSpecText } from './specs-merge.js'
 import { specIssues } from './spec-check.js'
 import { isSeedGateBlocking } from './discovery-freshness.js'
@@ -201,7 +201,9 @@ export function parseDecisionCandidates(proposalText, capabilitiesMap = {}) {
         }
         const rootDir = capabilitiesMap.__rootDir
         const abs = resolve(rootDir || process.cwd(), normalized)
-        if (!rootDir || !abs.startsWith(resolve(rootDir)) || !existsSync(abs)) {
+        const rel = rootDir ? relative(resolve(rootDir), abs) : ''
+        const outsideRoot = !rel || isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`)
+        if (!rootDir || outsideRoot || !existsSync(abs)) {
           refErrors.push(`ref no resoluble: ${token}`)
         }
       } else {

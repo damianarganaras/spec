@@ -337,14 +337,71 @@ export function evaluateArtifacts(input = {}) {
 
 // Operacion de release/archivo que hace bloqueante la frescura del seed.
 // `git commit` y `git tag` son operaciones de desarrollo y no se bloquean.
+// Se parte por operadores de shell (respetando comillas) para no leer el
+// texto del mensaje (`-m`) como si fuera un comando encadenado.
+function splitCommandSegments(command) {
+  const segments = []
+  let current = ''
+  let quote = null
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]
+    if (quote) {
+      current += c
+      if (c === '\\' && quote !== "'" && i + 1 < command.length) {
+        current += command[++i]
+      } else if (c === quote) {
+        quote = null
+      }
+      continue
+    }
+    if (c === '"' || c === "'") {
+      quote = c
+      current += c
+      continue
+    }
+    if (c === '\n' || c === '\r' || c === ';' || c === '|') {
+      if (c === '|' && command[i + 1] === '|') i++
+      segments.push(current)
+      current = ''
+      continue
+    }
+    if (c === '&') {
+      if (command[i + 1] === '&') i++
+      segments.push(current)
+      current = ''
+      continue
+    }
+    current += c
+  }
+  segments.push(current)
+  return segments.map((s) => s.trim()).filter(Boolean)
+}
+
+const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env'])
+
+function gitSubcommand(segment) {
+  const tokens = segment.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || []
+  let i = 0
+  while (i < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i])) i++
+  if (!/^git$/i.test(tokens[i] || '')) return ''
+  i++
+  while (i < tokens.length && tokens[i].startsWith('-')) {
+    i += GIT_VALUE_OPTIONS.has(tokens[i]) ? 2 : 1
+  }
+  return (tokens[i] || '').toLowerCase()
+}
+
 export function isClosingOperation(command = '', action = '') {
   const cmd = String(command || '')
   const act = String(action || '').trim().toLowerCase()
   if (['push', 'publish', 'archive'].includes(act)) return true
-  if (/\bgit\s+push\b/i.test(cmd)) return true
-  if (/\bnpm\s+publish\b/i.test(cmd)) return true
-  if (/\bancleto\s+archive\b/i.test(cmd)) return true
-  if (/\bancleto\s+state\s+transition\s+archive\b/i.test(cmd)) return true
+  for (const segment of splitCommandSegments(cmd)) {
+    if (['commit', 'tag'].includes(gitSubcommand(segment))) continue
+    if (/\bgit\s+push\b/i.test(segment)) return true
+    if (/\bnpm\s+publish\b/i.test(segment)) return true
+    if (/\bancleto\s+archive\b/i.test(segment)) return true
+    if (/\bancleto\s+state\s+transition\s+archive\b/i.test(segment)) return true
+  }
   return false
 }
 

@@ -150,7 +150,7 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
   **Justificación:** elimina ~19 KB de duplicación, evita contradicciones entre copias y
   hace que cambiar una regla sea una edición en un solo lugar.
   **Refs:** `spec:prompt-contracts#Fuente única de las reglas compartidas entre skill y agente`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** orchestrator-skills-consolidated-playbook
   **Elección:** consolidar las nueve skills `skills/ancleto-orchestrator-*` en una única skill
@@ -167,7 +167,7 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
   ~8.0K tokens como baseline acordado sin una segunda pasada de recorte (recortar más exigiría
   tocar texto normativo dentro de los 10 `agents/*.md`, es decir las salvaguardas).
   **Refs:** `spec:prompt-contracts#Recorte de agents/orchestrator.md a skills on-demand`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** subagent-return-structured-json-contract
   **Elección:** retorno de subagente como JSON compacto
@@ -177,7 +177,7 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
   **Justificación:** los artefactos de control quedan parseables, el orquestador consume
   campos sin re-enumerarlos y desaparece prosa redundante.
   **Refs:** `spec:prompt-contracts#Contrato de retorno JSON de subagentes`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** reading-ceiling-replaced-by-pack-budget
   **Elección:** acotar la lectura de contexto con el presupuesto determinista de
@@ -189,7 +189,7 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
   **Justificación:** un único mecanismo determinista y medible evita prosa que se contradice
   y se alinea con el presupuesto real del compilador.
   **Refs:** `spec:prompt-contracts#Exención acotada de lecturas para archivos nombrados por el usuario`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** prompt-cut-gate-eval-baseline-q
   **Elección:** gate de aceptación con `node scripts/eval-baseline.mjs` antes/después,
@@ -204,7 +204,7 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
   y después, ΔQ = 0. El objetivo ~4,5–6K no se cumplió y, por Opción A aprobada por el
   usuario, se acepta ~8.0K tokens como baseline acordado; no se planifica segunda pasada.
   **Refs:** `spec:prompt-contracts#Gobernanza del presupuesto de tokens de los prompts`
-  **Estado:** propuesto
+  **Estado:** aprobado
 
 - **memory_key:** commands-minimal-invocation-wrappers
   **Elección:** dejar los 16 `commands/` skill-backed como envoltorios mínimos (description +
@@ -215,4 +215,4 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
   **Justificación:** el guard comando→skill ya valida las referencias; la duplicación no
   agrega garantía y cuesta tokens.
   **Refs:** `spec:prompt-contracts#Boilerplate mínimo en los comandos`
-  **Estado:** propuesto
+  **Estado:** aprobado

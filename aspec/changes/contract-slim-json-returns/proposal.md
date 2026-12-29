@@ -28,8 +28,9 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
 - Unificar la definición de **change de conformidad** en `agents/orchestrator.md` y hacer
   que las demás superficies la referencien; la verificación determinista queda en
   `ancleto specs check` y en el preflight fail-closed del archive.
-- Simplificar los 17 archivos de `commands/` a frontmatter + invocación de skill + contrato
-  de entrada, moviendo las reglas transversales a su hogar canónico.
+- Simplificar los 16 comandos skill-backed de `commands/` a frontmatter + invocación de skill +
+  contrato de entrada, moviendo las reglas transversales a su hogar canónico;
+  `commands/cleto-transplant.md` queda fuera por ser un procedimiento inline autónomo.
 - Reemplazar el techo de lecturas en prosa por el presupuesto determinista de
   `ancleto pack --budget`, conservando la exención de archivos nombrados (5 por turno) y de
   lecturas proactivas.
@@ -206,8 +207,10 @@ del plan 10x (`@ancleto/spec` 2.0) sobre el baseline de calidad ya documentado
   **Estado:** propuesto
 
 - **memory_key:** commands-minimal-invocation-wrappers
-  **Elección:** dejar los 17 `commands/` como envoltorios mínimos (description + invocación
-  de skill + contrato de entrada), con las reglas transversales en su hogar canónico.
+  **Elección:** dejar los 16 `commands/` skill-backed como envoltorios mínimos (description +
+  invocación de skill + contrato de entrada), con las reglas transversales en su hogar canónico;
+  `commands/cleto-transplant.md` es un procedimiento inline autónomo sin invocación de skill y
+  queda fuera de la regla (sólo conserva su frontmatter `description`).
   **Descartado:** mantener el boilerplate repetido en cada comando.
   **Justificación:** el guard comando→skill ya valida las referencias; la duplicación no
   agrega garantía y cuesta tokens.

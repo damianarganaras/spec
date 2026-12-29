@@ -21,9 +21,9 @@ implementación.
 | Regla transversal | Hogar canónico | Superficies que referencian | Mecanismo |
 |---|---|---|---|
 | Guía de entorno de máquina | `agents/orchestrator.md` → `## Machine Environment` | 9 definiciones de agente y skill consolidada | Puntero de una línea a `.ancleto/machine-env.md`; bloque renderizado inyectado verbatim a agentes `bash: true` o vía `ancleto pack --scope env` |
-| Lectura de `AGENTS.md` | `AGENTS.md` (contenido) + una sola redacción de la directiva | `agents/*.md`, skills y `commands/` | Una línea concisa por superficie; skills y comandos no la repiten |
+| Lectura de `AGENTS.md` | `AGENTS.md` (contenido) + una sola redacción de la directiva | `agents/*.md`, skills y `commands/` | A lo sumo una línea concisa por superficie que la lleve (`context-resolver`, `documenter` y `memory-keeper` quedan fuera); skills y comandos no la repiten |
 | Change de conformidad | `agents/orchestrator.md` | `triage-clarifier`, `ancleto-workflow`, `ancleto-continue`, `ancleto-archive` | Puntero sin repetir el texto; verificación determinista con `ancleto specs check` y el preflight fail-closed del archive |
-| Boilerplate transversal de comandos | skill u orquestador | 17 archivos de `commands/` | Cada comando queda con `description`, invocación de skill y contrato de entrada |
+| Boilerplate transversal de comandos | skill u orquestador | 17 archivos de `commands/` (16 skill-backed) | Cada comando skill-backed queda con `description`, invocación de skill y contrato de entrada; `commands/cleto-transplant.md` es procedimiento inline autónomo fuera de la regla |
 | Presupuesto de lecturas | `ancleto pack --budget` (ya existente) | `agents/orchestrator.md` | Se elimina el techo de tres archivos en prosa y se acota con el presupuesto determinista; se conserva la exención de archivos nombrados (5 por turno) y de lecturas proactivas |
 
 ## Consolidación de las skills del orquestador

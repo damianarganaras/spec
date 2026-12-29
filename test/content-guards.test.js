@@ -3430,6 +3430,9 @@ describe('content guards - envelope estructurado, directiva AGENTS.md y boilerpl
       const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/)
       assert.ok(fm, `${name} sin frontmatter`)
       assert.match(fm[1], /^description:\s*\S/m, `${name} sin description`)
+      // Excepción deliberada: commands/cleto-transplant.md es un procedimiento inline
+      // autónomo que no invoca ninguna skill y queda fuera de la regla de boilerplate
+      // (el requisito delta lo nombra explícitamente).
       if (name === 'cleto-transplant.md') continue
       assert.match(text, /Invoke the `(?:ancleto|cleto)-[\w-]+` skill/, `${name} sin invocacion directa de skill`)
       for (const rule of TRANSVERSAL_COMMAND_RULES) {

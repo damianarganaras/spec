@@ -215,13 +215,14 @@ La guía de entorno de máquina SHALL tener un único hogar canónico en `agents
 
 ### Requirement: Directiva de lectura de AGENTS.md en una sola línea
 
-La indicación de leer `AGENTS.md` en la raíz del repositorio SHALL aparecer como una única línea concisa por superficie que la requiera y NO SHALL repetirse con variantes de redacción en skills ni en comandos. Las convenciones del proyecto SHALL seguir viviendo sólo en `AGENTS.md` y `PRODUCT.md`; las superficies SHALL referenciarlas sin copiar su contenido. Donde el host inyecte `AGENTS.md` como contexto de proyecto, la línea SHALL remitir a ese contexto en lugar de re-leerlo.
+La indicación de leer `AGENTS.md` en la raíz del repositorio SHALL aparecer como a lo sumo una línea concisa (`Read AGENTS.md`) por superficie que la requiera y NO SHALL repetirse con variantes de redacción en skills ni en comandos, donde SHALL estar ausente. La directiva NO SHALL ser obligatoria en toda superficie: las tres definiciones de agente que nunca la tuvieron (`context-resolver`, `documenter` y `memory-keeper`) quedan fuera de la regla, mientras las superficies que sí la conservan — las demás `agents/*.md` — la limitan a lo sumo a una línea. Las convenciones del proyecto SHALL seguir viviendo sólo en `AGENTS.md` y `PRODUCT.md`; las superficies SHALL referenciarlas sin copiar su contenido. Donde el host inyecte `AGENTS.md` como contexto de proyecto, la línea SHALL remitir a ese contexto en lugar de re-leerlo.
 
 #### Scenario: La directiva no se repite en skills ni comandos
 
 - **WHEN** se revisan `agents/*.md`, `skills/` y `commands/`
 - **THEN** la directiva de lectura de `AGENTS.md` no se repite como texto normativo en skills ni comandos
-- **AND** las definiciones de agente conservan una única línea concisa de referencia
+- **AND** cada definición de agente que conserva la directiva la limita a lo sumo a una línea concisa de referencia
+- **AND** las definiciones de agente que nunca la tuvieron (`context-resolver`, `documenter`, `memory-keeper`) quedan fuera de la regla
 
 #### Scenario: Una sola redacción canónica
 
@@ -279,13 +280,14 @@ Toda delegación del orquestador SHALL usar un envelope estructurado con claves 
 
 ### Requirement: Boilerplate mínimo en los comandos
 
-Cada archivo de `commands/` SHALL limitarse a frontmatter con `description`, la invocación directa de la skill correspondiente y el contrato de entrada; las reglas transversales (grounding de Work Item propiedad de `@context-resolver`, delegación de la política de tests a `cleto-test`, entre otras) SHALL vivir en su hogar canónico (skill u orquestador) y NO SHALL repetirse en cada comando. La simplificación NO SHALL alterar la referencia comando→skill que valida `test/content-guards.test.js`.
+Todo archivo de `commands/` SHALL tener frontmatter con `description`. Todo archivo de `commands/` cuya función sea invocar una skill (comando skill-backed) SHALL limitarse a ese frontmatter, la invocación directa de la skill correspondiente y el contrato de entrada; las reglas transversales (grounding de Work Item propiedad de `@context-resolver`, delegación de la política de tests a `cleto-test`, entre otras) SHALL vivir en su hogar canónico (skill u orquestador) y NO SHALL repetirse en cada comando. `commands/cleto-transplant.md` es un procedimiento inline autónomo que no invoca ninguna skill y queda explícitamente fuera de esta regla (sólo se le exige su frontmatter `description`). La simplificación NO SHALL alterar la referencia comando→skill que valida `test/content-guards.test.js`.
 
-#### Scenario: Un comando no repite reglas transversales
+#### Scenario: Un comando skill-backed no repite reglas transversales
 
-- **WHEN** se revisan los archivos de `commands/`
-- **THEN** cada uno contiene frontmatter `description`, la invocación de la skill y su contrato de entrada
+- **WHEN** se revisan los archivos de `commands/` que invocan una skill
+- **THEN** cada uno se limita a frontmatter `description`, la invocación de la skill y su contrato de entrada
 - **AND** no repite reglas transversales que ya viven en la skill o el orquestador
+- **AND** `commands/cleto-transplant.md` queda fuera de la regla por ser un procedimiento inline autónomo sin invocación de skill
 
 #### Scenario: Las invocaciones comando→skill siguen siendo válidas
 

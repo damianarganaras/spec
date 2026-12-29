@@ -41,10 +41,11 @@ Validaciones declaradas en `PRODUCT.md` → `## Project Commands`: `npm run lint
   `skills/triage-clarifier/SKILL.md`, `skills/ancleto-workflow/SKILL.md`,
   `skills/ancleto-continue/SKILL.md` y `skills/ancleto-archive/SKILL.md` (mantener el
   vocabulario de categorías y la verificación con `ancleto specs check`).
-- [x] 2.6 `commands/*.md` (17 archivos): reducir cada comando a frontmatter `description` +
-  invocación directa de la skill + contrato de entrada; mover/eliminar el boilerplate
-  transversal repetido (grounding de Work Item, `cleto-test`) remitiendo a la skill u
-  orquestador; conservar la referencia comando→skill válida.
+- [x] 2.6 `commands/*.md` (17 archivos, 16 skill-backed): reducir cada comando skill-backed a
+  frontmatter `description` + invocación directa de la skill + contrato de entrada; mover/eliminar
+  el boilerplate transversal repetido (grounding de Work Item, `cleto-test`) remitiendo a la skill
+  u orquestador; conservar la referencia comando→skill válida. `commands/cleto-transplant.md` es
+  procedimiento inline autónomo fuera de la regla (sólo conserva su frontmatter `description`).
 - [x] 2.7 `agents/orchestrator.md`: retirar el techo de tres archivos en prosa y acotar la
   lectura de contexto con `ancleto pack --budget`; conservar la exención de archivos nombrados
   (tope 5 por turno, delegación del exceso a `@technical-discovery`) y de lecturas proactivas

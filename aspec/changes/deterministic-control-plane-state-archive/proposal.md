@@ -59,12 +59,13 @@ ESM puro y compatibilidad PowerShell 5.1 (sin `rg`).
 
 ### Entregable C — Validation Ledger determinista (`ancleto verify --ledger`)
 
-- `ancleto verify --ledger [--change <slug>] [--json]` compila/actualiza
+- `ancleto verify --ledger [--change <slug>] [--json]` es compile-only: compila/actualiza
   `aspec/changes/<slug>/validation-ledger.json` reutilizando los comandos declarados en `PRODUCT.md`
-  → `## Project Commands` (vía `parseProjectCommands`), `src/core/affected-set.js` y
-  `src/core/test-selection.js` (`test/affected-tests.json`).
-- Salida determinista (orden de declaración, sin timestamps ni rutas absolutas); exit 0 solo si
-  todos los comandos declarados pasan; un fallo se registra en el ledger y devuelve exit no-cero;
+  → `## Project Commands` (vía `parseProjectCommands`, sólo claves de validación y las omitidas a
+  `not-configured`), `src/core/affected-set.js` y `src/core/test-selection.js`
+  (`test/affected-tests.json`), sin ejecutar ningún comando declarado.
+- Salida determinista (orden de declaración, sin timestamps ni rutas absolutas); las entradas
+  declaradas quedan `status: pending, exitCode: null`; el exit code es no-cero sólo ante `fail`;
   sin comandos declarados falla cerrado (sin bypass silencioso).
 
 ### Entregable D — Archive determinista en un comando (`ancleto archive`)
@@ -223,10 +224,10 @@ Fuera de alcance (prohibido tocar): `aspec/changes/ancleto-vscode-extension/**`,
   **Estado:** aprobado
 
 - **memory_key:** validation-ledger-reuses-declared-commands
-  **Elección:** `ancleto verify --ledger` ejecuta los comandos declarados en `PRODUCT.md` y registra alcance y selección de tests en `aspec/changes/<slug>/validation-ledger.json` reutilizando `affected-set` y `test-selection`.
-  **Descartado:** inventar comandos o un runner propio, o resumir resultados con el modelo.
-  **Justificación:** el ledger queda determinista, trazable y alineado con la fuente única de validaciones del proyecto; sin comandos declarados falla cerrado en lugar de pasar en silencio.
-  **Refs:** `spec:validation-ledger#Compilación determinista del Validation Ledger con ancleto verify --ledger`, `spec:validation-ledger#Selección de pruebas y alcance reutilizando affected-set y test-selection`
+  **Elección:** `ancleto verify --ledger` es compile-only: lee los comandos declarados en `PRODUCT.md` → `## Project Commands` (sólo claves de validación `lint`/`tests`/`format`/`typecheck`/`build`, vía `parseProjectCommands`; las omitidas se mapean a `not-configured`), registra el alcance y la selección de tests en `aspec/changes/<slug>/validation-ledger.json` reutilizando `affected-set` y `test-selection`, y nunca ejecuta ningún comando: las entradas declaradas quedan `status: pending, exitCode: null` y el exit code sólo es no-cero ante `fail`. Los comandos se ejecutan después en las etapas de tester/coder y se registran en el ledger.
+  **Descartado:** ejecutar los comandos declarados dentro de `verify --ledger` (compilación con ejecución directa).
+  **Justificación:** ejecutar texto de `PRODUCT.md` sin validar lanzó `install` y colgó el proceso en esta sesión; el ledger es evidencia auditable, no un motor de ejecución, y separar compilación de ejecución evita disparar prosa o ejemplos de CLI como subprocesos. Sin comandos declarados falla cerrado, y los estados `pending`/`pass`/`fail`/`not-configured` preservan determinismo y trazabilidad.
+  **Refs:** `spec:validation-ledger#Compilación determinista y compile-only del Validation Ledger con ancleto verify --ledger`, `spec:validation-ledger#Selección de pruebas y alcance reutilizando affected-set y test-selection`
   **Estado:** aprobado
 
 - **memory_key:** archive-single-deterministic-command

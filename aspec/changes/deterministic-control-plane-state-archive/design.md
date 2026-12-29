@@ -135,13 +135,17 @@ Archivo: `aspec/changes/<slug>/validation-ledger.json`.
 Flujo determinista:
 
 1. Resolver el change (`--change` o change activo único; 0/≥2 ⇒ fail-closed).
-2. Parsear `PRODUCT.md` → `## Project Commands` con `parseProjectCommands` de `src/core/guard.js`.
-   Sin comandos declarados ⇒ fail-closed (sin bypass silencioso, alineado con la regla 1 del
-   guard).
+2. Parsear `PRODUCT.md` → `## Project Commands` con `parseProjectCommands` de `src/core/guard.js`,
+   conservando sólo las claves de validación declaradas (`lint`, `tests`, `format`, `typecheck`,
+   `build`) y mapeando las omitidas a `not-configured`. Sin comandos declarados ⇒ fail-closed (sin
+   bypass silencioso, alineado con la regla 1 del guard).
 3. Sembrar `computeAffectedSet` con los archivos cambiados del change (git status/diff del
    worktree limitado al file-set del change; rutas POSIX relativas) y derivar la selección de
    pruebas con `planTestSelection` sobre `test/affected-tests.json`.
-4. Ejecutar cada comando declarado (lint/tests) en orden de declaración y registrar su resultado.
+4. No ejecutar ningún comando declarado: en la compilación compile-only las entradas declaradas
+   quedan `status: pending, exitCode: null`; las claves omitidas quedan `status: not-configured,
+   exitCode: null`. Los estados `pass`/`fail` los registra más tarde la etapa de tester/coder o el
+   hook del plugin. En ningún caso se lanza como subproceso texto de `PRODUCT.md`.
 5. Escribir el ledger con orden estable y sin timestamps ni rutas absolutas:
 
 ```
@@ -149,20 +153,20 @@ Flujo determinista:
   "schemaVersion": 1,
   "change": "<slug>",
   "commands": [
-    { "name": "lint", "command": "npm run lint", "status": "pass|fail", "exitCode": 0, "tests": [] },
-    { "name": "tests", "command": "npm test", "status": "pass|fail", "exitCode": 0,
+    { "name": "lint", "command": "npm run lint", "status": "pending", "exitCode": null, "tests": [] },
+    { "name": "tests", "command": "npm test", "status": "pending", "exitCode": null,
       "affected": ["src/core/guard.js"], "tests": ["test/guard.test.js"] }
   ],
-  "status": "pass|fail"
+  "status": "pending"
 }
 ```
 
 - `--ledger` es obligatorio para `ancleto verify`; sin la flag devuelve uso y exit no-cero sin
   escribir. `--json` emite el mismo objeto parseable; sin `--json`, reporte legible por comando.
-- Exit 0 solo si todos los comandos declarados pasan; cualquier fallo se registra en el ledger y
-  devuelve exit no-cero.
-- Módulo puro `src/core/validation-ledger.js` con ejecución de comandos inyectable para tests
-  deterministas; CLI en `src/cli/commands/verify.js`.
+- El `status` global es `fail` si alguna entrada está en `fail`, `pass` si todas están en `pass` o
+  `not-configured`, y `pending` en caso contrario; el CLI devuelve exit no-cero sólo ante `fail`.
+- Módulo puro `src/core/validation-ledger.js` con runner inyectable para tests (la CLI nunca lo
+  invoca); CLI en `src/cli/commands/verify.js`.
 
 ## 5. Archive determinista `ancleto archive`
 

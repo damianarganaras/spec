@@ -2,31 +2,54 @@
 
 ## ADDED Requirements
 
-### Requirement: Compilación determinista del Validation Ledger con ancleto verify --ledger
+### Requirement: Compilación determinista y compile-only del Validation Ledger con ancleto verify --ledger
 
 `ancleto verify --ledger [--change <slug>] [--json]` SHALL compilar o actualizar el Validation
-Ledger en `aspec/changes/<slug>/validation-ledger.json` reutilizando los comandos declarados en
-`PRODUCT.md` → `## Project Commands` (vía `parseProjectCommands` de `src/core/guard.js`). `--ledger`
-SHALL ser obligatorio: sin la flag el comando SHALL fallar con uso y exit no-cero sin escribir.
-Sin comandos declarados SHALL fallar cerrado sin inventar comandos. El comando SHALL ejecutar cada
-comando declarado en orden de declaración y registrar en el ledger `name`, `command`, `status`,
-`exitCode` y selección de pruebas; el ledger SHALL ser determinista (sin timestamps ni rutas
-absolutas). El exit code SHALL ser `0` sólo si todos los comandos declarados pasan; un fallo SHALL
-quedar registrado en el ledger y devolver exit no-cero. La lógica pura SHALL vivir en
+Ledger en `aspec/changes/<slug>/validation-ledger.json` de forma **compile-only**: SHALL leer los
+comandos declarados en `PRODUCT.md` → `## Project Commands` (vía `parseProjectCommands` de
+`src/core/guard.js`) y registrarlos en el ledger **sin ejecutar ningún comando**. `ancleto verify
+--ledger` SHALL NEVER lanzar como subproceso ninguna entrada declarada en `PRODUCT.md` (ni prosa ni
+ejemplo de CLI), porque ejecutar texto no validado puede disparar comandos destructivos o colgar el
+proceso; la ejecución de validaciones pertenece a las etapas de tester/coder, que luego registran
+su resultado en el ledger.
+
+`declaredValidationCommands` SHALL leer únicamente las claves de validación declaradas
+(`lint`, `tests`, `format`, `typecheck`, `build`) y SHALL mapear a `command: not-configured` cada
+clave declarada como omitida en `PRODUCT.md`. `--ledger` SHALL ser obligatorio: sin la flag el
+comando SHALL fallar con uso y exit no-cero sin escribir. Sin comandos declarados SHALL fallar
+cerrado sin inventar comandos.
+
+Cada entrada del ledger SHALL registrar `name`, `command`, `status` y `exitCode`, y el contrato de
+estados SHALL ser exactamente: `pending` (entrada declarada, compile-only, `exitCode: null`),
+`not-configured` (clave omitida, `exitCode: null`), `pass` y `fail` (resultado registrado por otra
+etapa o por el hook del plugin). En la compilación compile-only las entradas declaradas SHALL
+quedar en `status: pending` con `exitCode: null`, y el `status` global SHALL ser `fail` si alguna
+entrada está en `fail`, `pass` si todas están en `pass` o `not-configured`, y `pending` en caso
+contrario. El ledger SHALL ser determinista (sin timestamps ni rutas absolutas). El exit code del
+CLI SHALL ser no-cero sólo cuando el `status` global sea `fail`; el CLI SHALL salir con `0` cuando
+el `status` global sea `pending` o `pass`. La lógica pura SHALL vivir en
 `src/core/validation-ledger.js` y el contrato CLI en `src/cli/commands/verify.js`, sin turnos LLM ni
 dependencias de runtime nuevas.
 
-#### Scenario: Ledger escrito y exit 0 con todas las validaciones en verde
+#### Scenario: Ledger compilado en estado pending y exit 0 sin ejecutar comandos declarados
 
 - **WHEN** el proyecto declara comandos en `PRODUCT.md` → `## Project Commands` y se ejecuta `ancleto verify --ledger --change <slug> --json`
 - **THEN** se escribe `aspec/changes/<slug>/validation-ledger.json` con cada comando declarado en orden de declaración
-- **AND** la salida es JSON parseable con el resultado global en pass y exit code 0
+- **AND** cada comando declarado queda con `status: pending` y `exitCode: null`
+- **AND** la salida es JSON parseable con el `status` global en `pending` y exit code 0
+- **AND** ningún comando declarado en `PRODUCT.md` se lanza como subproceso
 - **AND** dos ejecuciones sobre el mismo árbol producen el mismo contenido del ledger
 
-#### Scenario: Fallo de una validación declarada devuelve exit no-cero y registra el fallo
+#### Scenario: Claves de validación omitidas se registran como not-configured
 
-- **WHEN** un comando declarado termina con exit code no-cero y se ejecuta `ancleto verify --ledger --change <slug> --json`
-- **THEN** el ledger registra ese comando con `status: fail` y su `exitCode`
+- **WHEN** `PRODUCT.md` declara `## Project Commands` con claves de validación omitidas (por ejemplo `format` o `typecheck` ausentes) y se ejecuta `ancleto verify --ledger --change <slug> --json`
+- **THEN** `declaredValidationCommands` ignora claves que no son de validación y mapea cada clave omitida a `command: not-configured`
+- **AND** el ledger registra esas entradas con `status: not-configured` y `exitCode: null`
+
+#### Scenario: Ledger con fallo registrado devuelve exit no-cero
+
+- **WHEN** el ledger del change contiene una entrada con `status: fail` y se ejecuta `ancleto verify --ledger --change <slug> --json`
+- **THEN** el `status` global del ledger es `fail`
 - **AND** el comando devuelve exit code no-cero
 
 #### Scenario: Sin --ledger o sin comandos declarados falla cerrado
@@ -47,8 +70,9 @@ dependencias de runtime nuevas.
 afectado a partir de los archivos cambiados del change y `src/core/test-selection.js` sobre
 `test/affected-tests.json` para seleccionar las pruebas correspondientes, sin duplicar el grafo de
 imports ni las reglas de selección. La selección SHALL registrarse en el ledger con rutas relativas
-POSIX ordenadas de forma determinista. Si no hay pruebas seleccionadas, el ledger SHALL declarar la
-selección vacía de forma explícita sin omitir el comando de tests.
+POSIX ordenadas de forma determinista, sobre la entrada cuyo comando es `tests`. Si no hay pruebas
+seleccionadas, el ledger SHALL declarar la selección vacía de forma explícita sin omitir el comando
+de tests.
 
 #### Scenario: Archivos cambiados producen alcance y tests seleccionados en el ledger
 

@@ -32,8 +32,8 @@
 
 ## 4. Validation Ledger `ancleto verify --ledger` — implementación
 
-- [x] 4.1 Crear `src/core/validation-ledger.js`: resolver change (fail-closed 0/≥2), parsear comandos declarados con `parseProjectCommands`, sembrar `computeAffectedSet` desde archivos cambiados y `planTestSelection` sobre `test/affected-tests.json`, ejecutar comandos declarados (runner inyectable) y componer ledger determinista sin timestamps ni rutas absolutas; sin comandos declarados fail-closed.
-- [x] 4.2 Crear `src/cli/commands/verify.js` con `ancleto verify --ledger [--change <slug>] [--json] [--help]`: `--ledger` obligatorio, salida texto/JSON, exit 0 sólo si todas las validaciones pasan y no-cero ante fallo registrado o error de entrada.
+- [x] 4.1 Crear `src/core/validation-ledger.js`: resolver change (fail-closed 0/≥2), parsear comandos declarados con `parseProjectCommands` (sólo claves de validación; omitidas a `not-configured`), sembrar `computeAffectedSet` desde archivos cambiados y `planTestSelection` sobre `test/affected-tests.json`, y componer ledger compile-only determinista sin timestamps ni rutas absolutas: entradas `pending`/`exitCode: null` sin ejecutar comandos (runner inyectable sólo para tests); sin comandos declarados fail-closed.
+- [x] 4.2 Crear `src/cli/commands/verify.js` con `ancleto verify --ledger [--change <slug>] [--json] [--help]`: `--ledger` obligatorio, salida texto/JSON, sin ejecutar comandos declarados, exit no-cero sólo ante `fail` y ante error de entrada.
 - [x] 4.3 Registrar `verify` en el dispatch de `src/cli/index.js`, `SUBCOMMAND_HELP` y `HELP`.
 
 ## 5. Validation Ledger — tests

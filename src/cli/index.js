@@ -28,6 +28,7 @@ import {
 import { flagValue } from './lib/flags.js'
 import { memoryCmd, MEMORY_USAGE } from './commands/memory.js'
 import { guardCmd, GUARD_USAGE } from './commands/guard.js'
+import { packCmd, PACK_USAGE } from './commands/pack.js'
 import { discovery } from './commands/discovery.js'
 import { showBanner, selectOption, selectMultiple, stopBanner } from './ui.js'
 import { TIERS, TIER_CHAINS, declaredModelIds, resolveTierModels, loadModelCatalog, modelIdsFromCatalog, gratisModel, isKnownGratisModel, freeTierOnPrimary } from '../core/tier-models.js'
@@ -132,6 +133,8 @@ ancleto memory doctor [--rebuild] Diagnostica .ancleto/memory.db (integridad, FT
   ancleto check                         Verifica integridad de archivos instalados vs manifiesto
   ancleto guard [--json]                Evalua 5 reglas deterministas (validaciones, commit/file-set,
                                         destructivos, artifacts y frescura del seed); read-only
+  ancleto pack --topic "<tema>"         Compila un pack de contexto determinista en una invocacion
+                                        (STATE, SPECS, MEMORY, ENV, DIFF, FILES, CHECKS, SEED)
   ancleto judge [--json] [--require] [--dry-run] [--timeout <ms>]
                                        Senal semantica advisory opcional (jev-spec@0.4.1;
                                        opt-in con judge.enabled en .ancletorc)
@@ -1195,7 +1198,9 @@ const AGENT_TARGETS = {
   opencode: {
     skills: { dir: '.opencode/skills' },
     agents: { dir: '.opencode/agents', ext: MD_EXT },
-    commands: { dir: '.opencode/commands', ext: MD_EXT }
+    commands: { dir: '.opencode/commands', ext: MD_EXT },
+    // Plugin always-on del guard: unico host que recibe el asset `plugins`.
+    plugins: { dir: '.opencode/plugins', file: 'ancleto-guard.js' }
   },
   claude: {
     skills: { dir: '.claude/skills' },
@@ -1376,9 +1381,27 @@ async function installCommandSkills(projectDir, spec) {
 
 // Dueno unico de la instalacion de assets por proyecto: materializa skills,
 // agents y commands en el destino nativo del host y devuelve las rutas escritas.
-async function installAgentAssets(projectDir, agent, { compression = false } = {}) {
+async function installAgentAssets(projectDir, agent, { compression = false, plugins = false } = {}) {
   const model = AGENT_TARGETS[agent] || AGENT_TARGETS[DEFAULT_AGENT]
   const written = { agents: [], commands: [], skills: [] }
+
+  if (plugins && model.plugins) {
+    const src = join(ROOT, 'plugins', 'opencode', model.plugins.file)
+    const destDir = join(projectDir, model.plugins.dir)
+    const dest = join(destDir, model.plugins.file)
+    if (await exists(src)) {
+      await mkdir(destDir, { recursive: true })
+      const source = await readFile(src)
+      let current = null
+      try {
+        current = await readFile(dest)
+      } catch {
+        current = null
+      }
+      if (!current || !source.equals(current)) await writeFile(dest, source)
+      written.plugins = [model.plugins.dir]
+    }
+  }
 
   if (model.skills) {
     await copyDirTransformed(join(ROOT, 'skills'), join(projectDir, model.skills.dir), agent, 'skills')
@@ -1409,7 +1432,9 @@ async function installAgentAssets(projectDir, agent, { compression = false } = {
 // omitido (null) no deja rastro. No se borran rutas previas (no destructivo).
 function unionInstalledPaths(existing, next) {
   const out = {}
-  for (const k of ['templates', 'agents', 'commands', 'skills']) {
+  const keys = ['templates', 'agents', 'commands', 'skills']
+  if (existing?.plugins !== undefined || (next?.plugins && next.plugins.length > 0)) keys.push('plugins')
+  for (const k of keys) {
     out[k] = [...new Set([...(existing?.[k] || []), ...(next?.[k] || [])])]
   }
   return out
@@ -1440,9 +1465,9 @@ function hostForDir(cat, dirRel) {
 // escritos), no de un unico `rc.agent`. Un proyecto multi-host debe sumar los
 // esperados de todos los hosts para no reportar huerfanos falsos.
 function installedHostsFromPaths(ip) {
-  const dirs = new Set([...(ip?.skills || []), ...(ip?.agents || []), ...(ip?.commands || [])])
+  const dirs = new Set([...(ip?.skills || []), ...(ip?.agents || []), ...(ip?.commands || []), ...(ip?.plugins || [])])
   return Object.entries(AGENT_TARGETS)
-    .filter(([, t]) => ['skills', 'agents', 'commands'].some((cat) => t[cat]?.dir && dirs.has(t[cat].dir)))
+    .filter(([, t]) => ['skills', 'agents', 'commands', 'plugins'].some((cat) => t[cat]?.dir && dirs.has(t[cat].dir)))
     // `.github/prompts` es compartido por copilot (agents+commands) y vscode
     // (commands): una coincidencia en el dir compartido no instala vscode. Solo un
     // destino exclusivo de vscode (`.github/agents`/`.github/skills`) lo hace, para
@@ -2040,6 +2065,7 @@ async function install(args) {
     await refreshWorkingContext(projectDir)
     await refreshMachineEnv(projectDir)
     const written = await installAgentAssets(projectDir, agent, {
+      plugins: true,
       compression: await resolvesHostCompression(projectDir, agent, {
         writesCaveman: Boolean(mcpMap && mcpMap.caveman)
       })
@@ -2113,6 +2139,7 @@ async function upgradeCmd(args) {
   const agent = await resolveAgent(args, rc.agent)
   await copyTemplates(projectDir)
   const written = await installAgentAssets(projectDir, agent, {
+    plugins: true,
     compression: await hostConfigHasCompression(projectDir, agent)
   })
   const wentContext = await refreshWorkingContext(projectDir)
@@ -2421,6 +2448,37 @@ async function checkCommand() {
   let missing = 0
   let orphans = 0
   const agentWarnings = []
+
+  for (const dirRel of ip.plugins || []) {
+    const destDir = join(cwd, dirRel)
+    const expectedFile = AGENT_TARGETS.opencode.plugins.file
+    const src = join(ROOT, 'plugins', 'opencode', expectedFile)
+    if (!(await exists(destDir))) {
+      console.log(`  ✖ ${dirRel} (directorio faltante)`)
+      missing++
+      continue
+    }
+    const actual = (await readdir(destDir)).sort()
+    const expected = [expectedFile]
+    const missingFiles = expected.filter((f) => !actual.includes(f))
+    const orphanFiles = actual.filter((f) => !expected.includes(f))
+    for (const f of missingFiles) {
+      console.log(`  ✖ ${dirRel}/${f} (faltante)`)
+      missing++
+    }
+    for (const f of orphanFiles) {
+      console.log(`  ⚠ ${dirRel}/${f} (huerfano)`)
+      orphans++
+    }
+    if (missingFiles.length === 0 && orphanFiles.length === 0) {
+      const [source, installed] = await Promise.all([readFile(src), readFile(join(destDir, expectedFile))])
+      if (!source.equals(installed)) {
+        agentWarnings.push(`${dirRel}/${expectedFile} (contenido diverge de plugins/opencode/${expectedFile}; corré 'ancleto upgrade' para regenerarlo)`)
+      } else {
+        console.log(`  ✔ ${dirRel} (${actual.length} archivos)`)
+      }
+    }
+  }
 
   for (const t of ip.templates || []) {
     if (await exists(join(cwd, t))) {
@@ -4513,6 +4571,7 @@ const SUBCOMMAND_HELP = {
   Crea .ancletorc en el repositorio actual y configura el MCP del host`,
   memory: ['ancleto memory <subcomando> [opciones]', ...MEMORY_USAGE].join('\n'),
   guard: GUARD_USAGE,
+  pack: PACK_USAGE,
   import: `ancleto import <bundle> [--repair]    Restaura el bundle regenerando el MCP local
 ancleto import --repair               Repara in place la config MCP rota`,
   export: 'ancleto export [--tar <file>]         Empaqueta lo portable del proyecto (bundle + manifest.json sin rutas)',
@@ -4557,6 +4616,9 @@ if (helpText) {
     break
   case 'guard':
     await guardCmd(rest)
+    break
+  case 'pack':
+    await packCmd(rest)
     break
   case 'judge':
     await judgeCommand(rest)

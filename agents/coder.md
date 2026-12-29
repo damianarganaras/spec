@@ -13,6 +13,7 @@ tools:
 permission:
   bash:
     '*': allow
+    'ancleto pack*': allow
     '*az *': deny
     '*git push*': deny
     '*git reset*': deny

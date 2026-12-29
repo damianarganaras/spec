@@ -13,6 +13,7 @@ tools:
   task: false
 permission:
   bash:
+    'ancleto pack*': allow
     '*git push*': deny
 ---
 

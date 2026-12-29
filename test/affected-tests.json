@@ -173,9 +173,14 @@
       "reason": "guard suites spawn the CLI and read the guard modules without importing the entrypoint for every contract"
     },
     {
-      "trigger": ["plugins/**"],
+      "trigger": ["plugins/**", "opencode.json", "package.json", "README.md", "README.es.md"],
       "tests": ["test/guard-plugin.test.js"],
-      "reason": "guard-plugin reads the opt-in OpenCode plugin files as text and imports the plugin module"
+      "reason": "guard-plugin reads the always-on OpenCode plugin, repo config, package metadata and READMEs as text and imports the plugin module"
+    },
+    {
+      "trigger": ["src/core/context-pack.js", "src/cli/commands/pack.js", "src/cli/index.js"],
+      "tests": ["test/context-pack.test.js", "test/cli-pack.test.js"],
+      "reason": "context-pack and cli-pack exercise the pack compiler and CLI entrypoint; cli-pack spawns the CLI without importing it"
     }
   ]
 }

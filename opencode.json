@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "plugins": ["./plugins/opencode"],
   "agent": {
     "coder": { "model": "opencode-go/deepseek-v4.1-flash" },
     "spec-writer": { "model": "opencode-go/deepseek-v4.1-flash" },

@@ -27,6 +27,7 @@ const HOSTS = {
     skills: { dir: '.opencode/skills' },
     agents: { dir: '.opencode/agents', ext: '.md' },
     commands: { dir: '.opencode/commands', ext: '.md' },
+    plugins: { dir: '.opencode/plugins', file: 'ancleto-guard.js' },
     mcp: { file: '.opencode/opencode.json', schema: 'mcp' }
   },
   claude: {
@@ -136,9 +137,16 @@ const SKILL_FILES = walkFiles(join(REPO, 'skills')).sort()
 
 // Rutas y fuente de cada mirror esperado para un host, derivadas del modelo host
 // declarado arriba y de la canónica versionada.
-function expectedAssets(host) {
+function expectedAssets(host, { includePlugins = true } = {}) {
   const model = HOSTS[host]
   const map = new Map()
+  if (model.plugins && includePlugins) {
+    map.set(`${model.plugins.dir}/${model.plugins.file}`, {
+      source: join(REPO, 'plugins', 'opencode', 'ancleto-guard.js'),
+      kind: 'plugins',
+      name: null
+    })
+  }
   if (model.skills) {
     for (const rel of SKILL_FILES) {
       map.set(`${model.skills.dir}/${rel}`, { source: join(REPO, 'skills', rel), kind: 'skills', name: null })
@@ -173,9 +181,11 @@ function expectedAssets(host) {
 
 const ALL_ASSET_PATHS = new Set(HOST_NAMES.flatMap((host) => [...expectedAssets(host).keys()]))
 
-function declaredDirs(host) {
+function declaredDirs(host, { includePlugins = true } = {}) {
   const model = HOSTS[host]
-  return [...new Set(ASSET_CATEGORIES.map((cat) => model[cat]?.dir).filter(Boolean))]
+  const dirs = ASSET_CATEGORIES.map((cat) => model[cat]?.dir).filter(Boolean)
+  if (model.plugins && includePlugins) dirs.push(model.plugins.dir)
+  return [...new Set(dirs)]
 }
 
 function readRc(project) {
@@ -194,9 +204,9 @@ function snapshotTree(dir) {
   return out
 }
 
-function snapshotAssets(project, host) {
+function snapshotAssets(project, host, { includePlugins = true } = {}) {
   const out = {}
-  for (const rel of [...expectedAssets(host).keys()].sort()) {
+  for (const rel of [...expectedAssets(host, { includePlugins }).keys()].sort()) {
     out[rel] = readFileSync(join(project, rel)).toString('base64')
   }
   return out
@@ -245,8 +255,8 @@ function corruptibleMirror(host) {
   return (agent || entries[0])[0]
 }
 
-function assertAssets(project, host) {
-  const expected = expectedAssets(host)
+function assertAssets(project, host, { includePlugins = true } = {}) {
+  const expected = expectedAssets(host, { includePlugins })
   for (const rel of ALL_ASSET_PATHS) {
     assert.equal(
       existsSync(join(project, rel)),
@@ -254,7 +264,7 @@ function assertAssets(project, host) {
       `${host}: ${rel} ${expected.has(rel) ? 'debe existir' : 'no debe existir'}`
     )
   }
-  for (const dir of declaredDirs(host)) {
+  for (const dir of declaredDirs(host, { includePlugins })) {
     const actual = existsSync(join(project, dir))
       ? walkFiles(join(project, dir)).map((rel) => `${dir}/${rel}`).sort()
       : []
@@ -278,20 +288,23 @@ function assertAssets(project, host) {
   }
 }
 
-function assertManifest(project, host) {
+function assertManifest(project, host, { includePlugins = true } = {}) {
   const rc = readRc(project)
-  const expected = expectedAssets(host)
+  const expected = expectedAssets(host, { includePlugins })
   assert.deepEqual([...rc.installedPaths.templates].sort(), ['AGENTS.md', 'PRODUCT.md'])
   for (const cat of ASSET_CATEGORIES) {
     const spec = HOSTS[host][cat]
     const wanted = spec && spec.package !== 'skill-dir' ? [spec.dir] : []
     assert.deepEqual([...rc.installedPaths[cat]].sort(), wanted.sort(), `${host}: installedPaths.${cat}`)
   }
+  const model = HOSTS[host]
+  const wantedPlugins = model.plugins && includePlugins ? [model.plugins.dir] : undefined
+  assert.deepEqual(rc.installedPaths.plugins, wantedPlugins, `${host}: installedPaths.plugins`)
   // El manifiesto solo registra rutas escritas: ninguna ruta esperada cae fuera de
   // los directorios declarados por el host.
   for (const rel of expected.keys()) {
     assert.ok(
-      declaredDirs(host).some((dir) => rel.startsWith(`${dir}/`)),
+      declaredDirs(host, { includePlugins }).some((dir) => rel.startsWith(`${dir}/`)),
       `${host}: ${rel} fuera de los directorios declarados`
     )
   }
@@ -309,7 +322,7 @@ function quiet(fn) {
   }
 }
 
-function assertMirrors(project, host, tier = null) {
+function assertMirrors(project, host, tier = null, { includePlugins = true } = {}) {
   // Sólo opencode escribe `model:` en su mirror y por lo tanto recibe `applyTier`.
   // El tier elegido debe diferir de la canónica para que la aplicación sea observable.
   if (tier && host === 'opencode') {
@@ -319,9 +332,13 @@ function assertMirrors(project, host, tier = null) {
     })
     assert.ok(observable, `${host}: el tier ${tier} debe diferir del canónico para que applyTier sea observable`)
   }
-  for (const [rel, meta] of expectedAssets(host)) {
+  for (const [rel, meta] of expectedAssets(host, { includePlugins })) {
     const actual = readFileSync(join(project, rel), 'utf8')
     const source = readFileSync(meta.source, 'utf8')
+    if (meta.kind === 'plugins') {
+      assert.equal(actual, source, `${host}: ${rel} plugin materializado byte-identico`)
+      continue
+    }
     if (meta.kind === 'command-skill') {
       // `commandToSkill` (src/cli/index.js:1294-1300) emite `name` + `description`
       // del origen y el body verbatim. Se pinea el head completo: una regresión que
@@ -466,9 +483,9 @@ for (const host of HOST_NAMES) {
 
         const init = run(['init', '--agent', host, '--tier', TIER], project, env)
         assert.equal(init.status, 0, init.stderr)
-        assertAssets(project, host)
-        assertMirrors(project, host, TIER)
-        assertManifest(project, host)
+        assertAssets(project, host, { includePlugins: false })
+        assertMirrors(project, host, TIER, { includePlugins: false })
+        assertManifest(project, host, { includePlugins: false })
         assertTemplatesMerged(project, 'EXTENSIBLE_PROPIO_INIT')
         assertMcpWrites(project, host, allowedForeign)
         assertForeignUntouched()
@@ -488,9 +505,9 @@ for (const host of HOST_NAMES) {
         const initAgain = run(['init', '--agent', host, '--tier', TIER], project, env)
         assert.equal(initAgain.status, 0, initAgain.stderr)
         assert.deepEqual(snapshotMaterialized(project), afterInit, `${host}: init idempotente`)
-        assertAssets(project, host)
-        assertMirrors(project, host, TIER)
-        assertManifest(project, host)
+        assertAssets(project, host, { includePlugins: false })
+        assertMirrors(project, host, TIER, { includePlugins: false })
+        assertManifest(project, host, { includePlugins: false })
 
         // import --repair sin bundle es MCP-only: se siembran un asset y un template
         // corruptos con centinela. Deben seguir corruptos (no se acepta una reescritura
@@ -606,7 +623,7 @@ describe('host matrix — no destruccion entre hosts', () => {
       const first = run(['init', '--agent', 'opencode', '--tier', 'minimo', '--no-mcp'], project, env)
       assert.equal(first.status, 0, first.stderr)
       const installedHosts = ['opencode']
-      const hostSnapshots = new Map([['opencode', snapshotAssets(project, 'opencode')]])
+      const hostSnapshots = new Map([['opencode', snapshotAssets(project, 'opencode', { includePlugins: false })]])
       const hostDirs = { skills: new Set(), agents: new Set(), commands: new Set() }
       const addDirs = (host) => {
         for (const cat of ASSET_CATEGORIES) {
@@ -624,13 +641,13 @@ describe('host matrix — no destruccion entre hosts', () => {
         // Todos los hosts previos conservan sus bytes; no se asume que sólo opencode
         // importa.
         for (const prev of installedHosts) {
-          assert.deepEqual(snapshotAssets(project, prev), hostSnapshots.get(prev), `${prev} conservado al instalar ${host}`)
+          assert.deepEqual(snapshotAssets(project, prev, { includePlugins: false }), hostSnapshots.get(prev), `${prev} conservado al instalar ${host}`)
         }
         // Cero escrituras huérfanas: todo path de asset que cambió pertenece al host
         // activo (los paths compartidos entre hosts siguen siendo del host activo).
         const afterWrites = snapshotHostWrites(project)
         const allowed = new Set([
-          ...expectedAssets(host).keys(),
+          ...expectedAssets(host, { includePlugins: false }).keys(),
           ...(HOSTS[host].mcp ? [HOSTS[host].mcp.file] : [])
         ])
         for (const rel of new Set([...Object.keys(beforeWrites), ...Object.keys(afterWrites)])) {
@@ -639,8 +656,8 @@ describe('host matrix — no destruccion entre hosts', () => {
           }
         }
         installedHosts.push(host)
-        hostSnapshots.set(host, snapshotAssets(project, host))
-        for (const rel of expectedAssets(host).keys()) {
+        hostSnapshots.set(host, snapshotAssets(project, host, { includePlugins: false }))
+        for (const rel of expectedAssets(host, { includePlugins: false }).keys()) {
           assert.ok(existsSync(join(project, rel)), `${host}: ${rel} materializado`)
         }
         const rc = readRc(project)
@@ -652,8 +669,8 @@ describe('host matrix — no destruccion entre hosts', () => {
       }
 
       for (const host of HOST_NAMES) {
-        assert.deepEqual(snapshotAssets(project, host), hostSnapshots.get(host), `${host}: assets estables al final`)
-        for (const rel of expectedAssets(host).keys()) {
+        assert.deepEqual(snapshotAssets(project, host, { includePlugins: false }), hostSnapshots.get(host), `${host}: assets estables al final`)
+        for (const rel of expectedAssets(host, { includePlugins: false }).keys()) {
           assert.ok(existsSync(join(project, rel)), `${host}: ${rel} presente al final`)
         }
       }
@@ -666,11 +683,11 @@ describe('host matrix — no destruccion entre hosts', () => {
       const upgraded = join(root, 'mixed-upgrade')
       mkdirSync(upgraded, { recursive: true })
       assert.equal(run(['init', '--agent', 'opencode', '--tier', 'minimo', '--no-mcp'], upgraded, env).status, 0)
-      const upgradedAssets = snapshotAssets(upgraded, 'opencode')
+      const upgradedAssets = snapshotAssets(upgraded, 'opencode', { includePlugins: false })
       const crossUpgrade = run(['upgrade', '--agent', 'claude'], upgraded, env)
       assert.equal(crossUpgrade.status, 0, crossUpgrade.stderr)
-      assert.deepEqual(snapshotAssets(upgraded, 'opencode'), upgradedAssets, 'upgrade para otro host conserva opencode')
-      for (const rel of expectedAssets('claude').keys()) {
+      assert.deepEqual(snapshotAssets(upgraded, 'opencode', { includePlugins: false }), upgradedAssets, 'upgrade para otro host conserva opencode')
+      for (const rel of expectedAssets('claude', { includePlugins: false }).keys()) {
         assert.ok(existsSync(join(upgraded, rel)), `claude: ${rel} materializado por upgrade`)
       }
     })
@@ -690,7 +707,9 @@ describe('host matrix — oraculo', () => {
       'vscode'
     ])
     for (const host of HOST_NAMES) {
-      assert.deepEqual(Object.keys(HOSTS[host]).sort(), ['agents', 'commands', 'mcp', 'skills'])
+      const expectedKeys = ['agents', 'commands', 'mcp', 'skills']
+      if (host === 'opencode') expectedKeys.push('plugins')
+      assert.deepEqual(Object.keys(HOSTS[host]).sort(), expectedKeys.sort())
     }
   })
 })

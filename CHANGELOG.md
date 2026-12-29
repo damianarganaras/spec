@@ -2,6 +2,27 @@
 
 Todas las versiones notables de `@ancleto/spec`.
 
+## [0.48.0] - 2026-12-28
+
+### Added
+- **Control plane determinista (`ancleto state`)**: persistencia atómica del estado del change en `aspec/changes/<slug>/.state.json` (sin timestamps), `ancleto state` (lectura), `ancleto state next` (próxima acción determinista, sin red ni turnos LLM) y `ancleto state transition` con `--approve` sobre `proposed → contracted → implementing → verifying → reviewing → archiving → archived`; change activo ambiguo fail-closed.
+- **`ancleto verify --ledger`**: compila de forma determinista los comandos declarados en `PRODUCT.md ## Project Commands`, el affected-set y la selección de tests, y escribe `aspec/changes/<slug>/validation-ledger.json` (`--change <slug>`, `--json`).
+- **`ancleto archive <slug>`**: secuencia determinista `specs merge` → preflight → extracción de candidatos de `proposal.md ## Decisiones` → move a `aspec/changes/archive/YYYY-MM-DD-<slug>/`, con `--approve`, `--allow-stale` y `--json`.
+- **Sección `STATE` en `ancleto pack`**: expone el estado del change y la próxima acción sugerida reutilizando el control plane.
+- **Allowlists de comandos por agente**: `ancleto state` y `ancleto state next*` habilitados por agente según contrato (`@technical-discovery` sólo `ancleto state` y `ancleto state next*`, sin `state transition`, `verify*` ni `archive*`), preservando la deny inicial y las deny-list de metacaracteres/encadenamiento.
+
+### Changed
+- **`seed-stale-material` acotado**: `ancleto guard` bloquea por seed `STALE` con `impact: material` sólo en operaciones de release/archive (`git push`, `npm publish`, `ancleto archive`, `ancleto state transition archive`) o con `--gate`; en lectura, tests, lint, build y consultas devuelve hallazgo no bloqueante y conserva el contrato de `discovery-freshness`.
+
+### Fixed
+- **Guard y plugin OpenCode**: el plugin hereda la regla acotada sin duplicarla y el registro no invasivo/fail-open se mantiene; el chequeo de cierre ignora el texto de mensajes de git, el archivado contiene paths refs, `git commit`/`git tag` quedan desbloqueados y `archive --json` sale no-cero al fallar.
+
+### Tests
+- Suites nuevas/actualizadas: `test/state.test.js`, `test/validation-ledger.test.js`, `test/archive.test.js`, `test/cli-state.test.js`, `test/cli-verify.test.js`, `test/cli-archive.test.js`, `test/guard.test.js`, `test/cli-guard.test.js`, `test/guard-plugin.test.js`, `test/context-pack.test.js`, `test/cli-pack.test.js` y `test/content-guards.test.js` (couplings en `test/affected-tests.json`).
+
+### Notas
+- Release MINOR 0.48.0 preparada en rama `feat/deterministic-control-plane-state-archive`; push, PR, tag y publicación pendientes de Damián.
+
 ## [0.47.0] - 2026-12-28
 
 ### Added

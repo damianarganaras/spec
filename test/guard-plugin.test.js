@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, existsSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { run, withDir, readRc } from './support/cli.js'
@@ -152,7 +152,7 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     assert.match(PLUGIN_SRC, /shell: false/)
   })
 
-  it('solo registra el hook execute.before (sin transform de prompt/tools)', async () => {
+  it('registra execute.before y execute.after sin transform de prompt/tools', async () => {
     const calls = []
     const ctx = {
       directory: ROOT,
@@ -160,13 +160,13 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
       tool: { hook: async (name, cb) => { calls.push({ name, cb }) } }
     }
     await plugin.setup(ctx)
-    assert.deepEqual(calls.map((c) => c.name), ['execute.before'])
+    assert.deepEqual(calls.map((c) => c.name), ['execute.before', 'execute.after'])
 
     const hooks = await plugin.server({
       directory: ROOT,
       options: { spawn: () => ({ status: 0, stdout: '{"status":"pass"}' }) }
     })
-    assert.deepEqual(Object.keys(hooks), ['tool.execute.before'])
+    assert.deepEqual(Object.keys(hooks), ['tool.execute.before', 'tool.execute.after'])
   })
 
   it('bloquea la tool con error estructurado (reglas y comando) y propaga el motivo', async () => {
@@ -225,6 +225,58 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
     }
     assert.equal(warnings.length, 1)
     assert.match(warnings[0], /ancleto guard: evaluacion no disponible/)
+  })
+
+  it('hook after registra resultado de comando declarado y es fail-open', async () => {
+    const recorded = []
+    const hooks = await plugin.server({
+      directory: ROOT,
+      options: {
+        spawn: () => ({ status: 0, stdout: '{"status":"pass"}' }),
+        record: async (payload) => { recorded.push(payload); return { recorded: true } }
+      }
+    })
+    await hooks['tool.execute.after'](
+      { tool: 'bash' },
+      { args: { command: 'npm test' }, exitCode: 0 }
+    )
+    assert.deepEqual(recorded, [{ tool: 'bash', command: 'npm test', exitCode: 0, cwd: ROOT }])
+
+    await hooks['tool.execute.after']({ tool: 'read' }, { args: { filePath: 'README.md' }, exitCode: 0 })
+    assert.equal(recorded.length, 1)
+
+    const failing = await plugin.server({
+      directory: ROOT,
+      options: {
+        record: async () => { throw new Error('ledger roto') }
+      }
+    })
+    const originalWarn = console.warn
+    const warnings = []
+    console.warn = (msg) => warnings.push(String(msg))
+    try {
+      await failing['tool.execute.after'](
+        { tool: 'bash' },
+        { args: { command: 'npm run lint' }, exitCode: 1 }
+      )
+    } finally {
+      console.warn = originalWarn
+    }
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /registro en ledger omitido/)
+  })
+
+  it('stateNext devuelve unavailable sin change activo y el estado del change en un proyecto temporal', () => {
+    withDir((dir) => {
+      const empty = plugin.stateNext({ cwd: dir, bin: join(ROOT, 'src', 'cli', 'index.js') })
+      assert.equal(empty.available, false)
+      mkdirSync(join(dir, 'aspec', 'changes', 'demo'), { recursive: true })
+      writeFileSync(join(dir, 'aspec', 'changes', 'demo', 'proposal.md'), '# Proposal\n')
+      const ok = plugin.stateNext({ cwd: dir, bin: join(ROOT, 'src', 'cli', 'index.js') })
+      assert.equal(ok.state, 'proposed')
+      assert.equal(ok.inferred, true)
+      assert.equal(ok.next.event, 'approve-contract')
+    })
   })
 
   it('options.enabled=false desactiva el plugin sin registrar hooks ni spawnear', async () => {
@@ -355,9 +407,14 @@ describe('plugin OpenCode — delega en ancleto guard sin duplicar reglas', () =
 
       const raw = evaluateCommand({ command: 'git status & echo pwn > marker', cwd: dir, env: {} })
       assert.equal(existsSync(join(dir, 'marker')), false, 'el comando evaluado no debe ejecutarse')
-      assert.equal(raw.report.rules.find((r) => r.rule === 'commit-scope').status, 'pass')
-      assert.equal(raw.report.rules.find((r) => r.rule === 'no-delete').status, 'pass')
-      assert.equal(raw.report.rules.find((r) => r.rule === 'seed-freshness').status, 'block')
+      assert.equal(raw.blocked, false, 'comando de desarrollo no bloquea')
+      assert.equal(raw.status, 0)
+
+      const commit = evaluateCommand({ command: 'git commit -m demo', cwd: dir, env: {} })
+      assert.equal(commit.report.rules.find((r) => r.rule === 'seed-freshness').status, 'pass')
+      const tag = evaluateCommand({ command: 'git tag v1', cwd: dir, env: {} })
+      assert.equal(tag.blocked, false)
+      assert.equal(tag.status, 0)
     })
   })
 })

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "change": "deterministic-control-plane-state-archive",
+  "commands": [
+    {
+      "name": "Lint",
+      "command": "npm run lint",
+      "status": "pending",
+      "exitCode": null,
+      "tests": []
+    },
+    {
+      "name": "Tests",
+      "command": "npm test",
+      "status": "pending",
+      "exitCode": null,
+      "tests": [
+        "test/affected-set.test.js",
+        "test/cli-verify.test.js",
+        "test/cli.test.js",
+        "test/content-guards.test.js",
+        "test/delta-spec-structure.test.js",
+        "test/linter-config.test.js",
+        "test/mcp.test.js",
+        "test/test-selection.test.js",
+        "test/validation-ledger.test.js"
+      ],
+      "affected": [
+        "aspec/changes/deterministic-control-plane-state-archive/design.md",
+        "aspec/changes/deterministic-control-plane-state-archive/proposal.md",
+        "aspec/changes/deterministic-control-plane-state-archive/specs/validation-ledger/spec.md",
+        "aspec/changes/deterministic-control-plane-state-archive/tasks.md",
+        "aspec/changes/deterministic-control-plane-state-archive/validation-ledger.json",
+        "test/cli-verify.test.js",
+        "test/validation-ledger.test.js"
+      ]
+    },
+    {
+      "name": "Format",
+      "command": "not-configured",
+      "status": "not-configured",
+      "exitCode": null,
+      "tests": []
+    },
+    {
+      "name": "Typecheck",
+      "command": "not-configured",
+      "status": "not-configured",
+      "exitCode": null,
+      "tests": []
+    }
+  ],
+  "status": "pending"
+}

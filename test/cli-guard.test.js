@@ -138,14 +138,31 @@ describe('CLI guard — contrato JSON y exit codes', () => {
     })
   })
 
-  it('seed MISSING bloquea con exit no-cero', () => {
+  it('seed MISSING no bloquea en desarrollo y bloquea con --gate o comando de cierre', () => {
     withDir((dir) => {
-      const r = run(['guard', '--json', '--branch', 'feat/demo'], dir)
-      assert.notEqual(r.status, 0)
-      const report = JSON.parse(r.stdout)
-      const seedRule = report.rules.find((x) => x.rule === 'seed-freshness')
-      assert.equal(seedRule.status, 'block')
-      assert.ok(seedRule.findings.some((f) => f.code === 'seed-missing'))
+      const dev = run(['guard', '--json', '--branch', 'feat/demo'], dir)
+      assert.equal(dev.status, 0, dev.stdout)
+      const devReport = JSON.parse(dev.stdout)
+      assert.equal(devReport.rules.find((x) => x.rule === 'seed-freshness').status, 'pass')
+
+      const gate = run(['guard', '--json', '--branch', 'feat/demo', '--gate'], dir)
+      assert.notEqual(gate.status, 0)
+      const gateReport = JSON.parse(gate.stdout)
+      const gateRule = gateReport.rules.find((x) => x.rule === 'seed-freshness')
+      assert.equal(gateRule.status, 'block')
+      assert.ok(gateRule.findings.some((f) => f.code === 'seed-missing'))
+
+      const closing = run(['guard', '--json', '--branch', 'feat/demo', '--command', 'git push origin feat/demo'], dir)
+      assert.notEqual(closing.status, 0)
+      const closingReport = JSON.parse(closing.stdout)
+      const closingRule = closingReport.rules.find((x) => x.rule === 'seed-freshness')
+      assert.equal(closingRule.status, 'block')
+      assert.ok(closingRule.findings.some((f) => f.code === 'seed-missing'))
+
+      const devCommit = run(['guard', '--json', '--branch', 'feat/demo', '--command', 'git commit -m demo'], dir)
+      assert.equal(devCommit.status, 0, devCommit.stdout + devCommit.stderr)
+      const devCommitReport = JSON.parse(devCommit.stdout)
+      assert.equal(devCommitReport.rules.find((x) => x.rule === 'seed-freshness').status, 'pass')
     })
   })
 

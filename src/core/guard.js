@@ -335,38 +335,129 @@ export function evaluateArtifacts(input = {}) {
   return result('artifacts-language-keywords', findings)
 }
 
+// Operacion de release/archivo que hace bloqueante la frescura del seed.
+// `git commit` y `git tag` son operaciones de desarrollo y no se bloquean.
+// Se parte por operadores de shell (respetando comillas) para no leer el
+// texto del mensaje (`-m`) como si fuera un comando encadenado.
+function splitCommandSegments(command) {
+  const segments = []
+  let current = ''
+  let quote = null
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]
+    if (quote) {
+      current += c
+      if (c === '\\' && quote !== "'" && i + 1 < command.length) {
+        current += command[++i]
+      } else if (c === quote) {
+        quote = null
+      }
+      continue
+    }
+    if (c === '"' || c === "'") {
+      quote = c
+      current += c
+      continue
+    }
+    if (c === '\n' || c === '\r' || c === ';' || c === '|') {
+      if (c === '|' && command[i + 1] === '|') i++
+      segments.push(current)
+      current = ''
+      continue
+    }
+    if (c === '&') {
+      if (command[i + 1] === '&') i++
+      segments.push(current)
+      current = ''
+      continue
+    }
+    current += c
+  }
+  segments.push(current)
+  return segments.map((s) => s.trim()).filter(Boolean)
+}
+
+const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env'])
+
+function gitSubcommand(segment) {
+  const tokens = segment.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || []
+  let i = 0
+  while (i < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i])) i++
+  if (!/^git$/i.test(tokens[i] || '')) return ''
+  i++
+  while (i < tokens.length && tokens[i].startsWith('-')) {
+    i += GIT_VALUE_OPTIONS.has(tokens[i]) ? 2 : 1
+  }
+  return (tokens[i] || '').toLowerCase()
+}
+
+export function isClosingOperation(command = '', action = '') {
+  const cmd = String(command || '')
+  const act = String(action || '').trim().toLowerCase()
+  if (['push', 'publish', 'archive'].includes(act)) return true
+  for (const segment of splitCommandSegments(cmd)) {
+    if (['commit', 'tag'].includes(gitSubcommand(segment))) continue
+    if (/\bgit\s+push\b/i.test(segment)) return true
+    if (/\bnpm\s+publish\b/i.test(segment)) return true
+    if (/\bancleto\s+archive\b/i.test(segment)) return true
+    if (/\bancleto\s+state\s+transition\s+archive\b/i.test(segment)) return true
+  }
+  return false
+}
+
 // La regla del guard es mas estricta que el gate de `discovery --check --gate`
 // (`isSeedGateBlocking` en discovery-freshness): aqui solo pasan READY o
-// STALE con impact minor; cualquier otro estado o impact bloquea. Se evalua
-// localmente para mantener este modulo puro sin imports; el estado e impact se
-// calculan reutilizando `src/core/discovery-freshness.js` via el comando CLI.
+// STALE con impact minor; cualquier otro estado o impact es bloqueante solo en
+// contexto `gate` (--gate) o `closing` (cierre/archivo/release). En desarrollo
+// reporta estado e impacto como hallazgo no bloqueante. Se evalua localmente
+// para mantener este modulo puro sin imports; el estado e impact se calculan
+// reutilizando `src/core/discovery-freshness.js` via el comando CLI.
 export function evaluateSeedFreshness(input = {}) {
-  const state = String(input.state || '').trim().toUpperCase()
-  const impact = String(input.impact || '').trim().toLowerCase()
+  const seedInput = input.seed && typeof input.seed === 'object' ? input.seed : input
+  const state = String(seedInput.state || '').trim().toUpperCase()
+  const impact = String(seedInput.impact || '').trim().toLowerCase()
+  const context = typeof input.context === 'string' ? input.context.trim().toLowerCase() : ''
+  const gate = input.gate === true || seedInput.gate === true || context === 'gate'
+  const explicitClosing = typeof input.closing === 'boolean'
+    ? input.closing
+    : typeof seedInput.closing === 'boolean' ? seedInput.closing : undefined
+  let closing
+  if (explicitClosing !== undefined) closing = explicitClosing
+  else if (context === 'closing') closing = true
+  else closing = isClosingOperation(input.command ?? seedInput.command, input.action ?? seedInput.action)
+  const blocking = gate || closing
+  const level = blocking ? 'block' : 'info'
+  const suffix = blocking ? '' : ' (no bloqueante en desarrollo)'
   const findings = []
   if (state === 'READY') {
     findings.push(finding('info', 'seed-ready', 'seed READY'))
   } else if (state === 'STALE' && impact === 'minor') {
     findings.push(finding('info', 'seed-stale-minor', `seed STALE con impact: ${impact}; se permite continuar`))
   } else if (state === 'MISSING') {
-    findings.push(finding('block', 'seed-missing', 'seed MISSING: se requiere technical seed antes de continuar'))
+    findings.push(finding(level, 'seed-missing', `seed MISSING: se requiere technical seed antes de continuar${suffix}`))
   } else if (state === 'STALE' && impact === 'material') {
-    findings.push(finding('block', 'seed-stale-material', 'seed STALE con impact: material: se requiere regenerar (aprobacion explicita)'))
+    findings.push(finding(level, 'seed-stale-material', `seed STALE con impact: material: se requiere regenerar (aprobacion explicita)${suffix}`))
   } else if (state === 'STALE') {
-    findings.push(finding('block', 'seed-unverified', `seed STALE con impact no verificable: '${impact || 'desconocido'}'`))
+    findings.push(finding(level, 'seed-unverified', `seed STALE con impact no verificable: '${impact || 'desconocido'}'${suffix}`))
   } else {
-    findings.push(finding('block', 'seed-unverified', `seed no verificable: estado '${state || 'desconocido'}'`))
+    findings.push(finding(level, 'seed-unverified', `seed no verificable: estado '${state || 'desconocido'}'${suffix}`))
   }
   return result('seed-freshness', findings)
 }
 
 export function evaluateGuard(input = {}) {
+  const seed = { ...(input.seed || {}) }
+  if (input.gate === true) seed.gate = true
+  if (typeof input.context === 'string') seed.context = input.context
+  if (typeof input.closing === 'boolean') seed.closing = input.closing
+  if (seed.command === undefined && input.command !== undefined) seed.command = input.command
+  if (seed.action === undefined && input.action !== undefined) seed.action = input.action
   const rules = [
     evaluateDeclarativeValidation(input),
     evaluateCommitScope(input),
     evaluateDestructive(input),
     evaluateArtifacts(input),
-    evaluateSeedFreshness(input.seed || {})
+    evaluateSeedFreshness(seed)
   ]
   const blocked = rules.some((r) => r.status === 'block')
   return {

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -111,6 +111,45 @@ describe('context-pack — compilador determinista', () => {
         assert.ok(scopeOmitted.includes(name), `omitted scope ${name}`)
       }
       assert.equal(pack.truncated, false)
+    })
+  })
+
+  it('STATE incluye estado, gates pendientes y proxima accion desde .state.json sin spawnear', () => {
+    withTree((dir) => {
+      const files = {
+        ...fixture(),
+        'aspec/changes/foo/.state.json': JSON.stringify({
+          schemaVersion: 1,
+          change: 'foo',
+          state: 'contracted',
+          events: [{ event: 'approve-contract', from: 'proposed', to: 'contracted', approved: true }]
+        })
+      }
+      for (const [rel, content] of Object.entries(files)) {
+        const full = join(dir, rel)
+        mkdirSync(join(full, '..'), { recursive: true })
+        writeFileSync(full, content)
+      }
+      const pack = compileContextPack({ rootDir: dir, topic: 'guard', change: 'foo', deps: DEPS })
+      assert.match(pack.content, /state: contracted/)
+      assert.match(pack.content, /pending gates: \(ninguna\)/)
+      assert.match(pack.content, /next: commit-checkpoint \(coder\) - ancleto state transition commit-checkpoint --change foo/)
+      assert.equal(pack.content.includes('(inicial inferido)'), false)
+    })
+  })
+
+  it('STATE infiere estado inicial cuando falta .state.json y no lo crea', () => {
+    withTree((dir) => {
+      for (const [rel, content] of Object.entries(fixture())) {
+        const full = join(dir, rel)
+        mkdirSync(join(full, '..'), { recursive: true })
+        writeFileSync(full, content)
+      }
+      const pack = compileContextPack({ rootDir: dir, topic: 'guard', change: 'foo', deps: DEPS })
+      assert.match(pack.content, /state: proposed \(inicial inferido\)/)
+      assert.match(pack.content, /pending gates: approve-contract/)
+      assert.match(pack.content, /ancleto state transition approve-contract --change foo --approve/)
+      assert.equal(existsSync(join(dir, 'aspec', 'changes', 'foo', '.state.json')), false)
     })
   })
 

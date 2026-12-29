@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const COMMAND_TOOLS = new Set(['bash', 'shell'])
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
@@ -57,6 +57,36 @@ export function extractCommand(event = {}) {
   if (!COMMAND_TOOLS.has(tool)) return ''
   const command = event.command ?? event.input?.command ?? event.args?.command
   return typeof command === 'string' ? command : ''
+}
+
+export function extractAfterCommand(input = {}, output = {}) {
+  const tool = input.tool || input.name || output.tool || output.name || ''
+  if (!COMMAND_TOOLS.has(tool)) return ''
+  const command = output?.args?.command ??
+    input?.args?.command ??
+    input?.input?.command ??
+    input?.command ??
+    output?.command
+  return typeof command === 'string' ? command : ''
+}
+
+export function extractAfterExitCode(input = {}, output = {}) {
+  const candidates = [
+    output?.exitCode,
+    output?.exit,
+    output?.metadata?.exit,
+    output?.metadata?.exitCode,
+    output?.result?.exitCode,
+    output?.result?.exit,
+    output?.result?.metadata?.exit,
+    input?.exitCode,
+    input?.metadata?.exit
+  ]
+  for (const candidate of candidates) {
+    if (typeof candidate === 'number' && Number.isFinite(candidate)) return candidate
+  }
+  if (output?.error || output?.isError || output?.status === 'error' || output?.result?.isError) return 1
+  return 0
 }
 
 export function evaluateCommand({
@@ -174,8 +204,66 @@ async function before({ tool, command, cwd, options }) {
   }
 }
 
+async function after({ tool, command, exitCode, cwd, options }) {
+  if (options.enabled === false) return { recorded: false }
+  if (!COMMAND_TOOLS.has(tool)) return { recorded: false }
+  if (!command) return { recorded: false }
+  try {
+    if (typeof options.record === 'function') {
+      return await options.record({ tool, command, exitCode, cwd })
+    }
+    const cliEntry = resolveCliEntry({ cwd, bin: options.bin, env: options.env })
+    if (!cliEntry) return { recorded: false }
+    const coreEntry = join(dirname(cliEntry), '..', 'core', 'validation-ledger.js')
+    if (!existsSync(coreEntry)) return { recorded: false }
+    const core = await import(pathToFileURL(coreEntry).href)
+    if (typeof core?.recordValidationResult !== 'function') return { recorded: false }
+    return core.recordValidationResult({ rootDir: cwd, command, exitCode })
+  } catch (error) {
+    if (options.quiet !== true) {
+      console.warn(`ancleto guard: registro en ledger omitido (${error?.message || error})`)
+    }
+    return { recorded: false }
+  }
+}
+
+export function stateNext({
+  cwd = process.cwd(),
+  bin,
+  spawn = spawnSync,
+  env = process.env,
+  runner,
+  execPath = process.execPath,
+  versions = process.versions,
+  platform = process.platform
+} = {}) {
+  const cliEntry = resolveCliEntry({ cwd, bin, env })
+  if (!cliEntry) return { available: false, error: 'entry de ancleto state no encontrado' }
+  const nodeRunner = runner || resolveNodeRunner({ env, execPath, versions, platform })
+  let result
+  try {
+    result = spawn(nodeRunner, [cliEntry, 'state', 'next', '--json'], {
+      cwd,
+      encoding: 'utf8',
+      shell: false,
+      timeout: 5000
+    })
+  } catch (error) {
+    return { available: false, error: String(error?.message || error) }
+  }
+  if (!result || result.error || typeof result.status !== 'number' || result.status !== 0) {
+    return { available: false, error: String(result?.error?.message || `state next salio con exit ${result?.status}`) }
+  }
+  try {
+    return JSON.parse(result.stdout || '')
+  } catch {
+    return { available: false, error: 'salida invalida de ancleto state next' }
+  }
+}
+
 export default {
   id: 'ancleto-guard',
+  stateNext,
   async setup(ctx = {}) {
     const options = ctx.options || {}
     if (options.enabled === false) return
@@ -183,6 +271,23 @@ export default {
     await ctx.tool.hook('execute.before', async (event = {}) => {
       await before({ tool: event.tool || event.name, command: extractCommand(event), cwd, options })
     })
+    try {
+      if (ctx.tool && typeof ctx.tool.hook === 'function') {
+        await ctx.tool.hook('execute.after', async (input = {}, output = {}) => {
+          await after({
+            tool: input.tool || input.name,
+            command: extractAfterCommand(input, output),
+            exitCode: extractAfterExitCode(input, output),
+            cwd,
+            options
+          })
+        })
+      }
+    } catch (error) {
+      if (options.quiet !== true) {
+        console.warn(`ancleto guard: hook execute.after no disponible (${error?.message || error})`)
+      }
+    }
   },
   async server(ctx = {}) {
     const options = ctx.options || {}
@@ -193,6 +298,15 @@ export default {
         await before({
           tool: input.tool || input.name,
           command: extractCommand({ tool: input.tool || input.name, input: output.args || {} }),
+          cwd,
+          options
+        })
+      },
+      'tool.execute.after': async (input = {}, output = {}) => {
+        await after({
+          tool: input.tool || input.name,
+          command: extractAfterCommand(input, output),
+          exitCode: extractAfterExitCode(input, output),
           cwd,
           options
         })

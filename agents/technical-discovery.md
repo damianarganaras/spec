@@ -17,6 +17,8 @@ permission:
   bash:
     '*': deny
     'ancleto pack*': allow
+    'ancleto state': allow
+    'ancleto state next*': allow
     'ancleto discovery --check': allow
     'git status --short': allow
     '*&&*': deny

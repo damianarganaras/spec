@@ -111,7 +111,7 @@ It evaluates five rules:
 | `commit-scope` | Scoped commits, no push, protected branches (`main`, `master`) and allowed file set. |
 | `no-delete` | Destructive commands and deletion of protected specs or files. |
 | `artifacts-language-keywords` | Artifact language (`.ancletorc` → `language`) and canonical literals (`Requirement`, `Scenario`, `WHEN`, `THEN`, `SHALL`, `ADDED/MODIFIED/REMOVED/RENAMED Requirements`). |
-| `seed-freshness` | Seed state: `READY` or minor `STALE` passes; `MISSING` or material `STALE` blocks. |
+| `seed-freshness` | Seed state: `READY` or minor `STALE` passes; `MISSING` or material `STALE` blocks only with `--gate` or in close/archive/release operations (never in development read/test/lint/build commands). |
 
 **Exit codes**: `0` when the global status passes, non-zero when it blocks. With `--json` it emits parseable JSON (`version`, `status`, `rules[]` with `findings[]`); without it, a readable per-rule report. See `ancleto guard --help` for all flags (`--change`, `--command`, `--action`, `--branch`, `--files`, `--allowed`, `--delete`, `--check`, `--bypass`, `--product`, `--lang`).
 
@@ -119,8 +119,8 @@ It evaluates five rules:
 
 Under `plugins/opencode/` there is a minimal **always-on** shim that connects OpenCode with `ancleto guard`. The repository config references it in `opencode.json` (`"plugins": ["./plugins/opencode"]`), and `ancleto install` / `ancleto upgrade` for the `opencode` host materialize it idempotently at `.opencode/plugins/ancleto-guard.js`; `ancleto check` reports its absence or content drift. See [`plugins/opencode/README.md`](plugins/opencode/README.md).
 
-- **What it does**: a `tool.execute.before` hook on shell tools (`bash` / `shell`) delegates to `ancleto guard --json --command <command>`; if the guard blocks, it throws a structured error with the blocking rules and evaluated command; if the CLI fails, it fails open with a warning.
-- **Non-invasive**: it does not reimplement rules, does not mutate the system prompt or tool definitions (preserving OpenCode's `prompt cache`) and writes no files.
+- **What it does**: a `tool.execute.before` hook on shell tools (`bash` / `shell`) delegates to `ancleto guard --json --command <command>`; if the guard blocks, it throws a structured error with the blocking rules and evaluated command; if the CLI fails, it fails open with a warning. A fail-open `tool.execute.after` hook records the result in the Validation Ledger when the command matches a validation declared in `PRODUCT.md` → `## Project Commands`, and `stateNext` exposes `ancleto state next --json` without LLM turns.
+- **Non-invasive**: it does not reimplement rules, does not mutate the system prompt or tool definitions (preserving OpenCode's `prompt cache`), injects no dynamic text/timestamps, and writes no files except the optional ledger entry.
 - **Deactivation**: remove the plugin entry from `opencode.json(c)` (or remove the copy under `.opencode/plugins/`), or set `options.enabled: false` on the plugin entry. The CLI `ancleto guard` keeps working independently.
 
 ## Context pack: `ancleto pack`
@@ -136,7 +136,23 @@ ancleto pack --topic "<change|question>" [--change <slug>] [--files a,b,c] [--bu
 - **Budget and truncation**: allocation priority is `STATE → SEED → CHECKS → ENV → SPECS → MEMORY → DIFF → FILES`; items that do not fit are omitted whole (never cut mid-line) and listed in `omitted`.
 - **JSON contract**: `topic`, `sections`, `budget`, `used`, `truncated`, `omitted` (`{ section, item, reason: "budget" | "scope" }`), `seed`, and `content`. `truncated` is `true` when items were omitted by budget; `--scope` renders only the requested sections and reports the excluded ones with `reason: "scope"`.
 - **Determinism**: the same repository state produces byte-identical output — no timestamps, no absolute paths, and stable ordering of lists and sections. `SEED` is computed in-process from `src/core/discovery-freshness.js` (`READY`, `PARTIAL`, `STALE`, `MISSING` + `impact`).
-- **Core reuse**: `STATE`/`DIFF` use `git` with `--porcelain -z` and `core.quotepath=false` (renames and paths with spaces/non-ASCII included), `MEMORY` uses the existing FTS5 engine, `ENV` summarizes `.ancleto/machine-env.md`, `FILES` uses `computeAffectedSet` or `--files`, and `CHECKS` parses `PRODUCT.md` → `## Project Commands`.
+- **Core reuse**: `STATE`/`DIFF` use `git` with `--porcelain -z` and `core.quotepath=false` (renames and paths with spaces/non-ASCII included), `MEMORY` uses the existing FTS5 engine, `ENV` summarizes `.ancleto/machine-env.md`, `FILES` uses `computeAffectedSet` or `--files`, and `CHECKS` parses `PRODUCT.md` → `## Project Commands`. `STATE` also includes the deterministic state machine status of the active change (or `--change`): current state, pending gates and next action, read in-process from `src/core/state.js` without spawning or creating `.state.json`.
+
+## Deterministic control plane: `state`, `verify --ledger`, `archive`
+
+The change lifecycle is deterministic and does not depend on LLM interpretation:
+
+```bash
+ancleto state [--change <slug>] [--json]
+ancleto state next [--change <slug>] [--json]
+ancleto state transition <event> [--change <slug>] [--approve] [--json]
+ancleto verify --ledger [--change <slug>] [--json]
+ancleto archive <slug> [--approve] [--allow-stale] [--json]
+```
+
+- **State machine**: persisted per change in `aspec/changes/<slug>/.state.json` (deterministic, no timestamps). States: `proposed → contracted → implementing → verifying → reviewing → archiving → archived`. Events: `approve-contract`, `commit-checkpoint`, `tester-pass`, `reviewer-verdict`, `archive`; human gates (`approve-contract`, `archive`) require `--approve`. Without `.state.json`, `proposed` is inferred without writing. `state next` returns `{ change, state, next, pendingGates }` with the suggested command/agent in under 50 ms (no LLM, no network).
+- **Validation Ledger**: `ancleto verify --ledger` compiles/updates `aspec/changes/<slug>/validation-ledger.json` from `PRODUCT.md` → `## Project Commands`, `affected-set.js` and `test-selection.js`, and exits non-zero on any failing declared command. `--ledger` is mandatory.
+- **Archive**: `ancleto archive <slug> --approve` runs specs merge → preflight (seed freshness gate + canonical keywords) → read-only extraction of promotion candidates from `proposal.md ## Decisiones` → move to `aspec/changes/archive/YYYY-MM-DD-<slug>/` and leaves `.state.json` in `archived`. `--allow-stale` only exempts the seed gate and is recorded in the report; the command never writes `.ancleto/memory.db`.
 
 ## Validation and diagnostics
 
@@ -225,7 +241,12 @@ ancleto memory merge --target <key> --sources <k1,k2,...> [--dry-run] [--json]
 ancleto mcp
 ancleto discovery --check [--gate] [--allow-stale]
 ancleto discovery [--compress] [--include <glob>] [--ignore <glob>] [--token-budget <n>]
-ancleto guard [--json] [--change <name>] [--command <text>] [--branch <name>]
+ancleto guard [--gate] [--json] [--change <name>] [--command <text>] [--branch <name>]
+ancleto state [--change <slug>] [--json]
+ancleto state next [--change <slug>] [--json]
+ancleto state transition <event> [--change <slug>] [--approve] [--json]
+ancleto verify --ledger [--change <slug>] [--json]
+ancleto archive <slug> [--approve] [--allow-stale] [--json]
 ancleto specs check [--change <name>] [--json]
 ancleto specs merge --change <name> [--dry-run] [--json]
 ancleto stats [--session <id>] [--since YYYY-MM-DD] / ancleto stats failures

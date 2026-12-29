@@ -14,9 +14,10 @@ export const GUARD_USAGE = `ancleto guard [--json] [opciones]
   2. commit acotado / no-push / ramas protegidas (main, master) / file-set permitido
   3. comandos destructivos y borrado de specs o archivos protegidos
   4. idioma y keywords canonicos en artifacts SDD
-  5. frescura del technical seed (READY o STALE minor pasan; MISSING o STALE material bloquean)
+  5. frescura del technical seed (READY o STALE minor pasan; MISSING o STALE material bloquean solo con --gate o en operaciones de cierre/archivo/release)
 
   ancleto guard --json            Salida JSON parseable (status global + detalle por regla)
+  ancleto guard --gate            Gate bloqueante de frescura del seed
   ancleto guard --help            Muestra esta ayuda sin ejecutar ni escribir
   --change <nombre>               Change activo a evaluar (artifacts y alcance)
   --command <texto>               Comando a evaluar (git push/commit, rm -rf, etc.)
@@ -171,6 +172,7 @@ export async function guardCmd(args = []) {
   const productPath = flagValue(args, '--product') || 'PRODUCT.md'
   const language = flagValue(args, '--lang') || readLanguage(cwd)
   const changeName = flagValue(args, '--change')
+  const gate = args.includes('--gate')
 
   const input = {
     productText: readText(join(cwd, productPath)),
@@ -178,6 +180,7 @@ export async function guardCmd(args = []) {
     bypass,
     action,
     command,
+    gate,
     branch,
     files,
     allowedFiles,

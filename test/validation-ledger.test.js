@@ -186,7 +186,7 @@ describe('validation-ledger — compilacion determinista', () => {
     })
   })
 
-  it('recordValidationResult solo registra comandos declarados y resuelve el change activo', () => {
+  it('recordValidationResult registra solo declarados, marca pass/fail con exitCode real y conserva pending/not-configured', () => {
     withDir((dir) => {
       writeFileSync(join(dir, 'PRODUCT.md'), PRODUCT)
       makeChange(dir)
@@ -194,9 +194,80 @@ describe('validation-ledger — compilacion determinista', () => {
       const result = recordValidationResult({ rootDir: dir, command: 'npm test', exitCode: 0 })
       assert.equal(result.recorded, true)
       assert.equal(result.change, 'demo')
-      const ledger = readValidationLedger({ rootDir: dir, change: 'demo' })
+      let ledger = readValidationLedger({ rootDir: dir, change: 'demo' })
+      const testsEntry = ledger.commands.find((c) => c.name === 'Tests')
+      assert.equal(testsEntry.status, 'pass')
+      assert.equal(testsEntry.exitCode, 0)
+      const lintEntry = ledger.commands.find((c) => c.name === 'Lint')
+      assert.equal(lintEntry.status, 'pending')
+      assert.equal(lintEntry.exitCode, null)
+      for (const name of ['Format', 'Typecheck']) {
+        const entry = ledger.commands.find((c) => c.name === name)
+        assert.equal(entry.status, 'not-configured')
+        assert.equal(entry.exitCode, null)
+      }
+      assert.equal(ledger.status, 'pending')
+
+      recordValidationResult({ rootDir: dir, command: 'npm run lint', exitCode: 2 })
+      ledger = readValidationLedger({ rootDir: dir, change: 'demo' })
+      const lintFail = ledger.commands.find((c) => c.name === 'Lint')
+      assert.equal(lintFail.status, 'fail')
+      assert.equal(lintFail.exitCode, 2)
       assert.equal(ledger.commands.find((c) => c.name === 'Tests').status, 'pass')
-      assert.equal(ledger.commands.find((c) => c.name === 'Lint').status, 'fail')
+      assert.equal(ledger.commands.find((c) => c.name === 'Format').status, 'not-configured')
+      assert.equal(ledger.status, 'fail')
+    })
+  })
+
+  it('recordValidationResult sin status ni exitCode deja pending y no toca not-configured', () => {
+    withDir((dir) => {
+      writeFileSync(join(dir, 'PRODUCT.md'), PRODUCT)
+      makeChange(dir)
+      buildValidationLedger({
+        rootDir: dir,
+        change: 'demo',
+        changedFiles: [],
+        deps: {
+          computeAffectedSet: ({ seeds }) => ({ affected: [...seeds], unresolved: [] }),
+          planTestSelection: () => ({ selected: [], complete: true, reasons: [] })
+        }
+      })
+      const result = recordValidationResult({ rootDir: dir, command: 'npm test' })
+      assert.equal(result.recorded, true)
+      const ledger = readValidationLedger({ rootDir: dir, change: 'demo' })
+      const testsEntry = ledger.commands.find((c) => c.name === 'Tests')
+      assert.equal(testsEntry.status, 'pending')
+      assert.equal(testsEntry.exitCode, null)
+      assert.equal(ledger.commands.find((c) => c.name === 'Lint').status, 'pending')
+      assert.equal(ledger.status, 'pending')
+
+      recordValidationResult({ rootDir: dir, command: 'not-configured', exitCode: 0 })
+      const after = readValidationLedger({ rootDir: dir, change: 'demo' })
+      for (const name of ['Format', 'Typecheck']) {
+        const entry = after.commands.find((c) => c.name === name)
+        assert.equal(entry.status, 'not-configured')
+        assert.equal(entry.exitCode, null)
+      }
+      assert.equal(after.status, 'pending')
+    })
+  })
+
+  it('recordValidationResult con solo status deriva exitCode 0/1', () => {
+    withDir((dir) => {
+      writeFileSync(join(dir, 'PRODUCT.md'), PRODUCT)
+      makeChange(dir)
+      recordValidationResult({ rootDir: dir, command: 'npm test', status: 'pass' })
+      const passLedger = readValidationLedger({ rootDir: dir, change: 'demo' })
+      const testsEntry = passLedger.commands.find((c) => c.name === 'Tests')
+      assert.equal(testsEntry.status, 'pass')
+      assert.equal(testsEntry.exitCode, 0)
+
+      recordValidationResult({ rootDir: dir, command: 'npm run lint', status: 'fail' })
+      const failLedger = readValidationLedger({ rootDir: dir, change: 'demo' })
+      const lintEntry = failLedger.commands.find((c) => c.name === 'Lint')
+      assert.equal(lintEntry.status, 'fail')
+      assert.equal(lintEntry.exitCode, 1)
+      assert.equal(failLedger.status, 'fail')
     })
   })
 })

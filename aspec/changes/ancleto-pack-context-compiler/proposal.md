@@ -25,8 +25,10 @@ sin agregar dependencias de runtime ni cambiar los contratos existentes.
 
 - Cablear el plugin existente en la configuración OpenCode del repo (`opencode.json` → `plugins` con
   `"./plugins/opencode"`) para que los 5 guards deterministas corran automáticamente en
-  `tool.execute.before`, con 0 turnos LLM, presupuesto de latencia <50 ms por evaluación y error
-  estructurado cuando bloquea; ante fallo o ausencia del CLI mantiene el fail-open actual.
+  `tool.execute.before`, con 0 turnos LLM, sin acceso a red, error estructurado cuando bloquea y
+  overhead acotado (medición real incluyendo el arranque del proceso Node documentada en
+  `plugins/opencode/README.md`; sin promesa dura de milisegundos); ante fallo o ausencia del CLI
+  mantiene el fail-open actual.
 - Extender el modelo de assets del host `opencode` en `install`/`upgrade`/`check`: materializar el
   plugin en `.opencode/plugins/` (autodescubierto por OpenCode), registrarlo en `installedPaths` y
   verificar drift/ausencia en `check` de forma idempotente. Otros hosts no reciben el plugin.
@@ -47,15 +49,19 @@ Comando único:
 - `MEMORY` reutiliza FTS5 de `src/core/memory/engine.js`; `FILES` reutiliza `src/core/affected-set.js`
   o `--files` con `file:line`/outline; `CHECKS` parsea `PRODUCT.md` → `## Project Commands` con
   `parseProjectCommands` de `src/core/guard.js`; `ENV` resume `.ancleto/machine-env.md`; `SEED`
-  reporta `READY`/`PARTIAL`/`STALE` vía `src/core/discovery-freshness.js`; `STATE`/`DIFF` usan `git`
-  con PowerShell 5.1 compatible (sin `rg`).
+  reporta `READY`/`PARTIAL`/`STALE` vía import directo en proceso de
+  `src/core/discovery-freshness.js` (sin spawn del CLI); `STATE`/`DIFF`/`FILES` usan `git` con
+  PowerShell 5.1 compatible (sin `rg`), parseando `git status --porcelain -z` (o
+  `core.quotepath=false` + split de renames) para que renames y paths con espacios sean seeds
+  válidos de `affected-set`.
 - `--budget` en tokens con la convención determinista ya usada (`CHARS_PER_TOKEN`): si se excede,
   `truncated: true` y lista explícita de ítems omitidos para reintentar con `--scope`.
 - Reutilizar módulos core sin nuevas dependencias de runtime y sin tocar `JEV/` ni
   `aspec/changes/ancleto-vscode-extension/`.
 - Habilitar `ancleto pack*` en el allowlist de bash de los agentes habilitados
   (`technical-discovery`, `coder`, `tester`, `documenter`, `technical-seed-writer`), respetando
-  last-match-wins y las denegaciones de ramas protegidas/no-push.
+  last-match-wins y las denegaciones de ramas protegidas/no-push; en `technical-discovery`, agregar
+  denys posteriores para metacaracteres/encadenamiento de shell que impidan `ancleto pack ... && git push`.
 
 ### Entregable C — Verificación, archive y preparación de release `0.46.0`
 
@@ -95,9 +101,12 @@ Deltas de spec:
 - **Salida no determinista del pack:** mitigado fijando orden de secciones, ordenamiento de listas y
   prohibición de timestamps/rutas absolutas, con test de dos ejecuciones byte-idénticas.
 - **Truncamiento silencioso o budget excedido:** mitigado con `truncated`, `omitted` y `--scope`.
-- **Latencia del hook >50 ms:** mitigado reutilizando el CLI existente y midiendo la evaluación
-  determinista; fail-open si el CLI no está disponible. Si la medición de proceso (spawn Node) no
-  cumple el objetivo en el entorno, se documenta la medición real sin alterar el contrato de guard.
+- **Overhead del hook y arranque de Node:** el plugin invoca un proceso `node` por comando; el
+  arranque del proceso (win32/PowerShell 5.1/Node 24) domina la latencia y no es una promesa de
+  milisegundos verificable. Mitigado definiendo un contrato verificable (determinista, 0 turnos LLM,
+  sin red, overhead acotado, fail-open) y documentando la medición real en
+  `plugins/opencode/README.md`; cualquier valor en ms se etiqueta como objetivo medido, no como
+  SHALL.
 - **Conflicto con `opencode.json` del usuario:** `install`/`upgrade` materializa en
   `.opencode/plugins/` (autodescubierto) sin reescribir la config del proyecto; el `plugins` del
   repo se versiona acá.

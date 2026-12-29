@@ -19,6 +19,13 @@ permission:
     'ancleto pack*': allow
     'ancleto discovery --check': allow
     'git status --short': allow
+    '*&&*': deny
+    '*;*': deny
+    '*|*': deny
+    '*>*': deny
+    '*<*': deny
+    '*`*': deny
+    '*$(*': deny
 ---
 
 # Technical Discovery Agent

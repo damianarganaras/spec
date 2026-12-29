@@ -123,6 +123,21 @@ Bajo `plugins/opencode/` existe un shim minimalista **siempre activo** que conec
 - **No invasivo**: no reimplementa reglas, no muta el system prompt ni las definiciones de tools (preserva el prompt cache de OpenCode) y no escribe archivos.
 - **Desactivación**: quitar la entrada del plugin de `opencode.json(c)` (o borrar la copia bajo `.opencode/plugins/`), o configurar `options.enabled: false` en la entrada del plugin. El CLI `ancleto guard` sigue funcionando de forma independiente.
 
+## Context pack: `ancleto pack`
+
+`ancleto pack` compila un pack de contexto determinista y read-only para un tema en una única invocación CLI:
+
+```bash
+ancleto pack --topic "<change|pregunta>" [--change <slug>] [--files a,b,c] [--budget 6000] [--scope specs,memory] [--json]
+```
+
+- **Flags**: `--topic` (obligatorio), `--change <slug>` (incluye delta specs activos), `--files a,b,c` (reemplaza el affected set), `--budget <tokens>` (default `6000`, estimación determinista con `CHARS_PER_TOKEN`), `--scope <secciones>` (subconjunto de `state,specs,memory,env,diff,files,checks,seed`), `--json` y `--help`/`-h`.
+- **Secciones fijas y orden**: `STATE`, `SPECS`, `MEMORY`, `ENV`, `DIFF`, `FILES`, `CHECKS`, `SEED`.
+- **Presupuesto y truncamiento**: la prioridad de asignación es `STATE → SEED → CHECKS → ENV → SPECS → MEMORY → DIFF → FILES`; los ítems que no entran se omiten completos (nunca a mitad de línea) y se listan en `omitted`.
+- **Contrato JSON**: `topic`, `sections`, `budget`, `used`, `truncated`, `omitted` (`{ section, item, reason: "budget" | "scope" }`), `seed` y `content`. `truncated` es `true` cuando hay ítems omitidos por presupuesto; `--scope` renderiza sólo las secciones pedidas y reporta las excluidas con `reason: "scope"`.
+- **Determinismo**: el mismo estado del repositorio produce salida byte-idéntica — sin timestamps ni rutas absolutas, con listas y secciones en orden estable. `SEED` se calcula en proceso con `src/core/discovery-freshness.js` (`READY`, `PARTIAL`, `STALE`, `MISSING` + `impact`).
+- **Reutilización core**: `STATE`/`DIFF` usan `git` con `--porcelain -z` y `core.quotepath=false` (renames y paths con espacios/no-ASCII incluidos), `MEMORY` usa el motor FTS5 existente, `ENV` resume `.ancleto/machine-env.md`, `FILES` usa `computeAffectedSet` o `--files`, y `CHECKS` parsea `PRODUCT.md` → `## Project Commands`.
+
 ## Validación y diagnóstico
 
 ```bash

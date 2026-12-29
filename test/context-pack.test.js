@@ -1,9 +1,10 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SECTIONS, SECTION_PRIORITY, compileContextPack } from '../src/core/context-pack.js'
+import { SECTIONS, SECTION_PRIORITY, compileContextPack, readSeedStatus } from '../src/core/context-pack.js'
 
 function withTree(fn, files = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ancleto-pack-'))
@@ -175,6 +176,47 @@ describe('context-pack — compilador determinista', () => {
       const pack = compileContextPack({ rootDir: dir, topic: 'sin-match', change: 'foo', deps: DEPS })
       assert.match(pack.content, /delta aspec\/changes\/foo\/specs\/context-pack\/spec\.md/)
       assert.match(pack.content, /Requisito delta foo/)
+    })
+  })
+
+  it('SEED usa discovery-freshness en proceso sin spawnear discovery --check', () => {
+    const src = readFileSync(new URL('../src/core/context-pack.js', import.meta.url), 'utf8')
+    assert.match(src, /from '\.\/discovery-freshness\.js'/)
+    assert.doesNotMatch(src, /'discovery',\s*'--check'/)
+    withTree((dir) => {
+      assert.deepEqual(readSeedStatus(dir), { state: 'MISSING', impact: 'none' })
+      mkdirSync(join(dir, 'docs', 'technical-discovery'), { recursive: true })
+      writeFileSync(join(dir, 'docs', 'technical-discovery', 'index.md'), '# index\n')
+      assert.deepEqual(readSeedStatus(dir), { state: 'PARTIAL', impact: 'none' })
+      const docs = ['index.md', 'overview.md', 'setup.md', 'inventory.md', 'integrations.md', 'decisions.md', 'unknowns.md', 'units/_map.md']
+      for (const d of docs) {
+        const full = join(dir, 'docs', 'technical-discovery', d)
+        mkdirSync(join(full, '..'), { recursive: true })
+        if (d !== 'index.md') writeFileSync(full, `# ${d}\n`)
+      }
+      assert.deepEqual(readSeedStatus(dir), { state: 'STALE', impact: 'material' })
+    })
+  })
+
+  it('STATE/DIFF/FILES parsean git status --porcelain -z con renames y paths con espacios/no-ASCII', () => {
+    withTree((dir) => {
+      const git = (args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8', shell: false, windowsHide: true })
+      assert.equal(git(['init', '-q']).status, 0)
+      mkdirSync(join(dir, 'src'), { recursive: true })
+      writeFileSync(join(dir, 'src', 'old.js'), 'export function oldFn() {\n  return 1\n}\n')
+      assert.equal(git(['add', '-A']).status, 0)
+      assert.equal(git(['-c', 'user.email=test@example.com', '-c', 'user.name=Test', 'commit', '-q', '-m', 'init']).status, 0)
+      assert.equal(git(['mv', 'src/old.js', 'src/new file.js']).status, 0)
+      writeFileSync(join(dir, 'src', 'café file.js'), 'export const cafe = 1\n')
+
+      const pack = compileContextPack({ rootDir: dir, topic: 'x', budget: 20000, deps: { searchMemory: DEPS.searchMemory } })
+      assert.match(pack.content, /status: R src\/old\.js -> src\/new file\.js/)
+      assert.match(pack.content, /changed: src\/old\.js/)
+      assert.match(pack.content, /changed: src\/new file\.js/)
+      assert.match(pack.content, /changed: src\/café file\.js/)
+      assert.equal(pack.content.includes('"src/'), false, 'sin comillas de quotepath residuales')
+      assert.match(pack.content, /src\/new file\.js:1 export function oldFn\(\)/)
+      assert.match(pack.content, /src\/café file\.js:1 export const cafe = 1/)
     })
   })
 })

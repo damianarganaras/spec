@@ -61,6 +61,24 @@ La activación es siempre activa para el host OpenCode: el repo declara el plugi
 }
 ```
 
+## Overhead y latencia
+
+La evaluación determinista de las 5 reglas (`evaluateGuard`) es sub-milisegundo y no
+invoca al modelo (0 turnos LLM, sin acceso a red). El overhead real por comando
+corresponde al arranque de un proceso `node` más la evaluación pura: el hook siempre
+spawnea `ancleto guard --json`, porque el plugin no reimplementa reglas.
+
+Medición local aproximada en este host win32 / PowerShell 5.1 / Node 24 (7 corridas
+de arranque en frío y 5 del CLI completo; valores orientativos, no una promesa):
+
+- arranque de `node -e "0"`: ~44–70 ms (promedio ~57 ms);
+- `node src/cli/index.js guard --json --command "echo ok"` completo: ~358–437 ms
+  (promedio ~392 ms), incluyendo el chequeo de frescura del seed.
+
+El objetivo de diseño es overhead acotado (un proceso Node + evaluación pura), sin
+trabajo adicional por comando ni lecturas extra de `PRODUCT.md`; cualquier valor en
+milisegundos es una medición real del entorno, no un contrato.
+
 ## Cómo desactivarlo
 
 - Quitar `"./plugins/opencode"` de `plugins` en `opencode.json(c)` (o borrar la

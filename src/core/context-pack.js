@@ -1,8 +1,10 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { computeAffectedSet } from './affected-set.js'
+import { matchesGlob } from './discovery-glob.js'
+import { computeImpact, isEphemeralOnlyChange, isEphemeralSource, normalizeRootPackageJson } from './discovery-freshness.js'
 import { parseProjectCommands } from './guard.js'
 import { machineEnvPath } from './machine-env.js'
 import { createReadonlyMemoryEngine, defaultMemoryDbPath } from './memory/engine.js'
@@ -13,9 +15,9 @@ export const SECTIONS = ['state', 'specs', 'memory', 'env', 'diff', 'files', 'ch
 // Prioridad fija de asignacion de presupuesto (independiente del orden de render).
 export const SECTION_PRIORITY = ['state', 'seed', 'checks', 'env', 'specs', 'memory', 'diff', 'files']
 
-const HERE = dirname(fileURLToPath(import.meta.url))
-const CLI_ENTRY = join(HERE, '..', 'cli', 'index.js')
 const PREVIEW_CHARS = 240
+const DISCOVERY_IGNORES = ['node_modules', '.git', 'dist']
+const EXPECTED_DOCS = ['index.md', 'overview.md', 'setup.md', 'inventory.md', 'integrations.md', 'decisions.md', 'unknowns.md', 'units/_map.md']
 
 const toPosix = (value) => String(value).replace(/\\/g, '/')
 const sortStrings = (list) => [...list].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
@@ -47,23 +49,185 @@ function defaultRunGit(rootDir) {
   }
 }
 
-function defaultReadSeed(rootDir) {
-  const res = spawnSync(process.execPath, [CLI_ENTRY, 'discovery', '--check'], {
-    cwd: rootDir,
-    encoding: 'utf8',
-    shell: false,
-    windowsHide: true,
-    maxBuffer: 10 * 1024 * 1024
-  })
-  if (res.error || typeof res.status !== 'number') {
-    return { state: 'MISSING', impact: 'none' }
-  }
+function readDiscoveryConfig(rootDir) {
+  const defaults = { outputDir: 'docs/technical-discovery', exclude: [] }
   try {
-    const parsed = JSON.parse(res.stdout || '{}')
-    return { state: parsed.state || 'MISSING', impact: parsed.impact || 'none' }
+    const raw = readText(join(rootDir, '.ancletorc'))
+    if (!raw) return defaults
+    const cfg = JSON.parse(raw.replace(/^\uFEFF/, ''))
+    const d = cfg.discovery || {}
+    return {
+      outputDir: d.outputDir || defaults.outputDir,
+      exclude: Array.isArray(d.exclude) ? d.exclude : []
+    }
   } catch {
-    return { state: 'MISSING', impact: 'none' }
+    return defaults
   }
+}
+
+function isIgnoredSeedPath(rel, exclude) {
+  if (rel.split('/').some((seg) => DISCOVERY_IGNORES.includes(seg))) return true
+  return exclude.some((g) => matchesGlob(rel, g))
+}
+
+function collectSeedSources(rootDir, outputDir, exclude) {
+  const out = []
+  const walk = (dir, rel) => {
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      const relPath = rel ? `${rel}/${entry.name}` : entry.name
+      if (relPath === outputDir) continue
+      const abs = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (isIgnoredSeedPath(relPath, exclude)) continue
+        walk(abs, relPath)
+      } else if (entry.isFile()) {
+        if (isIgnoredSeedPath(relPath, exclude)) continue
+        out.push(relPath)
+      }
+    }
+  }
+  walk(rootDir, '')
+  return out.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+}
+
+function hashSeedSources(rootDir, sources) {
+  const h = createHash('sha256')
+  const semanticH = createHash('sha256')
+  const fileHashes = {}
+  const semanticFileHashes = {}
+  for (const rel of sources) {
+    try {
+      const content = readFileSync(join(rootDir, rel))
+      const fileHash = createHash('sha256').update(content).digest('hex').slice(0, 16)
+      fileHashes[rel] = fileHash
+      h.update(rel)
+      h.update('\0')
+      h.update(String(content.length))
+      h.update('\0')
+      h.update(content)
+      h.update('\n')
+      let semanticContent = content
+      if (rel === 'package.json') {
+        const text = content.toString('utf8')
+        const normalized = Buffer.from(text, 'utf8').equals(content) ? normalizeRootPackageJson(text) : null
+        if (normalized !== null) semanticContent = Buffer.from(normalized, 'utf8')
+      }
+      semanticH.update(rel)
+      semanticH.update('\0')
+      semanticH.update(String(semanticContent.length))
+      semanticH.update('\0')
+      semanticH.update(semanticContent)
+      semanticH.update('\n')
+      if (semanticContent !== content) {
+        const semanticFileHash = createHash('sha256').update(semanticContent).digest('hex').slice(0, 16)
+        if (semanticFileHash !== fileHash) semanticFileHashes[rel] = semanticFileHash
+      }
+    } catch {
+      // archivo ilegible: mismo trato que discovery (se omite del hash)
+    }
+  }
+  return {
+    hash: h.digest('hex'),
+    fileHashes,
+    semantic: { hash: semanticH.digest('hex'), fileHashes: semanticFileHashes }
+  }
+}
+
+export function readSeedStatus(rootDir) {
+  const config = readDiscoveryConfig(rootDir)
+  const { outputDir, exclude } = config
+  const present = EXPECTED_DOCS.filter((d) => existsSync(join(rootDir, outputDir, d)))
+  if (present.length === 0) return { state: 'MISSING', impact: 'none' }
+  if (present.length < EXPECTED_DOCS.length) return { state: 'PARTIAL', impact: 'none' }
+  const sources = collectSeedSources(rootDir, outputDir, exclude)
+  const { hash, fileHashes, semantic } = hashSeedSources(rootDir, sources)
+  let stored = null
+  const sp = join(rootDir, outputDir, '.discovery-state.json')
+  if (existsSync(sp)) {
+    try {
+      stored = JSON.parse(readFileSync(sp, 'utf8').replace(/^\uFEFF/, ''))
+    } catch {
+      stored = null
+    }
+  }
+  const semanticState = Boolean(
+    stored &&
+    stored.ruleVersion === 2 &&
+    stored.semantic &&
+    typeof stored.semantic === 'object' &&
+    !Array.isArray(stored.semantic) &&
+    typeof stored.semantic.hash === 'string' &&
+    stored.semantic.fileHashes &&
+    typeof stored.semantic.fileHashes === 'object' &&
+    !Array.isArray(stored.semantic.fileHashes)
+  )
+  const storedHash = semanticState ? stored.semantic.hash : stored?.hash
+  const currentHash = semanticState ? semantic.hash : hash
+  const storedFileHashes = semanticState
+    ? { ...stored.fileHashes, ...stored.semantic.fileHashes }
+    : stored?.fileHashes
+  const currentFileHashes = semanticState ? { ...fileHashes, ...semantic.fileHashes } : fileHashes
+  const currentSources = sources.filter((rel) => !isEphemeralSource(rel))
+  const storedSources = (Array.isArray(stored?.sources) ? stored.sources : []).filter((rel) => !isEphemeralSource(rel))
+  if (!stored?.hash) return { state: 'STALE', impact: 'material' }
+  if (storedHash === currentHash || isEphemeralOnlyChange(storedFileHashes, currentFileHashes)) {
+    return { state: 'READY', impact: 'none' }
+  }
+  const diff = computeImpact(
+    { ...stored, sources: storedSources, fileHashes: storedFileHashes },
+    currentSources,
+    currentFileHashes
+  )
+  return { state: 'STALE', impact: diff.impact }
+}
+
+function parsePorcelainZ(output) {
+  const tokens = String(output || '').split('\0')
+  const entries = []
+  for (let i = 0; i < tokens.length; i += 1) {
+    const rec = tokens[i]
+    if (!rec || rec.length < 4 || rec[2] !== ' ') continue
+    const code = rec.slice(0, 2)
+    const path = toPosix(rec.slice(3))
+    const isRename = code[0] === 'R' || code[0] === 'C' || code[1] === 'R' || code[1] === 'C'
+    let oldPath = null
+    if (isRename && i + 1 < tokens.length) {
+      oldPath = toPosix(tokens[i + 1])
+      i += 1
+    }
+    entries.push({ code, path, oldPath })
+  }
+  return entries.sort((a, b) => {
+    const ka = `${a.path}\0${a.oldPath || ''}`
+    const kb = `${b.path}\0${b.oldPath || ''}`
+    return ka < kb ? -1 : ka > kb ? 1 : 0
+  })
+}
+
+function readGitStatus(runGit) {
+  const status = runGit(['-c', 'core.quotepath=false', 'status', '--porcelain', '-z'])
+  if (!status.ok) return { ok: false, entries: [] }
+  return { ok: true, entries: parsePorcelainZ(status.stdout) }
+}
+
+function statusEntryPaths(entries) {
+  const paths = new Set()
+  for (const entry of entries) {
+    if (entry.oldPath) paths.add(entry.oldPath)
+    paths.add(entry.path)
+  }
+  return sortStrings([...paths])
+}
+
+function formatStatusEntry(entry) {
+  const code = entry.code.trim()
+  return entry.oldPath ? `${code} ${entry.oldPath} -> ${entry.path}` : `${code} ${entry.path}`
 }
 
 function defaultSearchMemory(rootDir, query, limit) {
@@ -150,11 +314,10 @@ function collectState({ topic, change, changes, gitAvailable, runGit }) {
     items.push(`branch: ${branch.ok ? oneLine(branch.stdout) || '(desconocida)' : 'no disponible'}`)
     const head = runGit(['rev-parse', '--short', 'HEAD'])
     items.push(`head: ${head.ok ? oneLine(head.stdout) || '(sin commits)' : 'no disponible'}`)
-    const status = runGit(['status', '--short'])
+    const status = readGitStatus(runGit)
     if (status.ok) {
-      const lines = sortStrings(status.stdout.split(/\r?\n/).map((l) => l.trimEnd()).filter(Boolean))
-      if (lines.length === 0) items.push('status: (limpio)')
-      else items.push(...lines.map((l) => `status: ${l}`))
+      if (status.entries.length === 0) items.push('status: (limpio)')
+      else items.push(...status.entries.map((entry) => `status: ${formatStatusEntry(entry)}`))
     } else {
       items.push('status: no disponible')
     }
@@ -247,19 +410,19 @@ function collectEnv({ rootDir }) {
 function collectDiff({ gitAvailable, runGit }) {
   if (!gitAvailable) return ['no disponible (sin .git)']
   const items = []
-  const status = runGit(['status', '--short'])
+  const status = readGitStatus(runGit)
   if (status.ok) {
-    const files = sortStrings(status.stdout.split(/\r?\n/).map((l) => l.slice(3).trim()).filter(Boolean))
-    if (files.length) items.push(...files.map((f) => `changed: ${toPosix(f)}`))
+    const files = statusEntryPaths(status.entries)
+    if (files.length) items.push(...files.map((f) => `changed: ${f}`))
   }
-  const stat = runGit(['diff', '--stat', 'HEAD'])
-  const fallback = stat.ok ? stat : runGit(['diff', '--stat'])
+  const stat = runGit(['-c', 'core.quotepath=false', 'diff', '--stat', 'HEAD'])
+  const fallback = stat.ok ? stat : runGit(['-c', 'core.quotepath=false', 'diff', '--stat'])
   if (fallback.ok) {
     const lines = fallback.stdout.split(/\r?\n/).map((l) => l.trimEnd()).filter(Boolean)
     if (lines.length === 0) items.push('(sin cambios sin commit)')
     else items.push(...lines.slice(0, 40).map((l) => `stat: ${l}`))
   }
-  const diff = runGit(['diff', '--no-color', '--unified=0', 'HEAD'])
+  const diff = runGit(['-c', 'core.quotepath=false', 'diff', '--no-color', '--unified=0', 'HEAD'])
   if (diff.ok) {
     const lines = diff.stdout.split(/\r?\n/).filter((l) => l.length > 0)
     if (lines.length) {
@@ -277,15 +440,10 @@ function collectFiles({ rootDir, files, gitAvailable, runGit, computeAffected })
   if (Array.isArray(files) && files.length > 0) {
     paths = sortStrings([...new Set(files.map((f) => toPosix(f).trim()).filter(Boolean))])
   } else {
-    const seeds = []
+    let seeds = []
     if (gitAvailable) {
-      const status = runGit(['status', '--short'])
-      if (status.ok) {
-        for (const line of status.stdout.split(/\r?\n/)) {
-          const rel = line.slice(3).trim()
-          if (rel) seeds.push(toPosix(rel))
-        }
-      }
+      const status = readGitStatus(runGit)
+      if (status.ok) seeds = statusEntryPaths(status.entries)
     }
     try {
       const result = computeAffected({ rootDir, seeds })
@@ -357,7 +515,7 @@ function buildBlocks({ rootDir, topic, change, files, scope, deps }) {
     files: () => collectFiles({ rootDir, files, gitAvailable, runGit, computeAffected }),
     checks: () => collectChecks({ rootDir })
   }
-  const rawSeed = (deps.readSeed || (() => defaultReadSeed(rootDir)))()
+  const rawSeed = (deps.readSeed || (() => readSeedStatus(rootDir)))()
   const seed = { state: rawSeed?.state || 'MISSING', impact: rawSeed?.impact || 'none' }
   const blocks = new Map()
   for (const name of SECTIONS) {

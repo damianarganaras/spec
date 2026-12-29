@@ -123,6 +123,21 @@ Under `plugins/opencode/` there is a minimal **always-on** shim that connects Op
 - **Non-invasive**: it does not reimplement rules, does not mutate the system prompt or tool definitions (preserving OpenCode's `prompt cache`) and writes no files.
 - **Deactivation**: remove the plugin entry from `opencode.json(c)` (or remove the copy under `.opencode/plugins/`), or set `options.enabled: false` on the plugin entry. The CLI `ancleto guard` keeps working independently.
 
+## Context pack: `ancleto pack`
+
+`ancleto pack` compiles a deterministic, read-only context pack for a topic in a single CLI invocation:
+
+```bash
+ancleto pack --topic "<change|question>" [--change <slug>] [--files a,b,c] [--budget 6000] [--scope specs,memory] [--json]
+```
+
+- **Flags**: `--topic` (required), `--change <slug>` (includes active delta specs), `--files a,b,c` (overrides the affected set), `--budget <tokens>` (default `6000`, deterministic `CHARS_PER_TOKEN` estimate), `--scope <sections>` (subset of `state,specs,memory,env,diff,files,checks,seed`), `--json`, and `--help`/`-h`.
+- **Fixed sections and order**: `STATE`, `SPECS`, `MEMORY`, `ENV`, `DIFF`, `FILES`, `CHECKS`, `SEED`.
+- **Budget and truncation**: allocation priority is `STATE → SEED → CHECKS → ENV → SPECS → MEMORY → DIFF → FILES`; items that do not fit are omitted whole (never cut mid-line) and listed in `omitted`.
+- **JSON contract**: `topic`, `sections`, `budget`, `used`, `truncated`, `omitted` (`{ section, item, reason: "budget" | "scope" }`), `seed`, and `content`. `truncated` is `true` when items were omitted by budget; `--scope` renders only the requested sections and reports the excluded ones with `reason: "scope"`.
+- **Determinism**: the same repository state produces byte-identical output — no timestamps, no absolute paths, and stable ordering of lists and sections. `SEED` is computed in-process from `src/core/discovery-freshness.js` (`READY`, `PARTIAL`, `STALE`, `MISSING` + `impact`).
+- **Core reuse**: `STATE`/`DIFF` use `git` with `--porcelain -z` and `core.quotepath=false` (renames and paths with spaces/non-ASCII included), `MEMORY` uses the existing FTS5 engine, `ENV` summarizes `.ancleto/machine-env.md`, `FILES` uses `computeAffectedSet` or `--files`, and `CHECKS` parses `PRODUCT.md` → `## Project Commands`.
+
 ## Validation and diagnostics
 
 ```bash

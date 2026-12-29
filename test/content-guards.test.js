@@ -237,6 +237,7 @@ describe('content guards - matriz de permisos de agentes (issue #13)', () => {
       documenter: ['*az *', '*git push*'],
       'technical-seed-writer': ['*git push*']
     }
+    const metacharDenies = ['*&&*', '*;*', '*|*', '*>*', '*<*', '*`*', '*$(*']
     for (const [name, denies] of Object.entries(allowed)) {
       const t = readAgent(name)
       assert.match(t, /'ancleto pack\*': allow/, `${name} permite ancleto pack*`)
@@ -246,6 +247,10 @@ describe('content guards - matriz de permisos de agentes (issue #13)', () => {
       } else if (name !== 'technical-seed-writer') {
         const base = t.indexOf("'*': allow")
         assert.ok(base >= 0 && packIdx > base, `${name}: pack allow despues de *: allow`)
+      }
+      for (const denied of metacharDenies) {
+        const denyIdx = t.indexOf(`'${denied}': deny`)
+        assert.ok(denyIdx > packIdx, `${name}: deny ${denied} posterior al pack allow (last-match-wins)`)
       }
       for (const denied of denies) {
         const denyIdx = t.indexOf(`'${denied}': deny`)
@@ -1185,8 +1190,8 @@ describe('content guards - contrato de delegación (agent-delegation-contract)',
         guardPushDeniedAcrossDefinitions(
           mutateAgent(
             'tester',
-            "    '*': allow\n    'ancleto pack*': allow\n    '*az *': deny\n    '*git push*': deny\n",
-            "    '*git push*': deny\n    '*': allow\n    'ancleto pack*': allow\n    '*az *': deny\n"
+            "    '*': allow\n    'ancleto pack*': allow\n    '*&&*': deny\n    '*;*': deny\n    '*|*': deny\n    '*>*': deny\n    '*<*': deny\n    '*`*': deny\n    '*$(*': deny\n    '*az *': deny\n    '*git push*': deny\n",
+            "    '*git push*': deny\n    '*': allow\n    'ancleto pack*': allow\n    '*&&*': deny\n    '*;*': deny\n    '*|*': deny\n    '*>*': deny\n    '*<*': deny\n    '*`*': deny\n    '*$(*': deny\n    '*az *': deny\n"
           )
         ),
       'mover el deny de push arriba del allow global debe romper el guard'

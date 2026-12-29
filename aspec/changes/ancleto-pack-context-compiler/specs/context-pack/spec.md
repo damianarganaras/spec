@@ -56,6 +56,11 @@ y NO SHALL requerir `rg`.
 - **WHEN** faltan `.git`, `.ancleto/memory.db` o `.ancleto/machine-env.md`
 - **THEN** el pack se genera igualmente y cada sección afectada declara explícitamente su ausencia
 
+#### Scenario: Renames y paths con espacios producen seeds válidos
+
+- **WHEN** el árbol tiene un rename o paths con espacios o caracteres especiales sin commit
+- **THEN** `STATE`/`DIFF`/`FILES` los parsean con `git status --porcelain -z` (o `core.quotepath=false` con split de renames) y los entregan como seeds de rutas relativas POSIX válidas, sin comillas residuales
+
 ### Requirement: Presupuesto determinista con truncamiento explícito y fallback --scope
 
 `ancleto pack` SHALL respetar `--budget` (en tokens, con la estimación determinista existente de
@@ -88,8 +93,9 @@ SHALL restringir las secciones incluidas a las nombradas y reportar las excluida
 `STATE`/`DIFF` con `git`, `SPECS` desde `aspec/specs/` y deltas activos, `MEMORY` vía el motor FTS5
 de `src/core/memory/engine.js`, `ENV` desde `.ancleto/machine-env.md` vía `src/core/machine-env.js`,
 `FILES` vía `src/core/affected-set.js` o `--files`, `CHECKS` vía `parseProjectCommands` de
-`src/core/guard.js`, y `SEED` vía `src/core/discovery-freshness.js`. NO SHALL agregar dependencias
-de runtime ni de plataforma a `package.json`.
+`src/core/guard.js`, y `SEED` vía import directo en proceso de `src/core/discovery-freshness.js`
+(sin spawnear el CLI de discovery). NO SHALL agregar dependencias de runtime ni de plataforma a
+`package.json`.
 
 #### Scenario: `FILES` usa el affected set
 
@@ -120,12 +126,20 @@ Los agentes con `bash: true` que deben usar el compilador (`@technical-discovery
 `@tester`, `@documenter`, `@technical-seed-writer`) SHALL declarar `'ancleto pack*': allow` en su
 frontmatter de permisos de bash, ubicado después de las reglas de deny base y antes o después de las
 de deny existentes conforme al modelo last-match-wins de OpenCode. Las reglas de denegación de
-ramas protegidas, no-push y comandos destructivos SHALL conservarse.
+ramas protegidas, no-push y comandos destructivos SHALL conservarse. En `@technical-discovery` las
+allowlist SHALL endurecerse con reglas de deny posteriores para metacaracteres/encadenamiento de
+shell (`&&`, `;`, `|`, redirecciones, backticks, `$(`), de modo que `ancleto pack*` no habilite
+comandos encadenados como `ancleto pack ... && git push`.
 
 #### Scenario: `@technical-discovery` puede invocar `ancleto pack`
 
 - **WHEN** se revisa el frontmatter de `agents/technical-discovery.md`
 - **THEN** contiene `'ancleto pack*': allow` después de `'*': deny`
+
+#### Scenario: Comandos encadenados no se habilitan vía `ancleto pack*`
+
+- **WHEN** se evalúa un comando como `ancleto pack --topic x && git push` contra la allowlist de `@technical-discovery`
+- **THEN** una regla de deny posterior para metacaracteres/encadenamiento lo deniega bajo last-match-wins
 
 #### Scenario: Las denegaciones protegidas se preservan
 

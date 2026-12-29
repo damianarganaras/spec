@@ -57,23 +57,32 @@ como comportamiento por defecto y su opt-out (`options.enabled: false` o quitar 
 - `package.json` → `files` incluye `"plugins"` para que el paquete publicado provea el asset.
 - Ningún otro host recibe la categoría `plugins`.
 
-### 2.3 Hook y presupuesto
+### 2.3 Hook y overhead
 
 El plugin mantiene `tool.execute.before` para `bash`/`shell`, invoca
 `node <cliEntry> guard --json --command <cmd>` con `shell: false` y `ANCLETO_GUARD_BIN` como
 override. Si `guard` bloquea, lanza `Error("ancleto guard: <reglas>")`; si no está disponible, warn y
-fail-open. El objetivo `<50 ms` se mide sobre la evaluación determinista del guard (la lógica pura
-`evaluateGuard` es sub-milisegundo; el spawn de Node agrega overhead de arranque). Se documenta la
-medición real sin alterar el contrato del hook; se evita trabajo adicional por comando (sin lecturas
-de `PRODUCT.md` más allá de lo que el CLI ya hace).
+fail-open. El contrato es verificable y no promete milisegundos duros:
+
+- determinista, 0 turnos LLM y sin acceso a red;
+- overhead acotado al arranque de un proceso `node` más la evaluación pura `evaluateGuard`
+  (sub-milisegundo); el arranque del proceso en win32/PowerShell 5.1/Node 24 se contabiliza y se
+  documenta como medición real en `plugins/opencode/README.md`;
+- cualquier valor en ms se presenta como objetivo medido, no como requisito `SHALL`;
+- no se hace trabajo adicional por comando (sin lecturas extra de `PRODUCT.md` más allá de lo que el
+  CLI ya hace).
 
 ### 2.4 Allowlists de agentes
 
 Agregar `'ancleto pack*': allow` en:
 
-- `agents/technical-discovery.md`: después de `'*': deny` (junto a los allows existentes).
+- `agents/technical-discovery.md`: después de `'*': deny` (junto a los allows existentes), y además
+  reglas de deny posteriores y más estrictas para metacaracteres/encadenamiento (`&&`, `;`, `|`,
+  `>`/`<`, backticks, `$(`) de modo que `ancleto pack*` no habilite comandos encadenados como
+  `ancleto pack ... && git push` bajo last-match-wins.
 - `agents/coder.md`, `tester.md`, `documenter.md`: antes de las reglas `deny` (el orden no cambia el
-  efecto de los denies existentes, que siguen siendo la última coincidencia).
+  efecto de los denies existentes, que siguen siendo la última coincidencia; cualquier cadena que
+  incluya `git push`, `rm -rf`, etc. sigue denegada).
 - `agents/technical-seed-writer.md`: antes de `'*git push*': deny` y demás denies.
 
 No se agrega a `@context-resolver` (grounding de Work Item, no explora el repo) ni a agentes sin
@@ -100,8 +109,10 @@ ancleto pack --topic "<change|pregunta>"
 
 Orden fijo e inmutable:
 
-1. `STATE`: branch actual, `HEAD` (sha corto), `git status --short` compactado, changes activos en
-   `aspec/changes/` (directorios con `proposal.md`/`tasks.md`, excluyendo `archive`, ordenados).
+1. `STATE`: branch actual, `HEAD` (sha corto), cambios sin commit parseados desde
+   `git status --porcelain -z` (o `git -c core.quotepath=false` + split de renames `old -> new`),
+   changes activos en `aspec/changes/` (directorios con `proposal.md`/`tasks.md`, excluyendo
+   `archive`, ordenados).
 2. `SPECS`: capacidades relevantes al `--topic` (match determinista por nombre/título/contenido de
    `aspec/specs/*/spec.md`) + delta del change activo si `--change <slug>` o si hay un único change
    que matchea el topic.
@@ -109,13 +120,17 @@ Orden fijo e inmutable:
    (`createReadonlyMemoryEngine` → `searchMemory`), previews acotados; respeta presupuesto.
 4. `ENV`: resumen de 1 línea de `.ancleto/machine-env.md` (shell, line endings, herramientas).
    Ausente → nota explícita.
-5. `DIFF`: archivos sin commit + resumen de diff (`git diff --stat` y diff acotado).
-6. `FILES`: archivos relevantes = `--files` si vino, si no seeds desde diff/cambios + `computeAffectedSet`;
-   se muestran `ruta:linea` u outline acotado por presupuesto.
+5. `DIFF`: archivos sin commit (mismo parseo robusto de `git status --porcelain -z`) + resumen de
+   diff (`git diff --stat` y diff acotado).
+6. `FILES`: archivos relevantes = `--files` si vino, si no seeds derivados de los paths parseados del
+   status/diff (renames separados en old/new, paths con espacios o escapes descompuestos a rutas
+   relativas POSIX válidas) + `computeAffectedSet`; se muestran `ruta:linea` u outline acotado por
+   presupuesto.
 7. `CHECKS`: comandos declarados en `PRODUCT.md` → `## Project Commands` vía
    `parseProjectCommands` de `src/core/guard.js`.
-8. `SEED`: frescura (`READY`/`PARTIAL`/`STALE`/`MISSING`) e impacto vía
-   `src/core/discovery-freshness.js` + estado de `discovery --check`.
+8. `SEED`: frescura (`READY`/`PARTIAL`/`STALE`/`MISSING`) e impacto vía import directo en proceso de
+   `src/core/discovery-freshness.js` (NO SHALL spawnear el CLI de discovery); estado del seed según
+   los módulos compartidos con `discovery --check`.
 
 ### 3.3 Determinismo y KV-cache
 
@@ -155,7 +170,7 @@ reportan como `reason: "scope"` y no se renderizan.
 
 - Sin git: `STATE`/`DIFF` declaran `no disponible (sin .git)` y siguen.
 - Sin memoria: `MEMORY` declara ausencia; sin `.ancletorc` no falla.
-- Sin seed: `SEED` reporta `MISSING` según `discovery-freshness`.
+- Sin seed: `SEED` reporta `MISSING` según `discovery-freshness` (import directo, sin spawn).
 - Errores de flags → exit 2; fallo de lectura de sección aislado no aborta el pack completo.
 
 ## 4. Tests
@@ -163,16 +178,24 @@ reportan como `reason: "scope"` y no se renderizan.
 - `test/context-pack.test.js`: compilador puro — orden de secciones, determinismo byte-a-byte,
   presupuesto/`truncated`/`omitted`, `--scope`, degradación sin git/memoria/seed.
 - `test/cli-pack.test.js`: contrato CLI — flags, `--help`, `--json`, exit codes, salida texto.
+- `test/context-pack-git.test.js` (o bloque dentro del test del compilador): colector git contra un
+  repo temporal real con `git init` — rename detectado y separado en old/new, paths con espacios y
+  caracteres especiales como seeds válidos sin comillas residuales (`porcelain -z`),
+  `core.quotepath=false`.
 - `test/guard-plugin.test.js`: actualizar expectativas opt-in → always-on, config del repo, error
   estructurado, fail-open, idempotencia de materialización.
 - `test/host-matrix.test.js`: reflejar la categoría `plugins` del host `opencode` si cambia el modelo
   de assets; confirmar que otros hosts no la reciben.
-- `test/content-guards.test.js`: allowlist `ancleto pack*` y preservación de denies (last-match-wins).
+- `test/content-guards.test.js`: allowlist `ancleto pack*`, endurecimiento de `technical-discovery`
+  (comandos encadenados con `&&`, `;`, `|`, metas no habilitados) y preservación de denies
+  (last-match-wins).
 - `test/test-selection.test.js` y `test/affected-tests.json`: couplings de los archivos/tests nuevos.
 
 ## 5. Documentación y release
 
-- `README.md`, `README.es.md`, `plugins/opencode/README.md` actualizados a always-on + opt-out.
+- `README.md`, `README.es.md`: documentar `ancleto pack` (flags, secciones en orden, `--budget`,
+  semántica de `truncated`/`omitted`, `--scope`), y actualizar el plugin OpenCode a always-on + opt-out
+  con la medición de overhead del hook en `plugins/opencode/README.md`.
 - Release `0.46.0`: `package.json` (`version`, `files` con `plugins`), `package-lock.json` (sólo
   `version` raíz y `packages[""].version`), `CHANGELOG.md`, mirrors `.opencode/**` regenerados por
   `ancleto upgrade` / verificados por `ancleto check`.

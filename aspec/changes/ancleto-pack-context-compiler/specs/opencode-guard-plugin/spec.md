@@ -13,8 +13,9 @@ OpenCode: la configuración OpenCode del repositorio SHALL referenciarlo en `plu
 `ancleto install`/`ancleto upgrade` del host `opencode` SHALL materializarlo en `.opencode/plugins/`
 de forma idempotente y registrarlo en el manifiesto de assets instalados. `ancleto check` SHALL
 detectar su ausencia o drift de contenido. El hook `tool.execute.before` SHALL evaluar los 5 guards
-deterministas con 0 turnos LLM, con error estructurado cuando bloquea y fail-open cuando el CLI no
-está disponible. Otros hosts NO SHALL recibir el plugin.
+deterministas en 0 turnos LLM, sin acceso a red, con error estructurado cuando bloquea, fail-open
+cuando el CLI no está disponible y overhead acotado que contabiliza el arranque del proceso Node en
+la medición documentada. Otros hosts NO SHALL recibir el plugin.
 
 #### Scenario: `install`/`upgrade` materializan el plugin para `opencode`
 
@@ -32,11 +33,13 @@ está disponible. Otros hosts NO SHALL recibir el plugin.
 - **WHEN** el plugin materializado falta o difiere del asset del paquete y se ejecuta `ancleto check`
 - **THEN** `check` reporta el drift del plugin en idioma del host
 
-#### Scenario: Bloqueo con error estructurado y sin turnos LLM
+#### Scenario: Bloqueo con error estructurado, determinista y sin turnos LLM
 
 - **WHEN** el hook intercepta un comando `bash`/`shell` que bloquea una de las 5 reglas
 - **THEN** lanza un error estructurado con las reglas bloqueantes y el comando evaluado
-- **AND** la evaluación determinista no invoca al modelo (0 turnos LLM) y se mantiene dentro del presupuesto objetivo de <50 ms por comando
+- **AND** la evaluación determinista no invoca al modelo (0 turnos LLM) ni accede a red
+- **AND** el overhead del hook es acotado y su medición real, incluyendo el arranque del proceso Node, queda documentada en `plugins/opencode/README.md`; cualquier valor en milisegundos se declara como objetivo medido, no como promesa de SHALL
+- **AND** ante indisponibilidad o fallo del CLI el hook falla abierto y la sesión continúa
 
 #### Scenario: Otros hosts no reciben el plugin
 

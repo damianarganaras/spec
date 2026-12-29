@@ -222,19 +222,47 @@ export function recordValidationResult({
   const existing = readValidationLedger({ rootDir, change: targetChange })
   const commands = declared.map((item) => {
     const previous = existing?.commands?.find((entry) => entry.command === item.command)
+    const tests = Array.isArray(previous?.tests) ? previous.tests : []
+    const affected = previous?.affected ? { affected: previous.affected } : {}
+    if (item.command === 'not-configured') {
+      return {
+        name: item.name,
+        command: item.command,
+        status: 'not-configured',
+        exitCode: null,
+        tests,
+        ...affected
+      }
+    }
+    if (previous && (previous.status === 'pass' || previous.status === 'fail')) {
+      return {
+        name: item.name,
+        command: item.command,
+        status: previous.status,
+        exitCode: typeof previous.exitCode === 'number' ? previous.exitCode : null,
+        tests,
+        ...affected
+      }
+    }
     return {
       name: item.name,
       command: item.command,
-      status: previous?.status || 'fail',
-      exitCode: typeof previous?.exitCode === 'number' ? previous.exitCode : 1,
-      tests: Array.isArray(previous?.tests) ? previous.tests : [],
-      ...(previous?.affected ? { affected: previous.affected } : {})
+      status: 'pending',
+      exitCode: null,
+      tests,
+      ...affected
     }
   })
   const target = commands.find((entry) => entry.command === command)
-  const code = typeof exitCode === 'number' ? exitCode : 1
-  target.status = status === 'pass' || status === 'fail' ? status : code === 0 ? 'pass' : 'fail'
-  target.exitCode = code
+  if (target.command !== 'not-configured') {
+    const hasStatus = status === 'pass' || status === 'fail'
+    const hasCode = typeof exitCode === 'number'
+    if (hasStatus || hasCode) {
+      const code = hasCode ? exitCode : status === 'pass' ? 0 : 1
+      target.status = hasStatus ? status : code === 0 ? 'pass' : 'fail'
+      target.exitCode = code
+    }
+  }
   const ledger = {
     schemaVersion: 1,
     change: targetChange,
